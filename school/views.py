@@ -3130,6 +3130,34 @@ def exam_analysis_teacher_batch_report(request):
 
 
 @login_required
+def delete_exam_analysis(request, analysis_id):
+    """Delete one exam analysis. Admins may delete any record; teachers only their own."""
+    if request.user.profile.role not in ['admin', 'teacher']:
+        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
+        return redirect('dashboard')
+    if request.method != 'POST':
+        return redirect('exam_analysis_list')
+    analysis = get_object_or_404(
+        ExamAnalysis.objects.select_related('subject', 'student_class'), id=analysis_id
+    )
+    if request.user.profile.role == 'teacher' and analysis.created_by_id != request.user.id:
+        messages.error(request, 'ليس لديك صلاحية حذف تحليل معلم آخر')
+        return redirect('exam_analysis_list')
+    details = (
+        f'{analysis.exam_name} - المادة: {analysis.subject.name if analysis.subject else "-"}'
+        f' - الصف: {analysis.student_class.name if analysis.student_class else "-"}'
+    )
+    exam_name = analysis.exam_name
+    analysis.delete()
+    log_action(request.user, 'حذف تحليل امتحان', details)
+    messages.success(request, f'تم حذف تحليل «{exam_name}» بنجاح')
+    next_url = request.POST.get('next', '')
+    if next_url.startswith('/exam-analysis/') and '//' not in next_url:
+        return redirect(next_url)
+    return redirect('exam_analysis_list')
+
+
+@login_required
 def exam_analysis_report(request, analysis_id):
     if request.user.profile.role not in ['admin', 'teacher']:
         messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
