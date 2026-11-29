@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, certificate_views
 from . import visit_drive_views
 from . import student_assistant_views
 from . import curriculum_assistant_views
@@ -287,14 +287,14 @@ urlpatterns = [
 
     # Guardians
     path('guardians/', views.guardian_assign, name='guardian_assign'),
-    path('guardians/students/', views.guardian_students, name='guardian_students'),
+    path('guardians/students/', certificate_views.guardian_students, name='guardian_students'),
     path('guardians/report/', views.guardians_report, name='guardians_report'),
 
     # Certificates (outstanding students)
-    path('certificates/manage/', views.certificates_manage, name='certificates_manage'),
-    path('certificates/<int:nomination_id>/print/', views.certificate_print, name='certificate_print'),
-    path('certificates/print-all/', views.certificates_print_all, name='certificates_print_all'),
-    path('certificates/export/', views.certificates_export, name='certificates_export'),
+    path('certificates/manage/', certificate_views.certificates_manage, name='certificates_manage'),
+    path('certificates/<int:nomination_id>/print/', certificate_views.certificate_print, name='certificate_print'),
+    path('certificates/print-all/', certificate_views.certificates_print_all, name='certificates_print_all'),
+    path('certificates/export/', certificate_views.certificates_export, name='certificates_export'),
 
     # WhatsApp group links
     path('whatsapp-groups/', views.whatsapp_groups, name='whatsapp_groups'),

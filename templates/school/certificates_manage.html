@@ -1,122 +1,229 @@
 {% extends 'school/base.html' %}
 {% block title %}شهادات التقدير{% endblock %}
-{% block page_heading %}إدارة شهادات التقدير للمتفوقين{% endblock %}
+{% block page_heading %}شهادات التقدير — الترشيحات والاعتماد{% endblock %}
 {% block content %}
-<div class="card">
+<style>
+.cert-stat { border-radius: 14px; padding: 14px; background: #fff; border: 1px solid #e5e9f0; height: 100%; }
+.cert-stat .num { font-size: 1.7rem; font-weight: 800; line-height: 1; }
+.cert-stat .lbl { color: #64748b; font-size: .85rem; margin-top: 4px; }
+.cert-stat.pending { border-top: 4px solid #f59e0b; }
+.cert-stat.approved { border-top: 4px solid #16a34a; }
+.cert-stat.issued { border-top: 4px solid #2563eb; }
+.cert-stat.stage { border-top: 4px solid #9333ea; }
+.cat-badge { border-radius: 999px; padding: 3px 10px; font-size: .78rem; font-weight: 700; color: #fff; white-space: nowrap; }
+.cat-badge.excellence { background: #2563eb; } .cat-badge.behavior { background: #16a34a; }
+.cat-badge.attendance { background: #d97706; } .cat-badge.creativity { background: #9333ea; }
+.stage-badge { white-space: nowrap; font-size: .72rem; border-radius: 6px; padding: 2px 7px; font-weight: 700; }
+.stage-badge.junior { background: #fef3c7; color: #92400e; } .stage-badge.senior { background: #dcfce7; color: #166534; }
+.pending-card { border: 2px solid #fcd34d; }
+.pending-card .card-header { background: #fffbeb; }
+.reason-text { color: #475569; font-size: .85rem; max-width: 260px; }
+</style>
+
+<div class="row g-2 mb-3">
+    <div class="col-6 col-lg-3"><a class="text-decoration-none text-reset" href="?{{ qs }}&status=pending"><div class="cert-stat pending"><div class="num text-warning">{{ stats.pending }}</div><div class="lbl">بانتظار اعتمادك</div></div></a></div>
+    <div class="col-6 col-lg-3"><a class="text-decoration-none text-reset" href="?{{ qs }}&status=approved"><div class="cert-stat approved"><div class="num text-success">{{ stats.approved }}</div><div class="lbl">ترشيح معتمد</div></div></a></div>
+    <div class="col-6 col-lg-3"><div class="cert-stat issued"><div class="num text-primary">{{ stats.issued }}</div><div class="lbl">شهادة صادرة</div></div></div>
+    <div class="col-6 col-lg-3"><div class="cert-stat stage"><div class="num" style="color:#9333ea">{{ stats.junior }} <small class="fs-6 text-muted">/</small> {{ stats.senior }}</div><div class="lbl">معتمد: الأول–الرابع / الخامس–السادس</div></div></div>
+</div>
+
+<div class="card mb-3">
     <div class="card-body">
-        <form method="get" class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label">صفوف لديها ترشيحات</label>
-                <select name="class_id" class="form-select" onchange="this.form.submit()">
-                    <option value="">-- جميع الصفوف المرشحة --</option>
-                    {% for c in nominated_classes %}
-                    <option value="{{ c.id }}" {% if selected_class_id == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
-                    {% endfor %}
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small">العام الدراسي</label>
+                <select name="year" class="form-select">{% for y in years %}<option value="{{ y }}" {% if y == f.year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">الفصل</label>
+                <select name="term" class="form-select">
+                    <option value="">الفصلان</option>
+                    {% for k, v in terms %}<option value="{{ k }}" {% if k == f.term %}selected{% endif %}>{{ v }}</option>{% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
-                <label class="form-label">صفوف بدون ترشيحات (متابعة المربي)</label>
-                <select class="form-select" onchange="if(this.value) location='/guardians/students/?class_id=' + this.value;">
-                    <option value="">-- {{ classes_without|length }} صف لم يرشح طلابه --</option>
-                    {% for c in classes_without %}
-                    <option value="{{ c.id }}">{{ c.name }} — المربي: {{ c.guardian.full_name|default:'غير معين' }}</option>
-                    {% endfor %}
+            <div class="col-6 col-md-2">
+                <label class="form-label small">المرحلة</label>
+                <select name="stage" class="form-select">
+                    <option value="">الكل</option>
+                    <option value="junior" {% if f.stage == 'junior' %}selected{% endif %}>الأول – الرابع</option>
+                    <option value="senior" {% if f.stage == 'senior' %}selected{% endif %}>الخامس – السادس</option>
                 </select>
             </div>
-            <div class="col-md-2">
-                <label class="form-label">خلفية الشهادة</label>
-                <select id="bg" class="form-select">
-                    <option value="1">التصميم 1</option>
-                    <option value="2">التصميم 2</option>
-                    <option value="3">التصميم 3</option>
-                    <option value="4">التصميم 4</option>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">الصف</label>
+                <select name="class_id" class="form-select">
+                    <option value="">كل الصفوف</option>
+                    {% for c in classes %}<option value="{{ c.id }}" {% if f.class_id == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
                 </select>
             </div>
-            <div class="col-md-4 d-flex gap-2">
-                <a id="printAll" href="{% url 'certificates_print_all' %}?bg=1" class="btn btn-success"><i class="bi bi-printer"></i> طباعة الكل</a>
-                <a id="exportLink" href="{% url 'certificates_export' %}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel"></i> تصدير Excel</a>
-                <button type="submit" class="btn btn-outline-secondary">عرض</button>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">نوع التقدير</label>
+                <select name="category" class="form-select">
+                    <option value="">كل الأنواع</option>
+                    {% for k, v in categories %}<option value="{{ k }}" {% if k == f.category %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">الحالة</label>
+                <select name="status" class="form-select">
+                    <option value="">كل الحالات</option>
+                    <option value="pending" {% if f.status == 'pending' %}selected{% endif %}>بانتظار الاعتماد</option>
+                    <option value="approved" {% if f.status == 'approved' %}selected{% endif %}>معتمد</option>
+                    <option value="rejected" {% if f.status == 'rejected' %}selected{% endif %}>مرفوض</option>
+                </select>
+            </div>
+            <div class="col-12 d-flex gap-2 flex-wrap mt-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> عرض</button>
+                <a href="{% url 'certificates_print_all' %}?{{ qs }}" class="btn btn-success" target="_blank"><i class="bi bi-printer"></i> طباعة المعتمدين المعروضين</a>
+                <a href="{% url 'certificates_export' %}?{{ qs }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel"></i> تصدير Excel</a>
+                {% if can_review %}<button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#addStudentModal"><i class="bi bi-person-plus"></i> إضافة طالب</button>{% endif %}
+                {% if classes_without %}
+                <select class="form-select w-auto" onchange="if(this.value) location='{% url 'guardian_students' %}?class_id=' + this.value;">
+                    <option value="">⚠ {{ classes_without|length }} صف بلا ترشيحات — متابعة</option>
+                    {% for c in classes_without %}<option value="{{ c.id }}">{{ c.name }} — المربي: {{ c.guardian.full_name|default:'غير معين' }}</option>{% endfor %}
+                </select>
+                {% endif %}
             </div>
         </form>
     </div>
 </div>
 
-<div class="card mt-3">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0">الطلاب المرشحون ({{ nominations|length }})</h5>
-        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#addStudentModal"><i class="bi bi-person-plus"></i> إضافة طالب ناقص</button>
+{% if pending and can_review %}
+<div class="card pending-card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="bi bi-hourglass-split text-warning"></i> ترشيحات المعلمين بانتظار اعتمادك ({{ pending|length }})</h5>
+        <form method="post" class="d-flex gap-2" onsubmit="return confirm('اعتماد جميع الترشيحات المعروضة بانتظار الاعتماد؟')">
+            {% csrf_token %}
+            {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <input type="hidden" name="action" value="approve"><input type="hidden" name="scope" value="all_pending">
+            <button class="btn btn-success btn-sm"><i class="bi bi-check2-all"></i> اعتماد الكل</button>
+        </form>
+    </div>
+    <div class="card-body">
+        <form method="post" id="pendingForm">
+            {% csrf_token %}
+            {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-2">
+                    <thead class="table-light"><tr>
+                        <th style="width:36px"><input type="checkbox" class="form-check-input" onclick="document.querySelectorAll('.pend-check').forEach(c=>c.checked=this.checked)"></th>
+                        <th>الطالب</th><th>الصف</th><th>نوع التقدير</th><th>السبب</th><th>رشّحه</th><th>إجراء</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for n in pending %}
+                        <tr>
+                            <td><input type="checkbox" class="form-check-input pend-check" name="nomination_ids" value="{{ n.id }}"></td>
+                            <td><strong>{{ n.student.full_name }}</strong></td>
+                            <td>{{ n.student_class.name }} <span class="stage-badge {{ n.stage }}">{% if n.stage == 'junior' %}1–4{% else %}5–6{% endif %}</span></td>
+                            <td><span class="cat-badge {{ n.category }}">{{ n.get_category_display }}</span></td>
+                            <td class="reason-text">{{ n.reason|default:'—' }}</td>
+                            <td class="small">{% if n.nominated_by %}{{ n.nominated_by.get_full_name|default:n.nominated_by.username }}{% else %}—{% endif %}<br><span class="text-muted">{{ n.created_at|date:'Y-m-d' }}</span></td>
+                            <td class="text-nowrap">
+                                <button class="btn btn-sm btn-success" name="action" value="approve" onclick="selectOnly(this, {{ n.id }})"><i class="bi bi-check-lg"></i> اعتماد</button>
+                                <button class="btn btn-sm btn-outline-danger" name="action" value="reject" onclick="selectOnly(this, {{ n.id }})"><i class="bi bi-x-lg"></i> رفض</button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-success btn-sm" name="action" value="approve"><i class="bi bi-check2-square"></i> اعتماد المحدد</button>
+                <button class="btn btn-outline-danger btn-sm" name="action" value="reject"><i class="bi bi-x-square"></i> رفض المحدد</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0">جميع الترشيحات ({{ nominations|length }})</h5>
+        {% if stats.approved and can_review %}
+        <form method="post" onsubmit="return confirm('إصدار شهادات لجميع الترشيحات المعتمدة المعروضة؟')">
+            {% csrf_token %}
+            {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <input type="hidden" name="action" value="issue">
+            <button class="btn btn-primary btn-sm"><i class="bi bi-award"></i> إصدار شهادات المعتمدين المعروضين</button>
+        </form>
+        {% endif %}
     </div>
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover">
-                <thead class="table-light">
-                    <tr>
-                        <th>#</th>
-                        <th>اسم الطالب</th>
-                        <th>الصف</th>
-                        <th>مربي الصف</th>
-                        <th>المُرشح بواسطة</th>
-                        <th>تاريخ الترشيح</th>
-                        <th>الشهادة</th>
-                        <th>إجراءات</th>
-                    </tr>
-                </thead>
+            <table class="table table-hover align-middle">
+                <thead class="table-light"><tr>
+                    <th>#</th><th>الطالب</th><th>الصف</th><th>التقدير</th><th>الفصل</th><th>السبب</th><th>الحالة</th><th>الشهادة</th><th>إجراءات</th>
+                </tr></thead>
                 <tbody>
-                    {% for n in nominations %}
+                {% for n in nominations %}
                     <tr>
                         <td>{{ forloop.counter }}</td>
                         <td><strong>{{ n.student.full_name }}</strong></td>
-                        <td>{{ n.student_class.name }}</td>
+                        <td>{{ n.student_class.name }} <span class="stage-badge {{ n.stage }}">{% if n.stage == 'junior' %}1–4{% else %}5–6{% endif %}</span></td>
+                        <td><span class="cat-badge {{ n.category }}">{{ n.get_category_display }}</span></td>
+                        <td class="small">{{ n.get_term_display }}</td>
+                        <td class="reason-text">{{ n.reason|default:'—' }}</td>
                         <td>
-                            {% if n.student_class.guardian %}
-                            {{ n.student_class.guardian.full_name }}
-                            {% else %}
-                            <span class="text-muted">---</span>
-                            {% endif %}
+                            {% if n.status == 'pending' %}<span class="badge bg-warning text-dark">بانتظار الاعتماد</span>
+                            {% elif n.status == 'approved' %}<span class="badge bg-success">معتمد</span>
+                            {% else %}<span class="badge bg-danger">مرفوض</span>{% endif %}
                         </td>
-                        <td>
-                            {% if n.nominated_by %}
-                            {{ n.nominated_by.get_full_name|default:n.nominated_by.username }}
-                            {% else %}
-                            <span class="text-muted">---</span>
+                        <td>{% if n.has_cert %}<span class="badge bg-primary">صدرت</span>{% else %}<span class="badge bg-light text-muted border">لم تصدر</span>{% endif %}</td>
+                        <td class="text-nowrap">
+                            {% if n.status == 'approved' %}
+                            <a href="{% url 'certificate_print' n.id %}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-printer"></i> طباعة</a>
                             {% endif %}
-                        </td>
-                        <td>{{ n.created_at|date:'Y-m-d' }}</td>
-                        <td>
-                            {% if n.certificate %}
-                            <span class="badge bg-success">صدرت</span>
-                            {% else %}
-                            <span class="badge bg-secondary">لم تصدر</span>
-                            {% endif %}
-                        </td>
-                        <td class="d-flex gap-2">
-                            <a href="{% url 'certificate_print' n.id %}?bg=1" class="btn btn-sm btn-outline-success"><i class="bi bi-printer"></i> طباعة</a>
-                            {% if perms.certificates_delete %}
-                            <form method="post" onsubmit="return confirm('حذف هذا الترشيح؟')">
+                            <form method="post" class="d-inline">
                                 {% csrf_token %}
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="nomination_id" value="{{ n.id }}">
-                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+                                <input type="hidden" name="nomination_ids" value="{{ n.id }}">
+                                {% if can_review and n.status != 'pending' and not n.has_cert %}
+                                <button class="btn btn-sm btn-outline-secondary" name="action" value="reset" title="إعادة إلى قائمة الانتظار"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                {% endif %}
+                                {% if can_review and n.status == 'rejected' %}
+                                <button class="btn btn-sm btn-outline-success" name="action" value="approve" title="اعتماد"><i class="bi bi-check-lg"></i></button>
+                                {% endif %}
+                                {% if can_delete %}
+                                <button class="btn btn-sm btn-outline-danger" name="action" value="delete" onclick="return confirm('حذف هذا الترشيح؟ (الشهادة الصادرة تبقى في الأرشيف)')"><i class="bi bi-trash"></i></button>
+                                {% endif %}
                             </form>
-                            {% endif %}
                         </td>
                     </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="8" class="text-center text-muted py-4">لا توجد ترشيحات بعد</td>
-                    </tr>
-                    {% endfor %}
+                {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">لا توجد ترشيحات ضمن هذه التصفية</td></tr>
+                {% endfor %}
                 </tbody>
             </table>
         </div>
-        {% if nominations and perms.certificates_add %}
-        <form method="post" onsubmit="return confirm('إصدار شهادات لجميع {{ nominations|length }} مرشحاً؟')">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="issue">
-            <input type="hidden" name="class_id" value="{{ selected_class_id }}">
-            <button class="btn btn-primary"><i class="bi bi-award"></i> إصدار شهادات لجميع المعروضين</button>
-        </form>
-        {% endif %}
+    </div>
+</div>
+
+{% if can_review %}
+<div class="card mb-3">
+    <div class="card-header">
+        <a class="text-decoration-none fw-bold" data-bs-toggle="collapse" href="#gradeLevels"><i class="bi bi-sliders"></i> مستوى كل صف (يحدد تصميم الشهادة تلقائياً)</a>
+    </div>
+    <div class="collapse" id="gradeLevels">
+        <div class="card-body">
+            <p class="small text-muted">الصفوف من الأول إلى الرابع تأخذ تصميم الصغار، ومن الخامس فما فوق تأخذ التصميم الرسمي. «تلقائي» يعني الاستنتاج من اسم الصف.</p>
+            <form method="post">
+                {% csrf_token %}
+                {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+                <input type="hidden" name="action" value="set_grades">
+                <div class="row g-2">
+                    {% for c in classes %}
+                    <div class="col-md-3 col-6">
+                        <label class="form-label small mb-1">{{ c.name }}{% if not c.grade_level and c.effective_grade_level %} <span class="text-muted">(تلقائي: {{ c.effective_grade_level }})</span>{% endif %}</label>
+                        <select name="grade_{{ c.id }}" class="form-select form-select-sm">
+                            <option value="">تلقائي</option>
+                            {% for val, label in grade_choices %}<option value="{{ val }}" {% if c.grade_level == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button class="btn btn-sm btn-primary mt-3"><i class="bi bi-save"></i> حفظ المستويات</button>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -125,18 +232,20 @@
         <div class="modal-content">
             <form method="post">
                 {% csrf_token %}
+                {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
                 <input type="hidden" name="action" value="add">
                 <div class="modal-header">
-                    <h5 class="modal-title">إضافة طالب ناقص</h5>
+                    <h5 class="modal-title">إضافة طالب (يُعتمد مباشرة)</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body">
+                <div class="modal-body d-grid gap-2">
                     <select name="student_id" class="form-select" required>
                         <option value="">-- اختر طالباً --</option>
-                        {% for s in students %}
-                        <option value="{{ s.id }}">{{ s.student_class.name }} — {{ s.full_name }}</option>
-                        {% endfor %}
+                        {% for s in students %}<option value="{{ s.id }}">{{ s.student_class.name }} — {{ s.full_name }}</option>{% endfor %}
                     </select>
+                    <select name="category" class="form-select">{% for k, v in categories %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+                    <select name="term" class="form-select">{% for k, v in terms %}<option value="{{ k }}" {% if k == current_term %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+                    <input type="text" name="reason" class="form-control" maxlength="300" placeholder="سبب التكريم (اختياري)">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
@@ -146,17 +255,10 @@
         </div>
     </div>
 </div>
+{% endif %}
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const bg = document.getElementById('bg');
-    const qs = new URLSearchParams(location.search);
-    bg.value = qs.get('bg') || '1';
-    bg.addEventListener('change', function () {
-        const cid = qs.get('class_id') || '';
-        const base = cid ? '?class_id=' + cid + '&bg=' + bg.value : '?bg=' + bg.value;
-        document.getElementById('printAll').href = '{% url 'certificates_print_all' %}' + base;
-        document.getElementById('exportLink').href = '{% url 'certificates_export' %}' + (cid ? '?class_id=' + cid : '');
-    });
-});
+function selectOnly(btn, id) {
+    document.querySelectorAll('.pend-check').forEach(c => c.checked = (c.value == id));
+}
 </script>
 {% endblock %}

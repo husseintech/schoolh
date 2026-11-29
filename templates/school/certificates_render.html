@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طباعة شهادات التقدير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Amiri:wght@400;700&family=Baloo+Bhaijaan+2:wght@500;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   شهادات التقدير حسب المرحلة
+   - junior: الصفوف 1–4 (مرح وألوان، خط كبير وواضح)
+   - senior: الصفوف 5–6 (رسمي تراثي أخضر وذهبي)
+   الخلفية قابلة للاستبدال بتصميم Canva (صورة A4 أفقية) دون المساس بالنصوص.
+   ========================================================================== */
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #e9edf2; }
+body { font-family: "Tajawal", Arial, sans-serif; }
+
+/* شريط الأدوات (لا يُطبع) */
+.toolbar { position: sticky; top: 0; z-index: 50; width: min(1180px, calc(100% - 24px)); margin: 12px auto 16px;
+  padding: 14px 16px; background: #fff; border: 1px solid #dbe2e8; border-radius: 14px; box-shadow: 0 6px 20px rgba(15,23,42,.08); }
+.toolbar h1 { font-size: 17px; margin: 0 0 10px; color: #0d1b2a; }
+.toolbar .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.toolbar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #334155; }
+.toolbar select, .toolbar input[type=text] { border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px; font: 13px "Tajawal", Arial; }
+.toolbar input[type=range] { accent-color: #0d1b2a; }
+.toolbar .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.btn { border: 0; border-radius: 9px; padding: 10px 16px; font: 700 13px "Tajawal", Arial; cursor: pointer; text-decoration: none; }
+.btn-print { background: #0d1b2a; color: #fff; }
+.btn-back { background: #eef2f6; color: #1e293b; }
+.note { font-size: 12px; color: #64748b; }
+
+/* الورقة */
+.sheet { width: 297mm; height: 210mm; margin: 0 auto 16px; background: #fff; position: relative; overflow: hidden;
+  break-after: page; page-break-after: always; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
+.sheet:last-child { break-after: auto; page-break-after: auto; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.cert { position: relative; z-index: 1; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.serial { position: absolute; z-index: 2; bottom: 9mm; left: 50%; transform: translateX(-50%); font: 8pt Arial, sans-serif; color: #94a3b8; direction: ltr; }
+.hide-logo .logo-wrap { visibility: hidden; }
+.hide-title .title-wrap { visibility: hidden; }
+
+/* ---------------------- المرحلة الأولى: الصفوف 1–4 ---------------------- */
+.junior { --j-name: 46pt; --j-title: 50pt; padding: 17mm 26mm 14mm; color: #1e293b; font-family: "Baloo Bhaijaan 2", "Tajawal", sans-serif; }
+.junior .logo-wrap { display: flex; align-items: center; gap: 3mm; justify-content: center; }
+.junior .logo-wrap img { width: 19mm; height: 19mm; object-fit: contain; }
+.junior .school { font: 700 13pt "Tajawal", sans-serif; color: #334155; }
+.junior .title-wrap { margin-top: 3mm; }
+.junior .ribbon { display: inline-block; font: 800 12pt "Tajawal", sans-serif; color: #fff; background: #f97316; padding: 1.5mm 8mm; border-radius: 999px; letter-spacing: .5px; }
+.junior .title { margin: 1mm 0 0; font-weight: 800; font-size: var(--j-title); line-height: 1.15;
+  background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.junior .lead { margin: auto 0 1mm; font: 600 16pt "Tajawal", sans-serif; color: #475569; }
+.junior .name-banner { position: relative; margin: 1mm 0; padding: 2mm 19mm 3mm; border-radius: 18mm; background: #fff7d6; border: 1mm dashed #fbbf24; max-width: 220mm; }
+.junior .name { margin: 0; font-weight: 800; font-size: var(--j-name); line-height: 1.25; color: #1d4ed8; white-space: nowrap; }
+.junior .name-banner::before, .junior .name-banner::after { content: "★"; position: absolute; top: 50%; transform: translateY(-50%); font-size: 22pt; color: #f59e0b; }
+.junior .name-banner::before { right: 5mm; } .junior .name-banner::after { left: 5mm; }
+.junior .reason { margin: 3mm 0 0; max-width: 210mm; font: 600 17pt/1.6 "Tajawal", sans-serif; color: #334155; }
+.junior .meta { margin-top: 2mm; font: 600 12pt "Tajawal", sans-serif; color: #64748b; }
+.junior .meta b { color: #0f766e; }
+.junior .signs { margin-top: auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 50mm; padding: 0 42mm 4mm; }
+.junior .meta { margin-bottom: auto; }
+.junior .sign .role { font: 700 12pt "Tajawal", sans-serif; color: #7c3aed; }
+.junior .sign .who { margin-top: 1mm; font: 700 13pt "Tajawal", sans-serif; color: #1e293b; border-top: .5mm dotted #a78bfa; padding-top: 1.5mm; min-height: 8mm; }
+
+/* ---------------------- المرحلة الثانية: الصفوف 5–6 ---------------------- */
+.senior { --s-name: 36pt; --s-title: 42pt; --ink: #123524; --ink-soft: #2f5443; --gold: #b8872e; --gold-light: #dec488;
+  padding: 14mm 30mm 16mm; color: var(--ink); font-family: "Amiri", serif; }
+.senior .top { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; height: 30mm; padding: 0 22mm; }
+.senior .logo-wrap { display: flex; flex-direction: column; align-items: center; width: 40mm; }
+.senior .logo-wrap img { width: 23mm; height: 23mm; object-fit: contain; }
+.senior .logo-wrap span { font: 700 8.5pt "Tajawal", sans-serif; color: var(--ink); margin-top: 1mm; }
+.senior .state { width: 40mm; padding-top: 4mm; font: 700 9pt/1.5 "Tajawal", sans-serif; color: var(--ink-soft); }
+.senior .title-wrap { display: flex; align-items: center; gap: 6mm; margin-top: 2mm; }
+.senior .title-wrap .rule { width: 26mm; height: .4mm; background: linear-gradient(90deg, transparent, var(--gold)); }
+.senior .title-wrap .rule.after { transform: scaleX(-1); }
+.senior .title-wrap .gem { color: var(--gold); font-size: 14pt; }
+.senior .title { margin: 0; font-family: "Aref Ruqaa", "Amiri", serif; font-weight: 700; font-size: var(--s-title); color: var(--gold); white-space: nowrap; }
+.senior .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; }
+.senior .lead { margin: 0 0 3mm; font-size: 15pt; color: var(--ink-soft); }
+.senior .name { margin: 0 0 4mm; font-weight: 700; font-size: var(--s-name); line-height: 1.3; color: var(--ink); white-space: nowrap; position: relative; padding-bottom: 3mm; }
+.senior .name::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 60mm; height: .5mm;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.senior .reason { margin: 0; max-width: 225mm; font-size: 15pt; line-height: 1.8; color: var(--ink-soft); }
+.senior .reason strong { color: var(--ink); }
+.senior .meta { margin-top: 3mm; font-size: 11pt; color: #5c7468; }
+.senior .signs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 40mm; padding: 0 22mm; }
+.senior .sign .role { font-size: 11.5pt; color: var(--ink-soft); margin-bottom: 1.5mm; }
+.senior .sign .who { min-height: 8mm; font-size: 13pt; font-weight: 700; color: var(--ink); border-bottom: .35mm solid var(--gold-light); padding: 0 3mm 1.5mm; }
+
+@media print {
+  html, body { background: #fff !important; }
+  .toolbar { display: none !important; }
+  .sheet { margin: 0 !important; box-shadow: none; }
+  .sheet, .bg, .cert { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+{% with school_name=info.name_ar|default:'مدرسة ذكور المنصور الأساسية' %}
+<div class="toolbar" id="toolbar">
+  <h1>🖨 طباعة شهادات التقدير — {{ items|length }} شهادة</h1>
+  <div class="grid">
+    {% for stage in stages_present %}
+    <label>{% if stage == 'junior' %}خلفية الصفوف 1–4{% else %}خلفية الصفوف 5–6{% endif %}
+      <select data-bg-stage="{{ stage }}">
+        {% if stage == 'junior' %}{% for b in backgrounds.junior %}<option value="{{ b.url }}">{{ b.label }}</option>{% endfor %}
+        {% else %}{% for b in backgrounds.senior %}<option value="{{ b.url }}">{{ b.label }}</option>{% endfor %}{% endif %}
+      </select>
+    </label>
+    <label>{% if stage == 'junior' %}حجم الاسم 1–4{% else %}حجم الاسم 5–6{% endif %} <output data-out="{{ stage }}"></output>
+      <input type="range" data-name-size="{{ stage }}" min="24" max="{% if stage == 'junior' %}60{% else %}48{% endif %}" value="{% if stage == 'junior' %}46{% else %}36{% endif %}">
+    </label>
+    {% endfor %}
+    <label>عناصر فوق الخلفية
+      <select id="overlayMode">
+        <option value="all">إظهار الشعار والعنوان</option>
+        <option value="no-logo">إخفاء الشعار (موجود في تصميم Canva)</option>
+        <option value="no-title">إخفاء العنوان (موجود في تصميم Canva)</option>
+        <option value="none">إخفاء الشعار والعنوان معاً</option>
+      </select>
+    </label>
+    <label>اسم المدير على الشهادات
+      <input type="text" id="principalName" value="">
+    </label>
+  </div>
+  <div class="actions">
+    <button class="btn btn-print" type="button" onclick="window.print()">🖨 طباعة / حفظ PDF</button>
+    <a class="btn btn-back" href="{{ back_url }}">رجوع إلى إدارة الشهادات</a>
+    <span class="note">تُحفظ اختياراتك على هذا الجهاز. لحفظ PDF اختر «حفظ بتنسيق PDF» من نافذة الطباعة، واجعل الهوامش «بلا» مع تفعيل «رسومات الخلفية».</span>
+  </div>
+</div>
+
+{% for it in items %}
+<section class="sheet" data-stage="{{ it.stage }}">
+  {% if it.stage == 'junior' %}
+  <img class="bg" src="{% for b in backgrounds.junior %}{% if forloop.first %}{{ b.url }}{% endif %}{% endfor %}" alt="" aria-hidden="true">
+  <article class="cert junior">
+    <div class="logo-wrap"><img src="/static/school/img/certificate-frames/school_logo_transparent.webp" alt="شعار المدرسة"><span class="school">{{ school_name }}</span></div>
+    <div class="title-wrap"><span class="ribbon">شهادة تقدير · {{ it.category_label }}</span><h1 class="title">{{ it.title }}</h1></div>
+    <p class="lead">تُمنح هذه الشهادة للبطل</p>
+    <div class="name-banner"><h2 class="name fit">{{ it.cert.student_name }}</h2></div>
+    <p class="reason">{{ it.reason }}</p>
+    <div class="meta">الصف <b>{{ it.cert.class_name }}</b> · {{ it.term_label }} · العام الدراسي {{ it.cert.cert_year }}</div>
+    <div class="signs">
+      <div class="sign"><div class="role">مدير المدرسة</div><div class="who principal">{{ it.cert.principal_name }}</div></div>
+      <div class="sign"><div class="role">مربي الصف</div><div class="who">{{ it.cert.guardian_name }}</div></div>
+    </div>
+  </article>
+  {% else %}
+  <img class="bg" src="{% for b in backgrounds.senior %}{% if forloop.first %}{{ b.url }}{% endif %}{% endfor %}" alt="" aria-hidden="true">
+  <article class="cert senior">
+    <div class="top">
+      <div class="logo-wrap"><img src="/static/school/img/certificate-frames/school_logo_transparent.webp" alt="شعار المدرسة"><span>{{ school_name }}</span></div>
+      <div class="state">دولة فلسطين<br>وزارة التربية والتعليم</div>
+    </div>
+    <div class="title-wrap"><span class="rule"></span><span class="gem">✦</span><h1 class="title">{{ it.title }}</h1><span class="gem">✦</span><span class="rule after"></span></div>
+    <div class="center">
+      <p class="lead">تتقدّم إدارة {{ school_name }} بخالص الشكر والتقدير إلى الطالب</p>
+      <h2 class="name fit">{{ it.cert.student_name }}</h2>
+      <p class="reason">من الصف <strong>{{ it.cert.class_name }}</strong>، {{ it.reason }}</p>
+      <div class="meta">{{ it.term_label }} — العام الدراسي {{ it.cert.cert_year }}</div>
+    </div>
+    <div class="signs">
+      <div class="sign"><div class="role">مدير المدرسة</div><div class="who principal">{{ it.cert.principal_name }}</div></div>
+      <div class="sign"><div class="role">مربي الصف</div><div class="who">{{ it.cert.guardian_name }}</div></div>
+    </div>
+  </article>
+  {% endif %}
+  <div class="serial">No. {{ it.cert.serial }}</div>
+</section>
+{% endfor %}
+{% endwith %}
+
+<script>
+(function () {
+  const KEY = 'schoolhh-cert-settings-v2';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} };
+
+  // يصغّر الاسم الطويل تلقائياً حتى لا يتجاوز عرض الشهادة
+  function fitNames() {
+    document.querySelectorAll('.name.fit').forEach(el => {
+      el.style.fontSize = '';
+      const max = el.closest('.cert').clientWidth * 0.72;
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > max && size > 14) { size -= 1; el.style.fontSize = size + 'px'; }
+    });
+  }
+
+  document.querySelectorAll('[data-bg-stage]').forEach(sel => {
+    const stage = sel.dataset.bgStage;
+    if (saved['bg_' + stage] && [...sel.options].some(o => o.value === saved['bg_' + stage])) sel.value = saved['bg_' + stage];
+    const apply = () => {
+      document.querySelectorAll('.sheet[data-stage="' + stage + '"] .bg').forEach(img => img.src = sel.value);
+      saved['bg_' + stage] = sel.value; save();
+    };
+    sel.addEventListener('change', apply); apply();
+  });
+
+  document.querySelectorAll('[data-name-size]').forEach(range => {
+    const stage = range.dataset.nameSize;
+    const out = document.querySelector('[data-out="' + stage + '"]');
+    if (saved['size_' + stage]) range.value = saved['size_' + stage];
+    const apply = () => {
+      const prop = stage === 'junior' ? '--j-name' : '--s-name';
+      document.querySelectorAll('.cert.' + stage).forEach(c => c.style.setProperty(prop, range.value + 'pt'));
+      if (out) out.textContent = range.value + 'pt';
+      saved['size_' + stage] = range.value; save(); fitNames();
+    };
+    range.addEventListener('input', apply); apply();
+  });
+
+  const mode = document.getElementById('overlayMode');
+  if (saved.overlay) mode.value = saved.overlay;
+  const applyMode = () => {
+    document.querySelectorAll('.cert').forEach(c => {
+      c.classList.toggle('hide-logo', mode.value === 'no-logo' || mode.value === 'none');
+      c.classList.toggle('hide-title', mode.value === 'no-title' || mode.value === 'none');
+    });
+    saved.overlay = mode.value; save();
+  };
+  mode.addEventListener('change', applyMode); applyMode();
+
+  const principal = document.getElementById('principalName');
+  const firstPrincipal = document.querySelector('.who.principal');
+  principal.value = saved.principal || (firstPrincipal ? firstPrincipal.textContent.trim() : '');
+  const applyPrincipal = () => {
+    if (principal.value.trim()) document.querySelectorAll('.who.principal').forEach(el => el.textContent = principal.value);
+    saved.principal = principal.value; save();
+  };
+  principal.addEventListener('input', applyPrincipal); applyPrincipal();
+
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(fitNames);
+  window.addEventListener('beforeprint', fitNames);
+})();
+</script>
+</body>
+</html>

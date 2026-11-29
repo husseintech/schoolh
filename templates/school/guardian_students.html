@@ -1,22 +1,54 @@
 {% extends 'school/base.html' %}
 {% block title %}ترشيح المتفوقين{% endblock %}
-{% block page_heading %}ترشيح طلاب الصف المتفوقين{% endblock %}
+{% block page_heading %}ترشيح طلاب الصف لشهادات التقدير{% endblock %}
 {% block content %}
-<div class="card">
-    <div class="card-header">
-        <h5 class="mb-0">
-            {% if is_admin %}
-            <span class="badge bg-danger">مدير المدرسة</span>
-            {% else %}
-            مربي الصف: <span class="text-primary">{{ request.user.teacher_profile.full_name }}</span>
-            {% endif %}
-            <span class="badge bg-info ms-2">الصف: {{ guardian_class.name }}</span>
-        </h5>
+<style>
+.nom-hero { background: linear-gradient(135deg, #0d1b2a 0%, #1e3a5f 100%); color: #fff; border-radius: 16px; padding: 18px 22px; }
+.nom-hero .chip { background: rgba(255,255,255,.12); border-radius: 999px; padding: 4px 12px; font-size: .85rem; }
+.nom-stat { border-radius: 12px; padding: 10px 14px; background: #fff; border: 1px solid #e5e9f0; text-align: center; }
+.nom-stat b { display: block; font-size: 1.35rem; }
+.cat-toggle { position: relative; display: inline-block; margin: 2px; }
+.cat-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.cat-toggle span { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px;
+  border: 1.5px solid #d6dde6; background: #fff; color: #475569; font-size: .82rem; font-weight: 600; cursor: pointer; transition: .15s; user-select: none; }
+.cat-toggle input:checked + span { color: #fff; border-color: transparent; }
+.cat-toggle.excellence input:checked + span { background: #2563eb; }
+.cat-toggle.behavior input:checked + span { background: #16a34a; }
+.cat-toggle.attendance input:checked + span { background: #d97706; }
+.cat-toggle.creativity input:checked + span { background: #9333ea; }
+.cat-toggle input:focus-visible + span { outline: 2px solid #0d1b2a; outline-offset: 2px; }
+.cat-toggle.locked span { cursor: not-allowed; opacity: .9; }
+.status-dot { font-size: .68rem; font-weight: 700; margin-inline-start: 2px; }
+.nom-table td { vertical-align: middle; }
+.nom-row.has-nom { background: #f8fbff; }
+.reason-input { min-width: 220px; }
+</style>
+
+<div class="nom-hero mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+        <div class="fw-bold fs-5"><i class="bi bi-award"></i> الصف {{ guardian_class.name }}</div>
+        <div class="small opacity-75">
+            {% if is_admin %}مدير المدرسة — الترشيحات التي تضيفها هنا تُعتمد مباشرة{% else %}مربي الصف: {{ request.user.teacher_profile.full_name }} — ترشيحاتك تُرسل للمدير لاعتمادها{% endif %}
+        </div>
     </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <span class="chip">العام الدراسي {{ year }}</span>
+        <span class="chip">{% for k, v in terms %}{% if k == term %}{{ v }}{% endif %}{% endfor %}</span>
+    </div>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-4"><div class="nom-stat"><b class="text-warning">{{ counts.pending }}</b>بانتظار الاعتماد</div></div>
+    <div class="col-4"><div class="nom-stat"><b class="text-success">{{ counts.approved }}</b>معتمد</div></div>
+    <div class="col-4"><div class="nom-stat"><b class="text-danger">{{ counts.rejected }}</b>مرفوض</div></div>
+</div>
+
+<div class="card">
     <div class="card-body">
-        {% if is_admin %}
-        <form method="get" class="row g-2 align-items-center mb-3">
-            <div class="col-md-4">
+        <form method="get" class="row g-2 align-items-end mb-3">
+            {% if is_admin %}
+            <div class="col-md-5">
+                <label class="form-label small">الصف</label>
                 <select name="class_id" class="form-select" onchange="this.form.submit()">
                     {% for c in classes %}
                     <option value="{{ c.id }}" {% if c.id == guardian_class.id %}selected{% endif %}>
@@ -25,57 +57,87 @@
                     {% endfor %}
                 </select>
             </div>
+            {% endif %}
+            <div class="col-md-3">
+                <label class="form-label small">الفصل الدراسي</label>
+                <select name="term" class="form-select" onchange="this.form.submit()">
+                    {% for k, v in terms %}<option value="{{ k }}" {% if k == term %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+            </div>
         </form>
-        {% endif %}
-        <p class="text-muted">اختر الطلاب المتفوقين من الصف ليتم ترشيحهم لنيل شهادة شكر وتقدير، ثم اضغط حفظ.</p>
+
+        <p class="text-muted small mb-2">
+            اختر لكل طالب نوع التقدير المناسب (يمكن اختيار أكثر من نوع)، واكتب سبباً قصيراً إن أردت أن يظهر على الشهادة، ثم اضغط «حفظ الترشيحات».
+            <i class="bi bi-lock-fill"></i> = ترشيح اعتمده المدير أو صدرت شهادته فلا يمكن إلغاؤه من هنا.
+        </p>
+
         <form method="post" id="nominateForm">
             {% csrf_token %}
-            {% if is_admin %}
-            <input type="hidden" name="class_id" value="{{ guardian_class.id }}">
-            {% endif %}
+            <input type="hidden" name="term" value="{{ term }}">
+            {% if is_admin %}<input type="hidden" name="class_id" value="{{ guardian_class.id }}">{% endif %}
             <div class="table-responsive">
-                <table class="table table-bordered table-hover">
+                <table class="table table-hover nom-table align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 50px;">ترشيح</th>
-                            <th>#</th>
+                            <th style="width:40px">#</th>
                             <th>اسم الطالب</th>
-                            <th>رقم الطالب</th>
+                            <th>نوع التقدير</th>
+                            <th>سبب الترشيح (اختياري)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for s in students %}
-                        <tr>
-                            <td class="text-center">
-                                <input type="checkbox" name="student_id" value="{{ s.id }}"
-                                       class="form-check-input nom-check"
-                                       {% if s.id in nominated_ids %}checked{% endif %}>
-                            </td>
+                        {% for row in rows %}
+                        <tr class="nom-row">
                             <td>{{ forloop.counter }}</td>
-                            <td><strong>{{ s.full_name }}</strong></td>
-                            <td>{{ s.student_id }}</td>
+                            <td><strong>{{ row.student.full_name }}</strong></td>
+                            <td>
+                                {% for c in row.cells %}
+                                <label class="cat-toggle {{ c.key }}{% if c.locked %} locked{% endif %}">
+                                    <input type="checkbox" name="nom_{{ row.student.id }}" value="{{ c.key }}" class="nom-check"
+                                           {% if c.nomination %}checked{% endif %}
+                                           {% if c.locked and not is_admin %}onclick="return false"{% endif %}
+                                           {% if not can_nominate %}disabled{% endif %}>
+                                    <span>
+                                        {% if c.locked %}<i class="bi bi-lock-fill"></i>{% endif %}{{ c.label }}
+                                        {% if c.nomination %}
+                                            {% if c.nomination.status == 'pending' %}<span class="status-dot">⏳</span>
+                                            {% elif c.nomination.status == 'approved' %}<span class="status-dot">✓</span>
+                                            {% else %}<span class="status-dot">✗</span>{% endif %}
+                                        {% endif %}
+                                    </span>
+                                </label>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                <input type="text" name="reason_{{ row.student.id }}" value="{{ row.reason }}" maxlength="300"
+                                       class="form-control form-control-sm reason-input" placeholder="مثال: لتميّزه في الرياضيات"
+                                       {% if not can_nominate %}disabled{% endif %}>
+                            </td>
                         </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="4" class="text-center text-muted py-4">لا يوجد طلاب في هذا الصف</td>
-                        </tr>
+                        <tr><td colspan="4" class="text-center text-muted py-4">لا يوجد طلاب في هذا الصف</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <div class="d-flex align-items-center gap-3 mt-3">
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle"></i> حفظ الترشيحات</button>
-                <span class="text-muted">عدد المختارين: <span id="count">0</span></span>
+            {% if can_nominate %}
+            <div class="d-flex align-items-center gap-3 mt-3 flex-wrap">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-send-check"></i> حفظ الترشيحات</button>
+                <span class="text-muted">عدد الترشيحات المحددة: <strong id="count">0</strong></span>
+                <span class="small text-muted ms-auto">⏳ بانتظار الاعتماد · ✓ معتمد · ✗ مرفوض</span>
             </div>
+            {% endif %}
         </form>
     </div>
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const checks = document.querySelectorAll('.nom-check');
     const count = document.getElementById('count');
-    const update = () => count.textContent = document.querySelectorAll('.nom-check:checked').length;
-    checks.forEach(c => c.addEventListener('change', update));
+    const update = () => {
+        if (count) count.textContent = document.querySelectorAll('.nom-check:checked').length;
+        document.querySelectorAll('.nom-row').forEach(r => r.classList.toggle('has-nom', !!r.querySelector('.nom-check:checked')));
+    };
+    document.querySelectorAll('.nom-check').forEach(c => c.addEventListener('change', update));
     update();
 });
 </script>

@@ -13,6 +13,11 @@
                         <label class="form-label">{{ form.name.label }}</label>
                         {{ form.name }}
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ form.grade_level.label }}</label>
+                        {{ form.grade_level }}
+                        <div class="form-text">يحدد تصميم شهادات التقدير (الأول–الرابع أو الخامس فما فوق). إن تُرك فارغاً يُستنتج من اسم الصف.</div>
+                    </div>
                     <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> حفظ</button>
                     <a href="{% url 'class_list' %}" class="btn btn-outline-secondary">إلغاء</a>
                 </form>
