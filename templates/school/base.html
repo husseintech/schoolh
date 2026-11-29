@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0d1b2a">
+    <meta name="theme-color" content="#0B3A2C">
     <meta name="google-site-verification" content="0RE7hwQfnPL6M6BpWKBOifjiOLyL59eQ_lYbvJeShOs" />
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/static/pwa/icon-192.png" type="image/png">
@@ -749,6 +749,8 @@
             .splash__bg, .splash__logo, .splash__logo-text, .splash__name { animation: none !important; }
         }
     </style>
+    <link rel="stylesheet" href="/static/school/fonts/ui/fonts.css">
+    <link rel="stylesheet" href="/static/school/css/theme.css?v=1">
 </head>
 <body{% if word_export %} class="word-export"{% endif %}>
     {% if request.GET.csrf_refreshed == '1' %}
