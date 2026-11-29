@@ -1,0 +1,363 @@
+{% extends 'school/base.html' %}
+{% load school_tags %}
+{% block title %}تحليلات مستويات الطلاب{% endblock %}
+{% block page_heading %}تحليلات مستويات الطلاب{% endblock %}
+{% block content %}
+<style>
+    .la-tabs .btn { border-radius: 12px; font-weight: 600; padding: .55rem 1rem; }
+    .la-tabs .btn.active { box-shadow: 0 4px 14px rgba(13,110,253,.25); }
+    .la-section { display: none; }
+    .la-section.active { display: block; animation: laFade .25s ease; }
+    @keyframes laFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .la-stat { border-radius: 14px; padding: 14px 16px; color: #fff; height: 100%; }
+    .la-stat .num { font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
+    .la-stat .lbl { font-size: .85rem; opacity: .95; }
+    .la-class-btns .btn { margin: 3px; border-radius: 10px; min-width: 70px; }
+    .la-level-card { border-radius: 14px; border: 2px solid; padding: 14px; text-align: center; height: 100%; }
+    .la-level-card .num { font-size: 2rem; font-weight: 800; }
+    .la-chart-box { position: relative; height: 340px; }
+    .la-chart-box.tall { height: 420px; }
+    .la-heat td { text-align: center; font-weight: 700; min-width: 70px; }
+    .la-bar { height: 10px; border-radius: 6px; overflow: hidden; display: flex; background: #eee; }
+    .la-bar span { display: block; height: 100%; }
+    .la-ai-box { border-radius: 16px; background: linear-gradient(135deg, #f5f3ff, #eef6ff); border: 1px solid #d9d3ff; }
+    .la-ai-list li { margin-bottom: .35rem; }
+    @media print {
+        .sidebar, .top-bar, .no-print { display: none !important; }
+        .main-content { margin-right: 0 !important; }
+        .la-section { display: block !important; page-break-inside: avoid; margin-bottom: 18px; }
+        .card { border: 1px solid #ccc !important; box-shadow: none !important; }
+    }
+</style>
+
+<div class="card mb-3">
+    <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="fw-bold"><i class="bi bi-bar-chart-line-fill"></i> تحليلات المستويات
+            <small class="text-muted fw-normal">— {{ selected_class.name|default:"كل الصفوف" }} | {{ selected_subject.name|default:"كل المواد" }} | {% if month %}{{ month|date:"Y/m" }}{% else %}كل الأشهر{% endif %}</small>
+        </span>
+        <div class="no-print d-flex gap-2">
+            <button type="button" onclick="window.print()" class="btn btn-success btn-sm"><i class="bi bi-printer"></i> طباعة التحليلات</button>
+            <a href="{% url 'student_level_list' %}?class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-right"></i> العودة للمستويات</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="get" id="laFilters" class="row g-3 no-print">
+            <div class="col-md-4">
+                <label class="form-label">الصف</label>
+                <select name="class_id" class="form-select" onchange="this.form.submit()">
+                    <option value="">كل الصفوف</option>
+                    {% for c in classes %}<option value="{{ c.id }}" {% if class_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">المادة</label>
+                <select name="subject_id" class="form-select" onchange="this.form.submit()">
+                    <option value="">كل المواد</option>
+                    {% for s in subjects %}<option value="{{ s.id }}" {% if subject_id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">شهر التقييم</label>
+                <input type="month" name="month" value="{{ month_value }}" class="form-control" onchange="this.form.submit()">
+                <div class="form-text">اتركه فارغًا لكل الأشهر</div>
+            </div>
+            <div class="col-md-1 d-flex align-items-start" style="padding-top:2rem">
+                <a href="{% url 'student_levels_analytics' %}" class="btn btn-outline-secondary w-100" title="إعادة تعيين"><i class="bi bi-arrow-counterclockwise"></i></a>
+            </div>
+        </form>
+
+        <div class="row g-3 mt-1">
+            <div class="col-6 col-lg"><div class="la-stat" style="background:linear-gradient(135deg,#4f46e5,#6366f1)"><div class="num">{{ data.overall.total }}</div><div class="lbl">عدد التقييمات</div></div></div>
+            <div class="col-6 col-lg"><div class="la-stat" style="background:linear-gradient(135deg,#0ea5e9,#22d3ee)"><div class="num">{{ data.overall.index }}</div><div class="lbl">مؤشر الأداء (من 100)</div></div></div>
+            <div class="col-6 col-lg"><div class="la-stat" style="background:linear-gradient(135deg,#059669,#10b981)"><div class="num">{{ data.overall.strong_pct }}%</div><div class="lbl">ممتاز + جيد جداً</div></div></div>
+            <div class="col-6 col-lg"><div class="la-stat" style="background:linear-gradient(135deg,#dc2626,#f43f5e)"><div class="num">{{ data.overall.weak_pct }}%</div><div class="lbl">نسبة الضعيف</div></div></div>
+            <div class="col-12 col-lg"><div class="la-stat" style="background:linear-gradient(135deg,#d97706,#f59e0b)"><div class="num">{{ followup_total }}</div><div class="lbl">طلاب مقترحون للمتابعة</div></div></div>
+        </div>
+    </div>
+</div>
+
+{% if not data.overall.total %}
+<div class="card"><div class="card-body text-center py-5 text-muted">
+    <i class="bi bi-inbox" style="font-size:2.5rem"></i>
+    <p class="mt-3 mb-1">لا توجد مستويات مسجلة ضمن الاختيار الحالي.</p>
+    <p class="small">غيّر الصف أو المادة أو اترك الشهر فارغًا لعرض كل الأشهر.</p>
+</div></div>
+{% else %}
+
+<div class="la-tabs d-flex flex-wrap gap-2 mb-3 no-print">
+    <button class="btn btn-outline-primary active" data-section="sec-pct"><i class="bi bi-pie-chart-fill"></i> نسب المستويات لكل صف</button>
+    <button class="btn btn-outline-primary" data-section="sec-counts"><i class="bi bi-123"></i> أعداد المستويات لكل صف</button>
+    <button class="btn btn-outline-primary" data-section="sec-compare"><i class="bi bi-bar-chart-steps"></i> مقارنة الصفوف</button>
+    <button class="btn btn-outline-primary" data-section="sec-subjects"><i class="bi bi-journal-bookmark-fill"></i> تحليل المواد</button>
+    <button class="btn btn-outline-primary" data-section="sec-heat"><i class="bi bi-grid-3x3-gap-fill"></i> خريطة الصف × المادة</button>
+    <button class="btn btn-outline-primary" data-section="sec-trend"><i class="bi bi-graph-up-arrow"></i> التطور الشهري</button>
+    <button class="btn btn-outline-primary" data-section="sec-followup"><i class="bi bi-person-exclamation"></i> طلاب للمتابعة</button>
+    <button class="btn btn-primary" data-section="sec-ai" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border:none"><i class="bi bi-stars"></i> تحليل الذكاء الاصطناعي</button>
+</div>
+
+{# 1) نسب المستويات لكل صف #}
+<div class="card la-section active" id="sec-pct">
+    <div class="card-header fw-bold"><i class="bi bi-pie-chart-fill"></i> نسب المستويات لكل صف</div>
+    <div class="card-body">
+        <p class="text-muted small no-print mb-2">اختر الصف لعرض الرسم البياني لنسب مستوياته:</p>
+        <div class="la-class-btns mb-3 no-print" id="pctClassBtns">
+            <button class="btn btn-sm btn-dark" data-idx="-1">الكل</button>
+            {% for c in data.classes %}<button class="btn btn-sm btn-outline-dark" data-idx="{{ forloop.counter0 }}">{{ c.name }}</button>{% endfor %}
+        </div>
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-6"><div class="la-chart-box"><canvas id="pctChart"></canvas></div></div>
+            <div class="col-lg-6">
+                <h5 class="fw-bold mb-3" id="pctTitle">جميع الصفوف</h5>
+                <div id="pctTable"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 2) أعداد المستويات لكل صف #}
+<div class="card la-section" id="sec-counts">
+    <div class="card-header fw-bold"><i class="bi bi-123"></i> أعداد المستويات لكل صف</div>
+    <div class="card-body">
+        <div class="la-class-btns mb-3 no-print" id="countClassBtns">
+            {% for c in data.classes %}<button class="btn btn-sm {% if forloop.first %}btn-dark{% else %}btn-outline-dark{% endif %}" data-idx="{{ forloop.counter0 }}">{{ c.name }}</button>{% endfor %}
+        </div>
+        <h5 class="fw-bold mb-3 no-print" id="countTitle"></h5>
+        <div class="row g-3 mb-4 no-print" id="countCards"></div>
+        <h6 class="fw-bold">جدول الأعداد لجميع الصفوف</h6>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle text-center">
+                <thead class="table-light"><tr><th>الصف</th>{% for l in levels_meta %}<th style="color:{{ l.color }}">{{ l.label }}</th>{% endfor %}<th>المجموع</th><th>المؤشر</th></tr></thead>
+                <tbody>
+                {% for c in data.classes %}
+                <tr><td class="fw-bold">{{ c.name }}</td>{% for l in levels_meta %}<td>{{ c.counts|get_item:l.key }}</td>{% endfor %}<td class="fw-bold">{{ c.total }}</td><td>{{ c.index }}</td></tr>
+                {% endfor %}
+                </tbody>
+                <tfoot class="table-light fw-bold"><tr><td>الإجمالي</td>{% for l in levels_meta %}<td>{{ data.overall.counts|get_item:l.key }}</td>{% endfor %}<td>{{ data.overall.total }}</td><td>{{ data.overall.index }}</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+{# 3) مقارنة الصفوف #}
+<div class="card la-section" id="sec-compare">
+    <div class="card-header fw-bold"><i class="bi bi-bar-chart-steps"></i> مقارنة الصفوف (توزيع النسب المئوية)</div>
+    <div class="card-body">
+        <div class="la-chart-box tall"><canvas id="compareChart"></canvas></div>
+        <h6 class="fw-bold mt-4">ترتيب الصفوف حسب مؤشر الأداء</h6>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>#</th><th>الصف</th><th>المؤشر</th><th>ممتاز + جيد جداً</th><th>مقبول + ضعيف</th><th style="width:35%">التوزيع</th></tr></thead>
+            <tbody id="rankBody"></tbody>
+        </table></div>
+    </div>
+</div>
+
+{# 4) تحليل المواد #}
+<div class="card la-section" id="sec-subjects">
+    <div class="card-header fw-bold"><i class="bi bi-journal-bookmark-fill"></i> تحليل المواد</div>
+    <div class="card-body">
+        <div class="la-chart-box tall"><canvas id="subjectChart"></canvas></div>
+        <div class="table-responsive mt-3"><table class="table table-bordered table-sm text-center align-middle">
+            <thead class="table-light"><tr><th>المادة</th>{% for l in levels_meta %}<th>{{ l.label }}</th>{% endfor %}<th>المجموع</th><th>المؤشر</th></tr></thead>
+            <tbody>{% for s in data.subjects %}<tr><td class="fw-bold">{{ s.name }}</td>{% for l in levels_meta %}<td>{{ s.counts|get_item:l.key }} <small class="text-muted">({{ s.pct|get_item:l.key }}%)</small></td>{% endfor %}<td>{{ s.total }}</td><td class="fw-bold">{{ s.index }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+</div>
+
+{# 5) خريطة الصف × المادة #}
+<div class="card la-section" id="sec-heat">
+    <div class="card-header fw-bold"><i class="bi bi-grid-3x3-gap-fill"></i> خريطة الأداء: الصف × المادة <small class="text-muted fw-normal">(مؤشر الأداء من 100، والأحمر يعني الحاجة لتدخل)</small></div>
+    <div class="card-body">
+        <div class="table-responsive"><table class="table table-bordered la-heat align-middle">
+            <thead class="table-light"><tr><th>الصف</th>{% for s in data.subject_names %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+            <tbody>{% for row in data.heatmap %}<tr><th>{{ row.name }}</th>{% for cell in row.cells %}{% if cell %}<td class="heat-cell" data-v="{{ cell.index }}" title="عدد التقييمات: {{ cell.total }} — ضعيف: {{ cell.weak_pct }}%">{{ cell.index }}</td>{% else %}<td class="text-muted">—</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+        </table></div>
+    </div>
+</div>
+
+{# 6) التطور الشهري #}
+<div class="card la-section" id="sec-trend">
+    <div class="card-header fw-bold"><i class="bi bi-graph-up-arrow"></i> التطور الشهري <small class="text-muted fw-normal">(لكل الأشهر ضمن الصف والمادة المختارين)</small></div>
+    <div class="card-body">
+        {% if data.trend|length < 2 %}<div class="alert alert-info">يظهر الاتجاه بوضوح عند تسجيل المستويات لشهرين أو أكثر.</div>{% endif %}
+        <div class="la-chart-box"><canvas id="trendChart"></canvas></div>
+    </div>
+</div>
+
+{# 7) طلاب للمتابعة #}
+<div class="card la-section" id="sec-followup">
+    <div class="card-header fw-bold"><i class="bi bi-person-exclamation"></i> طلاب مقترحون للمتابعة ({{ followup_total }})</div>
+    <div class="card-body">
+        <p class="text-muted small">الطالب الذي لديه مستوى «ضعيف» في مادة واحدة على الأقل، أو «مقبول» في مادتين فأكثر، مرتبين حسب الأولوية.</p>
+        {% if followup %}
+        <div class="table-responsive"><table class="table table-hover align-middle">
+            <thead><tr><th>#</th><th>الطالب</th><th>الصف</th><th>مواد «ضعيف»</th><th>مواد «مقبول»</th></tr></thead>
+            <tbody>{% for s in followup %}<tr>
+                <td>{{ forloop.counter }}</td><td class="fw-semibold">{{ s.name }}</td><td>{{ s.class_name }}</td>
+                <td>{% for x in s.weak %}<span class="badge bg-danger me-1">{{ x }}</span>{% empty %}-{% endfor %}</td>
+                <td>{% for x in s.acceptable %}<span class="badge bg-warning text-dark me-1">{{ x }}</span>{% empty %}-{% endfor %}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% if followup_total > followup|length %}<p class="text-muted small">يُعرض أول {{ followup|length }} طالب حسب الأولوية.</p>{% endif %}
+        {% else %}<div class="alert alert-success mb-0">لا يوجد طلاب بحاجة إلى متابعة ضمن الاختيار الحالي.</div>{% endif %}
+    </div>
+</div>
+
+{# 8) الذكاء الاصطناعي + الملاحظات التلقائية #}
+<div class="card la-section" id="sec-ai">
+    <div class="card-header fw-bold"><i class="bi bi-stars"></i> تحليل الذكاء الاصطناعي</div>
+    <div class="card-body">
+        {% if insights %}
+        <h6 class="fw-bold"><i class="bi bi-lightbulb"></i> ملاحظات تلقائية سريعة</h6>
+        <ul class="list-unstyled mb-4">{% for kind, text in insights %}<li class="alert alert-{{ kind }} py-2 mb-2">{{ text }}</li>{% endfor %}</ul>
+        {% endif %}
+        <div class="la-ai-box p-3 p-md-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div><h6 class="fw-bold mb-1"><i class="bi bi-cpu"></i> تحليل معمّق للنسب بالذكاء الاصطناعي</h6>
+                    <small class="text-muted">يُرسل للتحليل الأرقام والنسب المجمعة فقط، من دون أسماء الطلاب.</small></div>
+                <button type="button" id="aiBtn" class="btn btn-primary no-print" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border:none"><i class="bi bi-stars"></i> حلّل النتائج الآن</button>
+            </div>
+            <div id="aiResult" class="mt-3"></div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{{ chart_payload|json_script:"la-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const el = document.getElementById('la-data');
+    if (!el) return;
+    const D = JSON.parse(el.textContent);
+    if (!D.overall.total) return;
+    const LV = D.levels;
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    if (window.Chart) { Chart.defaults.font.family = 'Tajawal, Cairo, Tahoma, sans-serif'; Chart.defaults.font.size = 13; }
+    const charts = {};
+
+    function distBar(row) {
+        return '<div class="la-bar">' + LV.map(l => row.pct[l.key] ? `<span style="width:${row.pct[l.key]}%;background:${l.color}" title="${l.label}: ${row.pct[l.key]}%"></span>` : '').join('') + '</div>';
+    }
+
+    // ---- section switching
+    const built = {};
+    function show(id) {
+        document.querySelectorAll('.la-section').forEach(s => s.classList.toggle('active', s.id === id));
+        document.querySelectorAll('.la-tabs [data-section]').forEach(b => {
+            const on = b.dataset.section === id;
+            b.classList.toggle('active', on);
+            if (b.dataset.section !== 'sec-ai') { b.classList.toggle('btn-primary', on); b.classList.toggle('btn-outline-primary', !on); }
+        });
+        if (!built[id] && builders[id]) { builders[id](); built[id] = true; }
+    }
+    document.querySelectorAll('.la-tabs [data-section]').forEach(b => b.addEventListener('click', () => show(b.dataset.section)));
+
+    function activate(container, btn) {
+        container.querySelectorAll('button').forEach(x => { x.classList.remove('btn-dark'); x.classList.add('btn-outline-dark'); });
+        btn.classList.add('btn-dark'); btn.classList.remove('btn-outline-dark');
+    }
+
+    // ---- 1) pct per class
+    function renderPct(idx) {
+        const row = idx < 0 ? Object.assign({name: 'جميع الصفوف'}, D.overall) : D.classes[idx];
+        document.getElementById('pctTitle').textContent = (idx < 0 ? '' : 'الصف ') + row.name + ' — ' + row.total + ' تقييم';
+        const data = LV.map(l => row.pct[l.key]);
+        if (charts.pct) { charts.pct.data.datasets[0].data = data; charts.pct.update(); }
+        else charts.pct = new Chart(document.getElementById('pctChart'), {
+            type: 'doughnut',
+            data: { labels: LV.map(l => l.label), datasets: [{ data, backgroundColor: LV.map(l => l.color), borderWidth: 2 }] },
+            options: { maintainAspectRatio: false, cutout: '55%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => ` ${c.label}: ${c.parsed}%` } } } }
+        });
+        document.getElementById('pctTable').innerHTML =
+            '<table class="table table-sm align-middle mb-2"><thead><tr><th>المستوى</th><th>العدد</th><th>النسبة</th><th style="width:40%"></th></tr></thead><tbody>' +
+            LV.map(l => `<tr><td><span class="badge" style="background:${l.color}">${l.label}</span></td><td class="fw-bold">${row.counts[l.key]}</td><td>${row.pct[l.key]}%</td><td><div class="la-bar"><span style="width:${row.pct[l.key]}%;background:${l.color}"></span></div></td></tr>`).join('') +
+            `</tbody></table><div class="small text-muted">مؤشر الأداء: <b>${row.index}</b> من 100 — ممتاز + جيد جداً: <b>${row.strong_pct}%</b> — مقبول + ضعيف: <b>${row.low_pct}%</b></div>`;
+    }
+    const pctBtns = document.getElementById('pctClassBtns');
+    pctBtns.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { activate(pctBtns, b); renderPct(+b.dataset.idx); }));
+
+    // ---- 2) counts per class
+    function renderCounts(idx) {
+        const row = D.classes[idx]; if (!row) return;
+        document.getElementById('countTitle').textContent = 'أعداد المستويات في الصف ' + row.name + ' (' + row.total + ' تقييم)';
+        document.getElementById('countCards').innerHTML = LV.map(l =>
+            `<div class="col-6 col-md"><div class="la-level-card" style="border-color:${l.color}"><div class="num" style="color:${l.color}">${row.counts[l.key]}</div><div class="fw-semibold">عدد «${l.label}»</div><small class="text-muted">في الصف ${esc(row.name)} — ${row.pct[l.key]}%</small></div></div>`).join('');
+    }
+    const countBtns = document.getElementById('countClassBtns');
+    countBtns.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { activate(countBtns, b); renderCounts(+b.dataset.idx); }));
+
+    function stacked(canvasId, rows) {
+        return new Chart(document.getElementById(canvasId), {
+            type: 'bar',
+            data: { labels: rows.map(r => r.name), datasets: LV.map(l => ({ label: l.label, data: rows.map(r => r.pct[l.key]), backgroundColor: l.color })) },
+            options: { maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, max: 100, ticks: { callback: v => v + '%' } } },
+                plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y}% (${rows[c.dataIndex].counts[LV[c.datasetIndex].key]})` } } } }
+        });
+    }
+
+    const builders = {
+        'sec-pct': () => renderPct(-1),
+        'sec-counts': () => renderCounts(0),
+        'sec-compare': () => {
+            charts.compare = stacked('compareChart', D.classes);
+            const ranked = D.classes.slice().sort((a, b) => b.index - a.index);
+            document.getElementById('rankBody').innerHTML = ranked.map((r, i) =>
+                `<tr><td>${i + 1}</td><td class="fw-bold">${esc(r.name)}</td><td><span class="badge bg-${r.index >= 65 ? 'success' : r.index >= 45 ? 'primary' : r.index >= 30 ? 'warning text-dark' : 'danger'}">${r.index}</span></td><td>${r.strong_pct}%</td><td>${r.low_pct}%</td><td>${distBar(r)}</td></tr>`).join('');
+        },
+        'sec-subjects': () => { charts.subjects = stacked('subjectChart', D.subjects); },
+        'sec-trend': () => {
+            const T = D.trend;
+            charts.trend = new Chart(document.getElementById('trendChart'), {
+                type: 'line',
+                data: { labels: T.map(t => t.month), datasets: [
+                    { label: 'مؤشر الأداء', data: T.map(t => t.index), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.12)', fill: true, tension: .3, borderWidth: 3 },
+                    { label: 'ممتاز + جيد جداً %', data: T.map(t => t.strong_pct), borderColor: '#198754', tension: .3 },
+                    { label: 'ضعيف %', data: T.map(t => t.weak_pct), borderColor: '#dc3545', tension: .3 },
+                ] },
+                options: { maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } }, plugins: { legend: { position: 'bottom' } } }
+            });
+        },
+    };
+
+    // heatmap colours
+    document.querySelectorAll('.heat-cell').forEach(td => {
+        const v = parseFloat(td.dataset.v);
+        const hue = Math.max(0, Math.min(120, v * 1.2));
+        td.style.background = `hsl(${hue},70%,85%)`;
+    });
+
+    builders['sec-pct'](); built['sec-pct'] = true;
+    window.addEventListener('beforeprint', () => Object.keys(builders).forEach(id => { if (!built[id]) { builders[id](); built[id] = true; } }));
+
+    // ---- AI
+    const aiBtn = document.getElementById('aiBtn');
+    const aiOut = document.getElementById('aiResult');
+    function list(title, icon, items, cls) {
+        if (!items || !items.length) return '';
+        return `<div class="col-md-6"><div class="bg-white rounded-3 p-3 h-100 border"><h6 class="fw-bold ${cls}"><i class="bi ${icon}"></i> ${title}</h6><ul class="la-ai-list mb-0">${items.map(i => '<li>' + esc(i) + '</li>').join('')}</ul></div></div>`;
+    }
+    aiBtn && aiBtn.addEventListener('click', async () => {
+        aiBtn.disabled = true;
+        aiOut.innerHTML = '<div class="d-flex align-items-center gap-2 text-primary"><div class="spinner-border spinner-border-sm"></div> جارٍ تحليل النسب... قد يستغرق ذلك بضع ثوانٍ</div>';
+        const fd = new FormData();
+        const params = new URLSearchParams(window.location.search);
+        ['class_id', 'subject_id', 'month'].forEach(k => fd.append(k, params.get(k) || ''));
+        fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        try {
+            const res = await fetch('{% url "student_levels_ai_analysis" %}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            const r = await res.json();
+            if (!r.ok) { aiOut.innerHTML = `<div class="alert alert-warning mb-0">${esc(r.error || 'تعذر التحليل')}</div>`; return; }
+            aiOut.innerHTML = `<div class="bg-white rounded-3 p-3 border mb-3"><h6 class="fw-bold"><i class="bi bi-chat-square-text"></i> الملخص</h6><p class="mb-0" style="line-height:1.9">${esc(r.summary)}</p></div>` +
+                '<div class="row g-3">' +
+                list('نقاط القوة', 'bi-hand-thumbs-up-fill', r.strengths, 'text-success') +
+                list('نقاط تحتاج اهتماماً', 'bi-exclamation-triangle-fill', r.concerns, 'text-danger') +
+                list('التوصيات', 'bi-check2-square', r.recommendations, 'text-primary') +
+                list('صفوف ذات أولوية', 'bi-flag-fill', r.priority_classes, 'text-warning') +
+                '</div><div class="small text-muted mt-2">تحليل آلي استرشادي؛ يُنصح بمراجعته مع المعلمين.</div>';
+        } catch (e) {
+            aiOut.innerHTML = '<div class="alert alert-danger mb-0">تعذر الاتصال بالخادم. حاول مرة أخرى.</div>';
+        } finally { aiBtn.disabled = false; }
+    });
+})();
+</script>
+{% endblock %}
