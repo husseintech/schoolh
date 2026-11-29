@@ -326,9 +326,13 @@ class MessageForm(forms.ModelForm):
 class ClassForm(forms.ModelForm):
     class Meta:
         model = Class
-        fields = ['name']
+        fields = ['name', 'grade_level']
         labels = {
             'name': 'اسم الصف',
+            'grade_level': 'المستوى (رقم الصف)',
+        }
+        widgets = {
+            'grade_level': forms.Select(attrs={'class': 'form-select'}),
         }
 
 

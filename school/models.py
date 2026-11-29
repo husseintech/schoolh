@@ -219,9 +219,38 @@ class UserPermission(models.Model):
         return DEFAULT_PERMISSIONS.get(role, {})
 
 
+GRADE_LEVEL_CHOICES = [(i, f'الصف {w}') for i, w in enumerate(
+    ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'], start=1)]
+
+_GRADE_WORDS = [
+    ('العاشر', 10), ('التاسع', 9), ('الثامن', 8), ('السابع', 7), ('السادس', 6),
+    ('الخامس', 5), ('الرابع', 4), ('الثالث', 3), ('الثاني', 2), ('الاول', 1), ('الأول', 1),
+]
+
+
+def infer_grade_level(class_name):
+    """Best-effort grade number from a class name such as «الأول أ» or «1ب»."""
+    import re
+    name = (class_name or '').strip()
+    if not name:
+        return None
+    if any(w in name for w in ('تمهيدي', 'روضة', 'بستان', 'kg', 'KG')):
+        return 0  # رياض الأطفال: تأخذ تصميم الصغار
+    digits = name.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
+    m = re.match(r'\D*?(\d{1,2})', digits)
+    if m and 1 <= int(m.group(1)) <= 12:
+        return int(m.group(1))
+    for word, level in _GRADE_WORDS:
+        if word in name:
+            return level
+    return None
+
+
 class Class(models.Model):
     name = models.CharField('اسم الصف', max_length=100, unique=True)
     guardian = models.OneToOneField('Teacher', on_delete=models.SET_NULL, null=True, blank=True, related_name='guardian_class', verbose_name='مربي الصف')
+    grade_level = models.PositiveSmallIntegerField('المستوى (رقم الصف)', choices=GRADE_LEVEL_CHOICES, null=True, blank=True,
+                                                   help_text='يُستخدم لاختيار تصميم الشهادة المناسب؛ إن تُرك فارغاً يُستنتج من اسم الصف')
 
     class Meta:
         verbose_name = 'صف'
@@ -229,6 +258,10 @@ class Class(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def effective_grade_level(self):
+        return self.grade_level if self.grade_level else infer_grade_level(self.name)
 
 
 class Subject(models.Model):
@@ -802,28 +835,77 @@ class NoObjection(models.Model):
         return f'{self.student_name} - {self.student_class}'
 
 
+NOMINATION_CATEGORY_CHOICES = [
+    ('excellence', 'تفوق دراسي'),
+    ('behavior', 'سلوك مثالي'),
+    ('attendance', 'مواظبة وانتظام'),
+    ('creativity', 'تحسّن ونشاط وإبداع'),
+]
+
+TERM_CHOICES = [('1', 'الفصل الأول'), ('2', 'الفصل الثاني')]
+
+
+def current_academic_year(today=None):
+    from datetime import date as _date
+    today = today or _date.today()
+    y = today.year
+    return f'{y}/{y + 1}' if today.month >= 8 else f'{y - 1}/{y}'
+
+
+def current_term(today=None):
+    from datetime import date as _date
+    today = today or _date.today()
+    return '1' if today.month >= 8 or today.month == 1 else '2'
+
+
+def certificate_stage(grade_level):
+    """junior = الصفوف 1-4 ، senior = الصف الخامس فما فوق (أو غير محدد)."""
+    return 'junior' if grade_level is not None and grade_level <= 4 else 'senior'
+
+
 class Nomination(models.Model):
-    student = models.OneToOneField(Student, on_delete=models.CASCADE, verbose_name='الطالب', related_name='nomination')
+    STATUS_CHOICES = [
+        ('pending', 'بانتظار الاعتماد'),
+        ('approved', 'معتمد'),
+        ('rejected', 'مرفوض'),
+    ]
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, verbose_name='الطالب', related_name='nominations')
     student_class = models.ForeignKey(Class, on_delete=models.CASCADE, verbose_name='الصف', related_name='nominations')
     nominated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name='رشّحه')
+    category = models.CharField('نوع التقدير', max_length=20, choices=NOMINATION_CATEGORY_CHOICES, default='excellence')
+    reason = models.CharField('سبب الترشيح', max_length=300, blank=True, default='')
+    academic_year = models.CharField('العام الدراسي', max_length=20, blank=True, default='')
+    term = models.CharField('الفصل', max_length=1, choices=TERM_CHOICES, default='1')
+    status = models.CharField('الحالة', max_length=10, choices=STATUS_CHOICES, default='pending')
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_nominations', verbose_name='اعتمده')
+    reviewed_at = models.DateTimeField('تاريخ الاعتماد', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = 'ترشيح متفوق'
         verbose_name_plural = 'ترشيحات المتفوقين'
         ordering = ['student_class__name', 'student__full_name']
+        constraints = [
+            models.UniqueConstraint(fields=['student', 'category', 'academic_year', 'term'], name='unique_nomination_per_category_term'),
+        ]
 
     def __str__(self):
-        return f'{self.student.full_name} - {self.student_class.name}'
+        return f'{self.student.full_name} - {self.student_class.name} - {self.get_category_display()}'
 
 
 class Certificate(models.Model):
-    nomination = models.OneToOneField(Nomination, on_delete=models.CASCADE, null=True, verbose_name='الترشيح', related_name='certificate')
+    # SET_NULL: حذف الترشيح أو تعديله لا يحذف شهادة صدرت (أرشيف دائم)
+    nomination = models.OneToOneField(Nomination, on_delete=models.SET_NULL, null=True, blank=True, verbose_name='الترشيح', related_name='certificate')
     student_name = models.CharField('اسم الطالب', max_length=200, default='')
     class_name = models.CharField('الصف', max_length=100, default='')
     guardian_name = models.CharField('اسم مربي الصف', max_length=200, blank=True)
     principal_name = models.CharField('اسم مدير المدرسة', max_length=200, blank=True)
     cert_year = models.CharField('سنة التدريس', max_length=20, default='')
+    category = models.CharField('نوع التقدير', max_length=20, choices=NOMINATION_CATEGORY_CHOICES, default='excellence')
+    reason = models.CharField('سبب التكريم', max_length=300, blank=True, default='')
+    term = models.CharField('الفصل', max_length=1, choices=TERM_CHOICES, default='1')
+    grade_level = models.PositiveSmallIntegerField('المستوى', null=True, blank=True)
     issued_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name='أصدرها')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -834,6 +916,15 @@ class Certificate(models.Model):
 
     def __str__(self):
         return f'شهادة {self.student_name} - {self.class_name}'
+
+    @property
+    def stage(self):
+        return certificate_stage(self.grade_level)
+
+    @property
+    def serial(self):
+        start = (self.cert_year or '').split('/')[0] or str(self.created_at.year if self.created_at else '')
+        return f'{start}-{self.pk:05d}' if self.pk else ''
 
 
 class TeacherScheduleEntry(models.Model):
