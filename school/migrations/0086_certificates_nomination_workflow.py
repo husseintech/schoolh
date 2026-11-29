@@ -25,6 +25,8 @@ def infer_grade_level(class_name):
     name = (class_name or '').strip()
     if not name:
         return None
+    if any(w in name for w in ('تمهيدي', 'روضة', 'بستان', 'kg', 'KG')):
+        return 0
     digits = name.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
     m = re.match(r'\D*?(\d{1,2})', digits)
     if m and 1 <= int(m.group(1)) <= 12:

@@ -234,6 +234,8 @@ def infer_grade_level(class_name):
     name = (class_name or '').strip()
     if not name:
         return None
+    if any(w in name for w in ('تمهيدي', 'روضة', 'بستان', 'kg', 'KG')):
+        return 0  # رياض الأطفال: تأخذ تصميم الصغار
     digits = name.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))
     m = re.match(r'\D*?(\d{1,2})', digits)
     if m and 1 <= int(m.group(1)) <= 12:
@@ -259,7 +261,7 @@ class Class(models.Model):
 
     @property
     def effective_grade_level(self):
-        return self.grade_level or infer_grade_level(self.name)
+        return self.grade_level if self.grade_level else infer_grade_level(self.name)
 
 
 class Subject(models.Model):
@@ -858,7 +860,7 @@ def current_term(today=None):
 
 def certificate_stage(grade_level):
     """junior = الصفوف 1-4 ، senior = الصف الخامس فما فوق (أو غير محدد)."""
-    return 'junior' if grade_level and grade_level <= 4 else 'senior'
+    return 'junior' if grade_level is not None and grade_level <= 4 else 'senior'
 
 
 class Nomination(models.Model):

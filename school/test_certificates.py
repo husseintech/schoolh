@@ -36,6 +36,10 @@ class CertificateWorkflowTests(TestCase):
         self.assertEqual(infer_grade_level('الرابع أ'), 4)
         self.assertEqual(infer_grade_level('الصف السادس'), 6)
         self.assertEqual(self.c2.effective_grade_level, 2)
+        self.assertEqual(infer_grade_level('تمهيدي'), 0)
+        from .models import certificate_stage
+        self.assertEqual(certificate_stage(0), 'junior')
+        self.assertEqual(certificate_stage(None), 'senior')
 
     def test_teacher_nominations_are_pending_and_notify_admin(self):
         self._teacher_post({f'nom_{self.s1.id}': ['excellence', 'behavior'], f'reason_{self.s1.id}': 'متميز'})
