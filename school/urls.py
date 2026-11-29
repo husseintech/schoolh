@@ -7,6 +7,7 @@ from . import social_committee_views
 from . import attendance_followup
 from . import registers_views
 from . import exam_writer_views
+from . import level_analytics_views
 from . import lateness_reports
 from . import kindergarten_visit_views
 from . import support_education_views
@@ -158,6 +159,8 @@ urlpatterns = [
     path('levels/add/', views.add_student_level, name='add_student_level'),
     path('levels/bulk-add/', views.bulk_add_student_level, name='bulk_add_student_level'),
     path('levels/teacher-report/', views.teacher_levels_report, name='teacher_levels_report'),
+    path('levels/analytics/', level_analytics_views.student_levels_analytics, name='student_levels_analytics'),
+    path('levels/analytics/ai/', level_analytics_views.student_levels_ai_analysis, name='student_levels_ai_analysis'),
 
     # Exam Analysis
     path('exam-analysis/', views.exam_analysis_list, name='exam_analysis_list'),
