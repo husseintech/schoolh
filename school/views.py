@@ -2976,7 +2976,7 @@ def exam_analysis_list(request):
         return redirect('dashboard')
 
     base_analyses = base_analyses.select_related(
-        'subject', 'student_class', 'created_by'
+        'subject', 'student_class', 'created_by', 'created_by__teacher_profile'
     )
     selected_class_id = request.GET.get('student_class', '').strip()
     selected_subject_id = request.GET.get('subject', '').strip()
@@ -3162,7 +3162,9 @@ def exam_analysis_report(request, analysis_id):
     if request.user.profile.role not in ['admin', 'teacher']:
         messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
         return redirect('dashboard')
-    analysis = get_object_or_404(ExamAnalysis, id=analysis_id)
+    analysis = get_object_or_404(
+        ExamAnalysis.objects.select_related('created_by__teacher_profile'), id=analysis_id
+    )
     if request.user.profile.role == 'teacher' and analysis.created_by != request.user:
         messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
         return redirect('exam_analysis_list')
