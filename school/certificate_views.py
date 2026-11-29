@@ -56,17 +56,23 @@ TITLES = {
     },
 }
 
-# خلفيات التصميم لكل مرحلة. ضع صور Canva (PNG بمقاس A4 أفقي 3508×2480) في المسارات canva_* لتظهر تلقائياً كخيار.
-CERTIFICATE_BACKGROUNDS = {
+# تصاميم الشهادات لكل مرحلة: (المفتاح، الاسم، صورة الخلفية، صنف التنسيق CSS).
+# تصاميم Canva: ضع صورة PNG (A4 أفقي 3508×2480) في المسار المذكور لتظهر تلقائياً كخيار إضافي.
+FRAMES = '/static/school/img/certificate-frames/'
+CERTIFICATE_THEMES = {
     'junior': [
-        ('canva_junior', 'تصميم Canva للصغار', '/static/school/img/certificate-frames/canva_junior.png'),
-        ('junior_stars', 'نجوم وألوان مرحة', '/static/school/img/certificate-frames/frame_junior_stars.svg'),
+        ('rainbow', 'قوس قزح والنجوم', FRAMES + 'frame_junior_stars.svg', 'jt-rainbow'),
+        ('space', 'رحلة الفضاء', FRAMES + 'frame_junior_space.svg', 'jt-space'),
+        ('garden', 'حديقة التميّز', FRAMES + 'frame_junior_garden.svg', 'jt-garden'),
+        ('champion', 'منصة الأبطال', FRAMES + 'frame_junior_champion.svg', 'jt-champion'),
+        ('canva_junior', 'تصميم Canva للصغار', FRAMES + 'canva_junior.png', 'jt-rainbow'),
     ],
     'senior': [
-        ('canva_senior', 'تصميم Canva الرسمي', '/static/school/img/certificate-frames/canva_senior.png'),
-        ('heritage', 'أخضر وذهبي تراثي', '/static/school/img/certificate-frames/frame_heritage_green_gold.svg'),
-        ('navy', 'كحلي وذهبي ملكي', '/static/school/img/certificate-frames/frame_royal_navy_gold.svg'),
-        ('maroon', 'عنابي وذهبي', '/static/school/img/certificate-frames/frame_maroon_gold.svg'),
+        ('heritage', 'تراثي أخضر وذهبي', FRAMES + 'frame_heritage_green_gold.svg', 'st-heritage'),
+        ('navy', 'ملكي كحلي بنجمة ثمانية', FRAMES + 'frame_royal_navy_khatam.svg', 'st-navy'),
+        ('modern', 'عصري بشريط زخرفي', FRAMES + 'frame_modern_teal.svg', 'st-modern'),
+        ('maroon', 'عنابي فاخر', FRAMES + 'frame_maroon_gold.svg', 'st-maroon'),
+        ('canva_senior', 'تصميم Canva الرسمي', FRAMES + 'canva_senior.png', 'st-heritage'),
     ],
 }
 
@@ -75,13 +81,12 @@ def _available_backgrounds():
     """يستبعد خيارات Canva إن لم تُرفع صورها بعد إلى static."""
     from django.contrib.staticfiles import finders
     result = {}
-    for stage, items in CERTIFICATE_BACKGROUNDS.items():
+    for stage, items in CERTIFICATE_THEMES.items():
         result[stage] = []
-        for key, label, url in items:
-            rel = url.replace('/static/', '', 1)
-            if key.startswith('canva_') and not finders.find(rel):
+        for key, label, url, css in items:
+            if key.startswith('canva_') and not finders.find(url.replace('/static/', '', 1)):
                 continue
-            result[stage].append({'key': key, 'label': label, 'url': url})
+            result[stage].append({'key': key, 'label': label, 'url': url, 'css': css})
     return result
 
 
