@@ -1,0 +1,32 @@
+<style>
+.fa-block{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:4mm;font-size:10px;border:1.6px solid #000}
+.fa-block td,.fa-block th{border:1px solid #000;padding:1px 2px;vertical-align:top}
+.fa-month td{text-align:center;font-size:13px;font-weight:700;padding:2px}
+.fa-meta td{font-size:12px;height:5.5mm;vertical-align:middle;font-weight:700}
+.fa-meta td span{font-weight:400}
+.fa-name th{text-align:center;font-weight:400;height:18mm;line-height:1.25}
+.fa-name .en{display:block;font-size:11px;min-height:9mm}
+.fa-name .ar{display:block;font-size:10px}
+.fa-sub th{font-weight:400;font-size:9px;text-align:center;height:7mm}
+.fa-data td{height:22mm;text-align:center;font-size:10px;padding-top:2px;word-break:break-word}
+</style>
+{% for page in first_aid_pages %}
+<section class="ofp-page ofp-landscape">
+  {% if forloop.first %}
+  {% include 'school/health_official/_header_moe.html' %}
+  <div class="ofp-title">⪢ نموذج متابعة صندوق الإسعاف الأولي ⪡</div>
+  <p class="ofp-note">❖ يجب متابعة محتويات صندوق الإسعاف الأولي بشكل دوري كل شهرين على مدار العام الدراسي، للتأكد من تاريخ انتهاء المواد الموجودة وكميتها، وتقييم الحاجة إلى توفير مواد جديدة وإعادة ملء الصندوق بشكل دوري.</p>
+  {% endif %}
+  {% for block in page %}
+  <table class="fa-block">
+    <colgroup>{% for c in block.cells %}<col><col>{% endfor %}</colgroup>
+    <tr class="fa-month"><td colspan="28">شهر {{ block.month }}</td></tr>
+    <tr class="fa-meta"><td colspan="14">الشخص المسؤول: <span>{{ block.responsible }}</span></td><td colspan="14" rowspan="2">ملاحظات: <span>{{ block.notes }}</span></td></tr>
+    <tr class="fa-meta"><td colspan="14">تاريخ الفحص: <span>{{ block.check_date }}</span></td></tr>
+    <tr class="fa-name">{% for c in block.cells %}<th colspan="2"><span class="en">{{ c.item.en }}</span><span class="ar">{{ c.item.ar }}</span></th>{% endfor %}</tr>
+    <tr class="fa-sub">{% for c in block.cells %}<th>تاريخ الانتهاء</th><th>الكمية</th>{% endfor %}</tr>
+    <tr class="fa-data">{% for c in block.cells %}<td>{{ c.exp }}</td><td>{{ c.qty }}</td>{% endfor %}</tr>
+  </table>
+  {% endfor %}
+</section>
+{% endfor %}

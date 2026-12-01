@@ -1,0 +1,13 @@
+<style>
+.oc-title{text-align:center;font-family:"Aref Ruqaa","Amiri",serif;font-size:32px;margin:0 0 5mm}
+.oc-list{width:100%;border-collapse:collapse;font-family:"Traditional Arabic","Simplified Arabic",Arial,sans-serif}
+.oc-list td{font-size:15.5px;padding:0 0 0 4mm;height:6.5mm;white-space:nowrap;vertical-align:middle}
+.oc-list td.name{width:58%;text-align:right;padding-right:22mm}
+.oc-list td.date{text-align:right;direction:rtl;white-space:nowrap}
+</style>
+<section class="ofp-page ofp-portrait">
+  <div class="oc-title">"تواريخ المناسبات الصحية"</div>
+  <table class="oc-list">
+    {% for row in occasion_rows %}<tr><td class="name">{{ row.name }}</td><td class="date">{{ row.date }}</td></tr>{% endfor %}
+  </table>
+</section>

@@ -1,0 +1,21 @@
+<style>
+.ct-title{text-align:center;font-size:20px;font-weight:900;margin:3mm 0 2mm;font-family:"Arial Black",Arial,sans-serif;color:#fff;-webkit-text-stroke:1px #000;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000,2px 2px 0 #000}
+.ct-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;border:2px double #000}
+.ct-table th,.ct-table td{border:1px solid #000;padding:2px 4px;height:6mm;text-align:center;vertical-align:middle}
+.ct-table th{font-weight:400;font-size:15px;height:9mm}
+.ct-table td.name{text-align:center}
+.ct-table td.num{font-size:14px}
+</style>
+<section class="ofp-page ofp-portrait">
+{% for table in contact_tables %}
+  <div class="ct-title">{{ table.title }}</div>
+  <table class="ct-table">
+    <colgroup><col style="width:7%"><col style="width:26%">{% if table.split_phone %}<col style="width:12.5%"><col style="width:12.5%">{% else %}<col style="width:25%">{% endif %}<col style="width:14%"><col style="width:15%"><col style="width:13%"></colgroup>
+    <tr><th>الرقم</th><th>الوزارات</th><th {% if table.split_phone %}colspan="2"{% endif %}>الهاتف</th><th>فاكس</th><th>موبايل</th><th>ملاحظات</th></tr>
+    {% for r in table.rows %}
+    <tr><td class="num">{{ r.num }}</td><td class="name">{{ r.name }}</td><td dir="ltr">{{ r.phone }}</td>{% if table.split_phone %}<td dir="ltr">{{ r.phone2 }}</td>{% endif %}<td dir="ltr">{{ r.fax }}</td><td dir="ltr">{{ r.mobile }}</td><td>{{ r.notes }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if forloop.counter == 3 %}</section><section class="ofp-page ofp-portrait">{% endif %}
+{% endfor %}
+</section>

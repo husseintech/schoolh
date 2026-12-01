@@ -1,0 +1,29 @@
+<style>
+.gn-card{height:128mm;padding:4mm 10mm 0;box-sizing:border-box;font-family:"Traditional Arabic","Simplified Arabic",Arial,sans-serif}
+.gn-card+.gn-card{margin-top:10mm}
+.gn-card .ofp-head{margin:0 0 4mm}
+.gn-card .gn-title{text-align:center;font-size:19px;font-family:"Aref Ruqaa","Amiri",serif;margin:3mm 0 7mm}
+.gn-line{font-size:15px;margin:0 0 9mm;display:flex;gap:2mm;align-items:baseline}
+.gn-line .fill{flex:1;border-bottom:2px dotted #000;min-height:6mm;padding:0 2mm}
+.gn-advice{font-size:15px;margin:0 0 3mm}
+.gn-advice-line{border-bottom:2px dotted #000;min-height:7mm;margin-bottom:9mm;padding:0 2mm;font-size:14px}
+.gn-foot{display:flex;justify-content:space-between;font-size:15px}
+.gn-foot .fill{border-bottom:1.4px dotted #000;display:inline-block;min-width:40mm;padding:0 2mm}
+</style>
+{% for page in notice_pages %}
+<section class="ofp-page ofp-portrait">
+  {% for n in page %}
+  <article class="gn-card">
+    {% include 'school/health_official/_header_moh.html' %}
+    <div class="gn-title">نموذج إشعار ولي الأمر</div>
+    <p class="gn-line">إلى السيد ولي أمر الطالب/ة: <span class="fill">{{ n.student }}</span></p>
+    <p class="gn-advice">نعلمكم بأن فريق الصحة المدرسية قام بإجراء الكشف الطبي الدوري على الطالب المذكور وننصح بما يلي:</p>
+    <div class="gn-advice-line">{{ n.advice }}</div>
+    <div class="gn-foot">
+      <span>التاريخ: {% if n.date %}<span dir="ltr">{{ n.date|date:"d / m / Y" }}</span>{% else %}&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/{% endif %}</span>
+      <span>الاسم والتوقيع: <span class="fill">{{ n.signer }}</span></span>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}

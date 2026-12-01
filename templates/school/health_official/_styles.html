@@ -1,0 +1,31 @@
+<style>
+.ofp{direction:rtl;color:#000;font-family:Arial,"Tajawal",sans-serif;background:#fff}
+.ofp-page{background:#fff;margin:0 auto 18px;padding:10mm 9mm;box-shadow:0 1px 6px rgba(0,0,0,.18);box-sizing:border-box}
+.ofp-portrait{width:210mm;min-height:297mm}
+.ofp-landscape{width:297mm;min-height:210mm}
+.ofp-head{display:grid;grid-template-columns:1fr 34mm 1fr;align-items:center;direction:ltr;padding-bottom:2mm;border-bottom:1.4px solid #000;margin:0 6mm 3mm}
+.ofp-head .en{text-align:center;font-family:"Times New Roman",serif;line-height:1.55}
+.ofp-head .en b{font-size:19px;font-weight:700;display:block;margin-bottom:3px}
+.ofp-head .en span{display:block;font-size:13px}
+.ofp-head .en small{display:block;font-size:10.5px;font-weight:700}
+.ofp-head .ar{text-align:center;direction:rtl;line-height:1.6}
+.ofp-head .ar b{font-size:19px;display:block;font-family:"Aref Ruqaa","Amiri",serif}
+.ofp-head .ar span{display:block;font-size:15px;font-family:"Aref Ruqaa","Amiri",serif}
+.ofp-head .ar small{display:block;font-size:11px}
+.ofp-head .logo{text-align:center}.ofp-head .logo img{max-height:19mm;max-width:24mm}
+.ofp-bism{display:block;white-space:nowrap;text-align:center;font-family:"Aref Ruqaa","Amiri",serif;font-size:17px;margin-bottom:1mm}
+.ofp-title{text-align:center;font-size:17px;font-weight:700;margin:2mm 0 3mm}
+.ofp-note{font-size:12.5px;margin:0 2mm 3mm}
+.ofp-dots{border-bottom:1.3px dotted #000;display:inline-block;min-width:60mm}
+@media print{
+  body{background:#fff!important;min-height:0!important}
+  .main-content{min-height:0!important;padding:0!important;margin:0!important}
+  .content-wrapper,.container-fluid,.hcr-wrap{padding:0!important;margin:0!important;min-height:0!important}
+  footer,.footer{display:none!important}
+  .ofp-page{box-shadow:none;margin:0;padding:0;width:auto;min-height:0;break-after:auto;page-break-after:auto}
+  .ofp-page+.ofp-page{break-before:page;page-break-before:always}
+  .no-print,.hcr-tools,.hcr-head,.sidebar,.topbar,.navbar,nav,header.app-header,.hcr-saved{display:none!important}
+  .ofp{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Amiri:wght@400;700&display=swap">
