@@ -51,7 +51,7 @@
 
  {% if selected_teacher %}
  <div class="admin-att-card no-print">
-  <h5 class="mb-3">إضافة بصمة للمعلم: {{ selected_teacher.full_name }}</h5>
+  <h5 class="mb-1">إضافة بصمة للمعلم: {{ selected_teacher.full_name }}</h5><p class="small text-muted mb-3">للإدارة: يمكنك تسجيل بصمة يدوية (بدون GPS) إذا لم يسجّلها المعلم بنفسه.</p>
   <form method="post" class="admin-att-form">{% csrf_token %}
    <input type="hidden" name="action" value="add"><input type="hidden" name="teacher_id" value="{{ selected_teacher.id }}">
    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
@@ -61,6 +61,22 @@
    <button class="btn btn-success"><i class="bi bi-plus-circle"></i> إضافة البصمة</button>
   </form>
  </div>
+ {% if missing_days %}
+ <div class="admin-att-card no-print" style="border-color:#f0c36d;background:#fffaf0">
+  <h6 class="mb-2"><i class="bi bi-exclamation-triangle text-warning"></i> أيام دوام (أحد–خميس) بلا بصمة لهذا الشهر: {{ missing_days|length }}</h6>
+  <p class="small text-muted mb-2">إذا لم يسجّل المعلم بصمته يمكنك تسجيلها له بضغطة واحدة (بالأوقات الافتراضية 7:30 – 2:30)، أو استخدم نموذج الإضافة أعلاه لأوقات مختلفة.</p>
+  <div class="d-flex flex-wrap gap-2">
+   {% for md in missing_days %}
+   <form method="post" class="m-0">{% csrf_token %}
+    <input type="hidden" name="action" value="add"><input type="hidden" name="teacher_id" value="{{ selected_teacher.id }}">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="attendance_date" value="{{ md.date|date:'Y-m-d' }}"><input type="hidden" name="check_in_time" value="07:30"><input type="hidden" name="check_out_time" value="14:30">
+    <button class="btn btn-sm btn-outline-success" onclick="return confirm('تسجيل بصمة للمعلم بتاريخ {{ md.date|date:'d/m/Y' }}؟')">{{ md.day_name }} {{ md.date|date:"d/m" }} <i class="bi bi-plus-circle"></i></button>
+   </form>
+   {% endfor %}
+  </div>
+ </div>
+ {% endif %}
  <div class="admin-att-card" id="admin-att-print">
   <header class="admin-att-print-head">
    <div class="en">State of Palestine<br>Ministry of Education and Higher Education<br>Directorate of Education – Yatta<br>Al-Mansour Basic Boys School</div>

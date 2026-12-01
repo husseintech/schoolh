@@ -1,5 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 import logging
+import math
+import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -7,9 +9,51 @@ from django.db.models import Prefetch
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
-from .models import Profile, Teacher, Class, Subject, UserPermission, SupportLessonAssignment, SupportLessonExecution, SupportTeacherAttendance
+from .models import Profile, Teacher, Class, Subject, UserPermission, SupportLessonAssignment, SupportLessonExecution, SupportTeacherAttendance, SchoolInfo
 
 logger = logging.getLogger(__name__)
+
+
+# Geofence for support-teacher fingerprints (override with environment variables).
+def _env_float(name, default):
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return float(default)
+
+
+ATTENDANCE_RADIUS_M = _env_float('SUPPORT_ATTENDANCE_RADIUS_M', 120)       # allowed distance from school
+ATTENDANCE_MAX_ACCURACY_M = _env_float('SUPPORT_ATTENDANCE_MAX_ACCURACY_M', 100)  # reject weak GPS fixes
+
+
+def _distance_m(lat1, lon1, lat2, lon2):
+    """Great-circle distance in metres (haversine)."""
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def _check_school_location(post):
+    """Return (ok, message) for the GPS position sent with a fingerprint request."""
+    info = SchoolInfo.objects.first()
+    if not info or info.latitude is None or info.longitude is None:
+        return False, 'إحداثيات المدرسة غير مسجلة، يرجى مراجعة الإدارة لتسجيل البصمة يدوياً'
+    try:
+        lat = float(post.get('latitude', ''))
+        lon = float(post.get('longitude', ''))
+        accuracy = float(post.get('accuracy', '') or 0)
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError
+    except (TypeError, ValueError):
+        return False, 'تعذر تحديد موقعك، يرجى تشغيل خدمة الموقع (GPS) والسماح للموقع بالوصول إليه ثم إعادة المحاولة'
+    if accuracy and accuracy > ATTENDANCE_MAX_ACCURACY_M:
+        return False, f'دقة تحديد الموقع ضعيفة ({int(accuracy)} م). فعّل GPS بدقة عالية وانتظر لحظات ثم حاول مجدداً'
+    distance = _distance_m(lat, lon, info.latitude, info.longitude)
+    if distance > ATTENDANCE_RADIUS_M:
+        return False, f'أنت خارج نطاق المدرسة (تبعد حوالي {int(distance)} م، والمسموح {int(ATTENDANCE_RADIUS_M)} م). لا يمكن تسجيل البصمة إلا من داخل المدرسة'
+    return True, ''
 
 
 def _role(user):
@@ -161,6 +205,10 @@ def support_teacher_attendance(request):
             messages.error(request, 'يرجى اختيار تاريخ صحيح')
             return redirect('support_teacher_attendance')
         selected_date = parsed
+        in_range, location_error = _check_school_location(request.POST)
+        if not in_range:
+            messages.error(request, location_error)
+            return redirect('support_teacher_attendance')
         record, created = SupportTeacherAttendance.objects.get_or_create(
             teacher=teacher,
             attendance_date=selected_date,
@@ -184,6 +232,7 @@ def support_teacher_attendance(request):
         'teacher': teacher,
         'records': records,
         'selected_date': selected_date,
+        'radius_m': int(ATTENDANCE_RADIUS_M),
     })
 
 
@@ -444,7 +493,19 @@ def admin_support_teacher_attendance(request):
     for record in records:
         record.day_name = arabic_days[record.attendance_date.weekday()]
 
+    missing_days = []
+    if selected_teacher:
+        recorded = set(records.values_list('attendance_date', flat=True))
+        month_end = (date(year, month, 1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        last_day = min(today, month_end)
+        day = date(year, month, 1)
+        while day <= last_day:
+            if day.weekday() not in (4, 5) and day not in recorded:  # school week: Sunday-Thursday
+                missing_days.append({'date': day, 'day_name': arabic_days[day.weekday()]})
+            day += timedelta(days=1)
+
     return render(request, 'school/admin_support_teacher_attendance.html', {
+        'missing_days': missing_days,
         'support_teachers': teachers,
         'selected_teacher': selected_teacher,
         'records': records,
