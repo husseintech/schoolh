@@ -17,7 +17,7 @@ from django.core.paginator import Paginator
 from django.utils import timezone
 from django.conf import settings
 from dotenv import set_key
-from .models import Profile, Student, Note, Teacher, TeacherNote, Announcement, Agenda, StudentLeave, StudentLevel, ExamAnalysis, Message, Class, Subject, UserPermission, DEFAULT_PERMISSIONS, has_perm, can_view, LessonLink, StudentLateness, SchoolInfo, Meeting, SupervisorVisit, Notification, InspectionVisit, VisitProgram, Nomination, Certificate, StudentAbsence, TeacherScheduleEntry, LoginCounter, LoginEvent, StudentSurvey, WhatsAppGroup, IncomingLetter, OutgoingLetter, TeacherFollowup, ReciprocalVisit, NoObjection, AuditLog, StudentWarning, GuardianSummons, StudentAssistantLog, SocialCommitteePayment, SocialCommitteeExpense, Warden, WardenFollowup, VisitProgramDriveFile, ExamPaper
+from .models import Profile, Student, Note, Teacher, TeacherNote, Announcement, Agenda, StudentLeave, StudentLevel, ExamAnalysis, Message, Class, Subject, UserPermission, DEFAULT_PERMISSIONS, has_perm, can_view, LessonLink, StudentLateness, SchoolInfo, Meeting, SupervisorVisit, Notification, InspectionVisit, VisitProgram, Nomination, Certificate, StudentAbsence, TeacherScheduleEntry, LoginCounter, LoginEvent, StudentSurvey, SurveyFieldFollowUp, WhatsAppGroup, IncomingLetter, OutgoingLetter, TeacherFollowup, ReciprocalVisit, NoObjection, AuditLog, StudentWarning, GuardianSummons, StudentAssistantLog, SocialCommitteePayment, SocialCommitteeExpense, Warden, WardenFollowup, VisitProgramDriveFile, ExamPaper
 from .models import CurriculumConversation
 from .forms import (StudentForm, NoteForm, StudentEditForm, TeacherForm, TeacherEditForm,
     TeacherNoteForm, AnnouncementForm, AgendaForm, AgendaCompleteForm,
@@ -4830,8 +4830,28 @@ def survey_stats_print(request, mode):
         return render(request, 'school/survey_stats_print.html', {'mode': mode, 'rows': rows, 'info': info, 'submitted_count': data['submitted_count'], 'today': data['today']})
 
     if mode == 'groups':
-        groups = [{'title': r['label'], 'students': r['students']} for r in data['health_rows'] + data['digital_rows'] + data['social_rows'] + data['supports'] if r['students']]
-        return render(request, 'school/survey_stats_print.html', {'mode': mode, 'groups': groups, 'info': info, 'submitted_count': data['submitted_count'], 'today': data['today']})
+        source_rows = [r for r in survey_followup_group_rows(data) if r['students']]
+        followups = load_survey_field_followups()
+        groups = []
+        for r in source_rows:
+            students = []
+            for s in r['students']:
+                fu = followups.get((s.student_id, r['label']))
+                students.append({
+                    'pk': s.student_id,
+                    'name': s.student.full_name,
+                    'cls': s.student.student_class.name if s.student.student_class else '-',
+                    'phone': s.student.parent_phone or '-',
+                    'followup': fu.note if fu else '',
+                    'followup_by': (fu.updated_by.get_full_name() or fu.updated_by.username) if fu and fu.updated_by else '',
+                    'followup_at': fu.updated_at if fu else None,
+                })
+            groups.append({'title': r['label'], 'students': students})
+        return render(request, 'school/survey_stats_print.html', {
+            'mode': mode, 'groups': groups, 'info': info,
+            'submitted_count': data['submitted_count'], 'today': data['today'],
+            'can_edit_followup': has_perm(request.user, 'survey', 'view'),
+        })
 
     if mode == 'chronic':
         rows = []
@@ -4913,6 +4933,63 @@ def survey_stats_print(request, mode):
 
     messages.error(request, 'نوع التقرير غير معروف')
     return redirect('survey_stats')
+
+
+def survey_followup_group_rows(data):
+    """الفئات المعروضة في تقرير «تقسيم الطلاب حسب الحالة»."""
+    return data['health_rows'] + data['digital_rows'] + data['social_rows'] + data['supports']
+
+
+def load_survey_field_followups():
+    """يعيد ملاحظات متابعة الميداني مفهرسة بـ (رقم الطالب، الفئة).
+
+    إذا لم تُطبَّق الترحيلة بعد على قاعدة البيانات تبقى الصفحة تعمل بدون ملاحظات.
+    """
+    from django.db import DatabaseError
+    try:
+        return {
+            (fu.student_id, fu.category): fu
+            for fu in SurveyFieldFollowUp.objects.select_related('updated_by')
+        }
+    except DatabaseError:
+        return {}
+
+
+@login_required
+def survey_followup_save(request):
+    """حفظ ملاحظة «متابعة الميداني» لطالب ضمن فئة (طلب AJAX محمي بـ CSRF)."""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'طريقة غير مسموحة'}, status=405)
+    if not has_perm(request.user, 'survey', 'view'):
+        return JsonResponse({'ok': False, 'error': 'ليس لديك صلاحية'}, status=403)
+    try:
+        student_pk = int(request.POST.get('student', ''))
+    except (TypeError, ValueError):
+        return JsonResponse({'ok': False, 'error': 'طالب غير صالح'}, status=400)
+    category = (request.POST.get('category') or '').strip()
+    note = (request.POST.get('note') or '').strip()
+    if len(note) > 2000:
+        return JsonResponse({'ok': False, 'error': 'الملاحظة طويلة جداً (الحد 2000 حرف)'}, status=400)
+    valid_labels = {r['label'] for r in survey_followup_group_rows(build_survey_stats_data())}
+    if category not in valid_labels:
+        return JsonResponse({'ok': False, 'error': 'فئة غير معروفة'}, status=400)
+    student = get_object_or_404(Student, pk=student_pk)
+    if not StudentSurvey.objects.filter(student=student).exists():
+        return JsonResponse({'ok': False, 'error': 'لا يوجد مسح لهذا الطالب'}, status=400)
+    from django.db import DatabaseError
+    try:
+        fu, _ = SurveyFieldFollowUp.objects.update_or_create(
+            student=student, category=category,
+            defaults={'note': note, 'updated_by': request.user},
+        )
+    except DatabaseError:
+        logging.getLogger(__name__).exception('survey follow-up save failed')
+        return JsonResponse({'ok': False, 'error': 'تعذر الحفظ في قاعدة البيانات (قد تحتاج الترحيلة 0087)'}, status=500)
+    return JsonResponse({
+        'ok': True,
+        'by': request.user.get_full_name() or request.user.username,
+        'at': timezone.localtime(fu.updated_at).strftime('%Y/%m/%d %H:%M'),
+    })
 
 
 @login_required
