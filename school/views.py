@@ -6521,6 +6521,7 @@ def health_committee_record_delete(request, record_id):
 HEALTH_COMMITTEE_FORM_CATALOG = [
     {'key':'committee-formation','title':'تشكيل اللجنة الصحية المدرسية','page':2,'fields':['السنة الدراسية','اسم المدرسة','تاريخ الاجتماع','أعضاء الهيئة الإدارية والتدريسية','أعضاء الطلبة','أعضاء المجتمع المحلي','ملاحظات']},
     {'key':'committee-minutes','title':'محضر اجتماع اللجنة الصحية','page':3,'fields':['اليوم والتاريخ','الزمان','الحضور','أهداف الاجتماع','محاور النقاش','التوصيات','توقيع مقرر اللجنة الصحية والأعضاء','توقيع مدير المدرسة وختمها']},
+    {'key':'first-aid-kit','title':'نموذج متابعة صندوق الإسعاف الأولي','page':4,'fields':['الشهر','الشخص المسؤول','تاريخ الفحص','محتويات الصندوق','ملاحظات']},
     {'key':'safety-equipment','title':'نموذج تفقد أدوات السلامة العامة','page':7,'fields':['تاريخ التفقد','طفايات الحريق: غاز الهالون','طفايات الحريق: ثاني أكسيد الكربون CO2','طفايات الحريق: بودرة','عدد الطفايات وحالتها ومكانها','وجود ممر مشاة أمام المدرسة (نعم/لا)','وجود إشارات أمام المدرسة (نعم/لا)','ملاحظات']},
     {'key':'facilities-followup','title':'نموذج متابعة مرافق المدرسة','page':6,'fields':['تاريخ المتابعة','ساحة المدرسة','حماية المدرسة','المختبر','الوحدة الصحية/الطلاب','ممرات المدرسة','المطبخ','المكتبة','مخازن الحاسوب','مخزن اللوازم','غرفة المعلمين','غرفة المدير','الوحدة الصحية/المعلمين','الغرف الدراسية','ملاحظات']},
     {'key':'educational-meetings','title':'نموذج رصد اللقاءات التثقيفية','page':9,'fields':['اليوم والتاريخ','موضوع اللقاء','الجهة المنفذة','الحضور من الطلبة','الحضور من المعلمين','ملاحظات']},
@@ -6605,6 +6606,16 @@ def health_committee_official_form_records(request, form_key):
         entry.display_data = normalized
     from .models import HealthCommitteePlanFile
     plan_file = HealthCommitteePlanFile.objects.filter(form_key=item['key']).first() if item['key'] == 'committee-minutes' else None
+    from .health_committee_official import OFFICIAL_LAYOUT_KEYS, LANDSCAPE_KEYS, official_layout_context
+    layout_key = {'health-occasions-cont': 'health-occasions', 'community-contacts': 'partner-contacts'}.get(item['key'], item['key'])
+    print_blank = request.GET.get('blank') == '1'
+    official_context = {}
+    if layout_key in OFFICIAL_LAYOUT_KEYS:
+        sibling = {'health-occasions': 'health-occasions-cont', 'partner-contacts': 'community-contacts'}.get(layout_key)
+        own_key = layout_key if sibling else item['key']
+        own_entries = entries if item['key'] == own_key else list(HealthCommitteeOfficialForm.objects.filter(form_key=own_key).order_by('entry_date', 'created_at'))
+        extra = [] if not sibling else (entries if item['key'] == sibling else list(HealthCommitteeOfficialForm.objects.filter(form_key=sibling).order_by('entry_date', 'created_at')))
+        official_context = official_layout_context(layout_key, own_entries, blank=print_blank, extra_entries=extra)
     survey_data = None
     if item['key'] == 'health-survey' and has_perm(request.user, 'survey', 'view'):
         survey_data = build_survey_stats_data()
@@ -6612,6 +6623,10 @@ def health_committee_official_form_records(request, form_key):
         'form_item': item, 'entries': entries, 'total_records': len(entries),
         'survey_data': survey_data,
         'plan_file': plan_file,
+        'official_layout': layout_key if layout_key in OFFICIAL_LAYOUT_KEYS else '',
+        'landscape': item['key'] in LANDSCAPE_KEYS,
+        'print_blank': print_blank,
+        **official_context,
         'can_add': has_perm(request.user, 'health_committee', 'add'),
         'can_print': has_perm(request.user, 'health_committee', 'print') or has_perm(request.user, 'health_committee', 'view'),
     })
@@ -6633,7 +6648,7 @@ def health_committee_official_form_add(request, form_key):
         data = {field: request.POST.get('field_' + str(index), '').strip() for index, field in enumerate(item['fields'])}
         date_value = request.POST.get('entry_date', '').strip()
         if not date_value:
-            date_field_index = {'committee-formation': 2, 'committee-minutes': 0, 'facilities-followup': 0, 'educational-meetings': 0, 'health-activities': 0, 'safety-equipment': 0, 'canteen-followup': 0, 'guardian-notice': 4}.get(item['key'], None)
+            date_field_index = {'committee-formation': 2, 'committee-minutes': 0, 'facilities-followup': 0, 'educational-meetings': 0, 'health-activities': 0, 'safety-equipment': 0, 'canteen-followup': 0, 'guardian-notice': 4, 'first-aid-kit': 2}.get(item['key'], None)
             if date_field_index is not None:
                 date_value = request.POST.get('field_' + str(date_field_index), '').strip()
         entry_date = parse_date(date_value) or timezone.localdate()
@@ -6646,6 +6661,7 @@ def health_committee_official_form_add(request, form_key):
         messages.success(request, 'تم حفظ النموذج بنجاح.')
         return redirect('health_committee_official_form_records', form_key=item['key'])
     from .models import Teacher, Student, Profile, Class
+    from .health_committee_official import FIRST_AID_ITEMS
     teachers = Teacher.objects.select_related('user').order_by('full_name')
     students = Student.objects.select_related('student_class').order_by('display_order', 'full_name')
     administrative_users = User.objects.filter(profile__role__in=['admin', 'vice_principal', 'secretary']).order_by('first_name', 'last_name', 'username')
@@ -6656,6 +6672,7 @@ def health_committee_official_form_add(request, form_key):
         'teachers': teachers, 'students': students, 'classes': classes,
         'administrative_users': administrative_users,
         'school_name': school_info.name_ar if school_info else '',
+        'first_aid_items': FIRST_AID_ITEMS,
     })
 
 
