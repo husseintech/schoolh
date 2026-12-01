@@ -1,5 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 import logging
+import math
+import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -7,9 +9,51 @@ from django.db.models import Prefetch
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
-from .models import Profile, Teacher, Class, Subject, UserPermission, SupportLessonAssignment, SupportLessonExecution, SupportTeacherAttendance
+from .models import Profile, Teacher, Class, Subject, UserPermission, SupportLessonAssignment, SupportLessonExecution, SupportTeacherAttendance, SchoolInfo
 
 logger = logging.getLogger(__name__)
+
+
+# Geofence for support-teacher fingerprints (override with environment variables).
+def _env_float(name, default):
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return float(default)
+
+
+ATTENDANCE_RADIUS_M = _env_float('SUPPORT_ATTENDANCE_RADIUS_M', 120)       # allowed distance from school
+ATTENDANCE_MAX_ACCURACY_M = _env_float('SUPPORT_ATTENDANCE_MAX_ACCURACY_M', 100)  # reject weak GPS fixes
+
+
+def _distance_m(lat1, lon1, lat2, lon2):
+    """Great-circle distance in metres (haversine)."""
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def _check_school_location(post):
+    """Return (ok, message) for the GPS position sent with a fingerprint request."""
+    info = SchoolInfo.objects.first()
+    if not info or info.latitude is None or info.longitude is None:
+        return False, 'إحداثيات المدرسة غير مسجلة، يرجى مراجعة الإدارة لتسجيل البصمة يدوياً'
+    try:
+        lat = float(post.get('latitude', ''))
+        lon = float(post.get('longitude', ''))
+        accuracy = float(post.get('accuracy', '') or 0)
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError
+    except (TypeError, ValueError):
+        return False, 'تعذر تحديد موقعك، يرجى تشغيل خدمة الموقع (GPS) والسماح للموقع بالوصول إليه ثم إعادة المحاولة'
+    if accuracy and accuracy > ATTENDANCE_MAX_ACCURACY_M:
+        return False, f'دقة تحديد الموقع ضعيفة ({int(accuracy)} م). فعّل GPS بدقة عالية وانتظر لحظات ثم حاول مجدداً'
+    distance = _distance_m(lat, lon, info.latitude, info.longitude)
+    if distance > ATTENDANCE_RADIUS_M:
+        return False, f'أنت خارج نطاق المدرسة (تبعد حوالي {int(distance)} م، والمسموح {int(ATTENDANCE_RADIUS_M)} م). لا يمكن تسجيل البصمة إلا من داخل المدرسة'
+    return True, ''
 
 
 def _role(user):
@@ -161,6 +205,10 @@ def support_teacher_attendance(request):
             messages.error(request, 'يرجى اختيار تاريخ صحيح')
             return redirect('support_teacher_attendance')
         selected_date = parsed
+        in_range, location_error = _check_school_location(request.POST)
+        if not in_range:
+            messages.error(request, location_error)
+            return redirect('support_teacher_attendance')
         record, created = SupportTeacherAttendance.objects.get_or_create(
             teacher=teacher,
             attendance_date=selected_date,
@@ -184,6 +232,7 @@ def support_teacher_attendance(request):
         'teacher': teacher,
         'records': records,
         'selected_date': selected_date,
+        'radius_m': int(ATTENDANCE_RADIUS_M),
     })
 
 
@@ -272,6 +321,87 @@ def support_reports(request):
         'support_teachers': Teacher.objects.filter(user__profile__role='support_teacher').order_by('full_name'),
         'filters': request.GET,
     })
+
+_AR_WEEKDAYS = {
+    0: 'الاثنين', 1: 'الثلاثاء', 2: 'الأربعاء',
+    3: 'الخميس', 4: 'الجمعة', 5: 'السبت', 6: 'الأحد',
+}
+_AR_MONTHS = [
+    '', 'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+    'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول',
+]
+
+
+@login_required
+def admin_support_teacher_attendance_full(request):
+    """Compact printable report of ALL attendance records of one support teacher
+    (from the first day of attendance to the last), grouped by month."""
+    if _role(request.user) != 'admin':
+        messages.error(request, 'هذه الصفحة للإدارة فقط')
+        return redirect('dashboard')
+
+    teacher = Teacher.objects.filter(
+        pk=request.GET.get('teacher_id') or None,
+        user__profile__role='support_teacher',
+    ).first()
+    if not teacher:
+        messages.error(request, 'يرجى اختيار المعلم المساند أولاً')
+        return redirect('admin_support_teacher_attendance')
+
+    records = list(
+        SupportTeacherAttendance.objects.filter(teacher=teacher).order_by('attendance_date', 'id')
+    )
+
+    # Flat list of rows: month header rows + record rows, numbered continuously.
+    rows, month_counts, current_key, number = [], [], None, 0
+    for rec in records:
+        key = (rec.attendance_date.year, rec.attendance_date.month)
+        if key != current_key:
+            current_key = key
+            month_counts.append({'label': f'{_AR_MONTHS[key[1]]} {key[0]}', 'count': 0})
+            rows.append({'month': month_counts[-1]['label'], 'info': month_counts[-1]})
+        month_counts[-1]['count'] += 1
+        number += 1
+        rows.append({
+            'n': number,
+            'day': _AR_WEEKDAYS[rec.attendance_date.weekday()],
+            'date': rec.attendance_date,
+            'check_in': rec.check_in_time,
+            'check_out': rec.check_out_time,
+        })
+
+    # Paginate: each page holds two side-by-side columns of rows.
+    first_cap, other_cap = 40, 54  # rows per column (first page carries the full heading)
+    columns, idx, col_no, last_month = [], 0, 0, None
+    while idx < len(rows):
+        cap = first_cap if col_no < 2 else other_cap
+        chunk = rows[idx:idx + cap]
+        # never leave a month header orphaned at the bottom of a column
+        if len(chunk) == cap and 'month' in chunk[-1]:
+            chunk = chunk[:-1]
+        idx += len(chunk)
+        # a column that continues a month starts with a "continued" header row
+        if chunk and 'month' not in chunk[0] and last_month:
+            chunk = [{'month': last_month, 'cont': True}] + chunk
+        for row in chunk:
+            if 'month' in row:
+                last_month = row['month']
+        columns.append(chunk)
+        col_no += 1
+    pages = [
+        {'left': columns[i], 'right': columns[i + 1] if i + 1 < len(columns) else []}
+        for i in range(0, len(columns), 2)
+    ]
+
+    return render(request, 'school/admin_support_teacher_attendance_full.html', {
+        'teacher': teacher,
+        'pages': pages,
+        'total_days': len(records),
+        'month_counts': month_counts,
+        'first_date': records[0].attendance_date if records else None,
+        'last_date': records[-1].attendance_date if records else None,
+    })
+
 
 @login_required
 def admin_support_teacher_attendance(request):
@@ -363,7 +493,19 @@ def admin_support_teacher_attendance(request):
     for record in records:
         record.day_name = arabic_days[record.attendance_date.weekday()]
 
+    missing_days = []
+    if selected_teacher:
+        recorded = set(records.values_list('attendance_date', flat=True))
+        month_end = (date(year, month, 1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        last_day = min(today, month_end)
+        day = date(year, month, 1)
+        while day <= last_day:
+            if day.weekday() not in (4, 5) and day not in recorded:  # school week: Sunday-Thursday
+                missing_days.append({'date': day, 'day_name': arabic_days[day.weekday()]})
+            day += timedelta(days=1)
+
     return render(request, 'school/admin_support_teacher_attendance.html', {
+        'missing_days': missing_days,
         'support_teachers': teachers,
         'selected_teacher': selected_teacher,
         'records': records,
