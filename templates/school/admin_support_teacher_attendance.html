@@ -45,7 +45,7 @@
    </select></div>
    <div><label>السنة</label><input class="form-control" type="number" name="year" value="{{ year }}" min="2000" max="2100" style="width:115px"></div>
    <button class="btn btn-primary"><i class="bi bi-search"></i> عرض الكشف</button>
-   {% if selected_teacher %}<button class="btn btn-outline-dark" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة الكشف</button>{% endif %}
+   {% if selected_teacher %}<button class="btn btn-outline-dark" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة الكشف</button><a class="btn btn-dark" target="_blank" href="{% url 'admin_support_teacher_attendance_full' %}?teacher_id={{ selected_teacher.id }}"><i class="bi bi-file-earmark-text"></i> تقرير شامل لكل الأشهر</a>{% endif %}
   </form>
  </div>
 

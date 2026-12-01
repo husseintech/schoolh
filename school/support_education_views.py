@@ -273,6 +273,87 @@ def support_reports(request):
         'filters': request.GET,
     })
 
+_AR_WEEKDAYS = {
+    0: 'الاثنين', 1: 'الثلاثاء', 2: 'الأربعاء',
+    3: 'الخميس', 4: 'الجمعة', 5: 'السبت', 6: 'الأحد',
+}
+_AR_MONTHS = [
+    '', 'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+    'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول',
+]
+
+
+@login_required
+def admin_support_teacher_attendance_full(request):
+    """Compact printable report of ALL attendance records of one support teacher
+    (from the first day of attendance to the last), grouped by month."""
+    if _role(request.user) != 'admin':
+        messages.error(request, 'هذه الصفحة للإدارة فقط')
+        return redirect('dashboard')
+
+    teacher = Teacher.objects.filter(
+        pk=request.GET.get('teacher_id') or None,
+        user__profile__role='support_teacher',
+    ).first()
+    if not teacher:
+        messages.error(request, 'يرجى اختيار المعلم المساند أولاً')
+        return redirect('admin_support_teacher_attendance')
+
+    records = list(
+        SupportTeacherAttendance.objects.filter(teacher=teacher).order_by('attendance_date', 'id')
+    )
+
+    # Flat list of rows: month header rows + record rows, numbered continuously.
+    rows, month_counts, current_key, number = [], [], None, 0
+    for rec in records:
+        key = (rec.attendance_date.year, rec.attendance_date.month)
+        if key != current_key:
+            current_key = key
+            month_counts.append({'label': f'{_AR_MONTHS[key[1]]} {key[0]}', 'count': 0})
+            rows.append({'month': month_counts[-1]['label'], 'info': month_counts[-1]})
+        month_counts[-1]['count'] += 1
+        number += 1
+        rows.append({
+            'n': number,
+            'day': _AR_WEEKDAYS[rec.attendance_date.weekday()],
+            'date': rec.attendance_date,
+            'check_in': rec.check_in_time,
+            'check_out': rec.check_out_time,
+        })
+
+    # Paginate: each page holds two side-by-side columns of rows.
+    first_cap, other_cap = 40, 54  # rows per column (first page carries the full heading)
+    columns, idx, col_no, last_month = [], 0, 0, None
+    while idx < len(rows):
+        cap = first_cap if col_no < 2 else other_cap
+        chunk = rows[idx:idx + cap]
+        # never leave a month header orphaned at the bottom of a column
+        if len(chunk) == cap and 'month' in chunk[-1]:
+            chunk = chunk[:-1]
+        idx += len(chunk)
+        # a column that continues a month starts with a "continued" header row
+        if chunk and 'month' not in chunk[0] and last_month:
+            chunk = [{'month': last_month, 'cont': True}] + chunk
+        for row in chunk:
+            if 'month' in row:
+                last_month = row['month']
+        columns.append(chunk)
+        col_no += 1
+    pages = [
+        {'left': columns[i], 'right': columns[i + 1] if i + 1 < len(columns) else []}
+        for i in range(0, len(columns), 2)
+    ]
+
+    return render(request, 'school/admin_support_teacher_attendance_full.html', {
+        'teacher': teacher,
+        'pages': pages,
+        'total_days': len(records),
+        'month_counts': month_counts,
+        'first_date': records[0].attendance_date if records else None,
+        'last_date': records[-1].attendance_date if records else None,
+    })
+
+
 @login_required
 def admin_support_teacher_attendance(request):
     """Admin management, editing and printing of support-teacher attendance."""
