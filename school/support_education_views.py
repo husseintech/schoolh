@@ -370,11 +370,12 @@ def admin_support_teacher_attendance_full(request):
             'check_out': rec.check_out_time,
         })
 
-    # Paginate: each page holds two side-by-side columns of rows.
-    first_cap, other_cap = 40, 54  # rows per column (first page carries the full heading)
+    # Paginate. Default: one column per A4 portrait page; ?cols=2 packs two columns per page.
+    per_page = 2 if request.GET.get('cols') == '2' else 1
+    first_cap, other_cap = (40, 54) if per_page == 2 else (38, 50)  # rows per column
     columns, idx, col_no, last_month = [], 0, 0, None
     while idx < len(rows):
-        cap = first_cap if col_no < 2 else other_cap
+        cap = first_cap if col_no < per_page else other_cap
         chunk = rows[idx:idx + cap]
         # never leave a month header orphaned at the bottom of a column
         if len(chunk) == cap and 'month' in chunk[-1]:
@@ -389,13 +390,14 @@ def admin_support_teacher_attendance_full(request):
         columns.append(chunk)
         col_no += 1
     pages = [
-        {'left': columns[i], 'right': columns[i + 1] if i + 1 < len(columns) else []}
-        for i in range(0, len(columns), 2)
+        {'left': columns[i], 'right': columns[i + 1] if per_page == 2 and i + 1 < len(columns) else []}
+        for i in range(0, len(columns), per_page)
     ]
 
     return render(request, 'school/admin_support_teacher_attendance_full.html', {
         'teacher': teacher,
         'pages': pages,
+        'two_cols': per_page == 2,
         'total_days': len(records),
         'month_counts': month_counts,
         'first_date': records[0].attendance_date if records else None,
