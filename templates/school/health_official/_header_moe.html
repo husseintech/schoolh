@@ -1,5 +1,5 @@
-{% load static %}<div class="ofp-head">
-  <div class="en"><b>State of Palestine</b><span>Ministry of Education</span><small>Directorate General of School Health</small></div>
-  <div class="logo"><img src="{% static 'images/palestine_logo.png' %}" alt="شعار دولة فلسطين"></div>
-  <div class="ar"><b>دولة فلسطين</b><span>وزارة التربية والتعليم</span><small>الإدارة العامة للصحة المدرسية</small></div>
-</div>
+{% load static %}<table class="ofp-head" dir="ltr" width="100%"><tr>
+  <td class="en" width="38%"><b>State of Palestine</b><br><span>Ministry of Education</span><br><small>Directorate General of School Health</small></td>
+  <td class="logo" width="24%"><img src="{% if word_mode %}cid:logo{% else %}{% static 'images/palestine_logo.png' %}{% endif %}" alt="شعار دولة فلسطين" width="70" height="70"></td>
+  <td class="ar" width="38%" dir="rtl"><b>دولة فلسطين</b><br><span>وزارة التربية والتعليم</span><br><small>الإدارة العامة للصحة المدرسية</small></td>
+</tr></table>

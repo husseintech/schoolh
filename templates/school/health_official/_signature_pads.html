@@ -1,0 +1,56 @@
+<style>
+.sigpad-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.sigpad{border:1px solid #b8c3cc;border-radius:8px;padding:12px;background:#fafcfd}
+.sigpad h4{font-size:15px;font-weight:800;margin:0 0 8px}
+.sigpad canvas{width:100%;height:140px;background:#fff;border:1px dashed #94a3b8;border-radius:6px;touch-action:none;cursor:crosshair}
+.sigpad .row-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.sigpad .saved img{max-height:60px;background:#fff;border:1px solid #e2e8f0;padding:3px}
+@media(max-width:700px){.sigpad-wrap{grid-template-columns:1fr}}
+@media print{.sigpad-wrap{display:none!important}}
+</style>
+<div class="sigpad-wrap no-print">
+  {% with pads=needs_field_officer %}
+  <div class="sigpad" data-prefix="sig_coordinator">
+    <h4>توقيع منسق اللجنة الصحية</h4>
+    <input class="form-control mb-2" name="sig_coordinator_name" placeholder="اسم المنسق" value="{{ signatures.coordinator_name|default:'' }}">
+    {% if signatures.coordinator %}<div class="saved">التوقيع المحفوظ: <img src="{{ signatures.coordinator }}" alt="التوقيع المحفوظ"> <label><input type="checkbox" name="sig_coordinator_clear" value="1"> حذف التوقيع المحفوظ</label></div>{% endif %}
+    <canvas></canvas><input type="hidden" name="sig_coordinator_image">
+    <div class="row-tools"><button type="button" class="btn btn-sm btn-outline-secondary" data-clear>مسح اللوحة</button><span class="text-muted">وقّع بالإصبع أو الفأرة{% if signatures.coordinator %}؛ اترك اللوحة فارغة للإبقاء على التوقيع المحفوظ{% endif %}</span></div>
+  </div>
+  {% if pads %}
+  <div class="sigpad" data-prefix="sig_field_officer">
+    <h4>توقيع موظف الصحة الميداني</h4>
+    <input class="form-control mb-2" name="sig_field_officer_name" placeholder="اسم موظف الصحة الميداني" value="{{ signatures.field_officer_name|default:'' }}">
+    {% if signatures.field_officer %}<div class="saved">التوقيع المحفوظ: <img src="{{ signatures.field_officer }}" alt="التوقيع المحفوظ"> <label><input type="checkbox" name="sig_field_officer_clear" value="1"> حذف التوقيع المحفوظ</label></div>{% endif %}
+    <canvas></canvas><input type="hidden" name="sig_field_officer_image">
+    <div class="row-tools"><button type="button" class="btn btn-sm btn-outline-secondary" data-clear>مسح اللوحة</button><span class="text-muted">وقّع بالإصبع أو الفأرة</span></div>
+  </div>
+  {% endif %}
+  {% endwith %}
+</div>
+<script>
+(function(){
+  document.querySelectorAll('.sigpad').forEach(function(pad){
+    var canvas=pad.querySelector('canvas'), hidden=pad.querySelector('input[type=hidden]'), ctx=canvas.getContext('2d'), drawing=false, dirty=false;
+    function size(){var r=canvas.getBoundingClientRect(), ratio=window.devicePixelRatio||1; if(!r.width)return; canvas.width=r.width*ratio; canvas.height=r.height*ratio; ctx.setTransform(ratio,0,0,ratio,0,0); ctx.lineWidth=2.4; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#0b2a6f'; dirty=false;}
+    size(); window.addEventListener('resize', function(){ if(!dirty) size(); });
+    function pos(e){var r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top};}
+    canvas.addEventListener('pointerdown', function(e){ if(!canvas.width) size(); drawing=true; canvas.setPointerCapture(e.pointerId); var p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
+    canvas.addEventListener('pointermove', function(e){ if(!drawing)return; var p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); dirty=true; });
+    ['pointerup','pointercancel','pointerleave'].forEach(function(t){ canvas.addEventListener(t, function(){ drawing=false; }); });
+    pad.querySelector('[data-clear]').addEventListener('click', function(){ ctx.clearRect(0,0,canvas.width,canvas.height); dirty=false; hidden.value=''; });
+    var form=pad.closest('form');
+    if(form) form.addEventListener('submit', function(){ hidden.value = dirty ? trimmed() : ''; });
+    function trimmed(){
+      var w=canvas.width,h=canvas.height,data=ctx.getImageData(0,0,w,h).data,minX=w,minY=h,maxX=0,maxY=0;
+      for(var y=0;y<h;y+=2){for(var x=0;x<w;x+=2){if(data[(y*w+x)*4+3]>0){if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;}}}
+      if(maxX<=minX||maxY<=minY) return '';
+      var pad2=8; minX=Math.max(minX-pad2,0); minY=Math.max(minY-pad2,0); maxX=Math.min(maxX+pad2,w); maxY=Math.min(maxY+pad2,h);
+      var out=document.createElement('canvas'), scale=Math.min(1, 500/(maxX-minX));
+      out.width=Math.round((maxX-minX)*scale); out.height=Math.round((maxY-minY)*scale);
+      out.getContext('2d').drawImage(canvas,minX,minY,maxX-minX,maxY-minY,0,0,out.width,out.height);
+      return out.toDataURL('image/png');
+    }
+  });
+})();
+</script>

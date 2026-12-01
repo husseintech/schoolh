@@ -1,15 +1,15 @@
-<style>
-.fa-block{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:4mm;font-size:10px;border:1.6px solid #000}
+{% if not word_mode %}<style>
+.fa-block{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:3mm;font-size:10px;border:1.6px solid #000}
 .fa-block td,.fa-block th{border:1px solid #000;padding:1px 2px;vertical-align:top}
 .fa-month td{text-align:center;font-size:13px;font-weight:700;padding:2px}
 .fa-meta td{font-size:12px;height:5.5mm;vertical-align:middle;font-weight:700}
 .fa-meta td span{font-weight:400}
-.fa-name th{text-align:center;font-weight:400;height:18mm;line-height:1.25}
-.fa-name .en{display:block;font-size:11px;min-height:9mm}
+.fa-name th{text-align:center;font-weight:400;height:16mm;line-height:1.25}
+.fa-name .en{display:block;font-size:11px;min-height:8mm}
 .fa-name .ar{display:block;font-size:10px}
 .fa-sub th{font-weight:400;font-size:9px;text-align:center;height:7mm}
-.fa-data td{height:22mm;text-align:center;font-size:10px;padding-top:2px;word-break:break-word}
-</style>
+.fa-data td{height:16mm;text-align:center;font-size:10px;padding-top:2px;word-break:break-word}
+</style>{% endif %}
 {% for page in first_aid_pages %}
 <section class="ofp-page ofp-landscape">
   {% if forloop.first %}
@@ -28,5 +28,6 @@
     <tr class="fa-data">{% for c in block.cells %}<td>{{ c.exp }}</td><td>{{ c.qty }}</td>{% endfor %}</tr>
   </table>
   {% endfor %}
+  {% with b=page|last %}<div class="ofp-sigs-compact">{% include 'school/health_official/_signatures.html' with sig=b.signature sig_name=b.signature_name show_officer=False %}</div>{% endwith %}
 </section>
 {% endfor %}
