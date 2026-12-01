@@ -1,0 +1,42 @@
+{% extends 'school/base.html' %}
+{% block title %}خطة اللجنة الصحية{% endblock %}
+{% block page_heading %}خطة اللجنة الصحية{% endblock %}
+{% block content %}
+<style>
+.pe-wrap{direction:rtl;max-width:1250px;margin:auto}
+.pe-head{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:16px;margin-bottom:14px}
+.pe-head h2{font-size:20px;font-weight:800;margin:0 0 6px}
+.pe-axis{background:#d9ead3;border:1px solid #9cb894;font-weight:800;padding:8px 12px;margin:18px 0 0;border-radius:8px 8px 0 0}
+.pe-goal{background:#f4faf2;border:1px solid #9cb894;border-top:0;padding:6px 12px;font-weight:700}
+.pe-table{width:100%;border-collapse:collapse;background:#fff;font-size:13.5px}
+.pe-table th,.pe-table td{border:1px solid #cbd5e1;padding:7px;vertical-align:top}
+.pe-table th{background:#f1f5f9;text-align:center}
+.pe-table td.obj{font-weight:700;background:#fafafa;width:16%}
+.pe-table td.meta{width:9%;text-align:center;color:#334155}
+.pe-table textarea{width:100%;min-height:46px;border:1px solid #94a3b8;border-radius:5px;padding:5px;font-size:13px}
+.pe-actions{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:12px 0;display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;z-index:5}
+@media(max-width:800px){.pe-table td.meta{display:none}.pe-table th.meta{display:none}}
+</style>
+<div class="pe-wrap">
+<form method="post">{% csrf_token %}
+  <div class="pe-head">
+    <h2>{{ plan_title }}</h2>
+    <p class="mb-2">نص الخطة ثابت كما في الملف الرسمي. اكتب في عمود <strong>الملاحظات</strong> ما تم تنفيذه أو أي ملاحظة لكل نشاط، ثم احفظ. يمكنك العودة وتعديل الملاحظات في أي وقت.</p>
+    <label class="fw-bold">العام الدراسي</label> <input name="year" value="{{ year }}" class="form-control d-inline-block" style="max-width:180px">
+  </div>
+  {% for axis in axes %}{% if axis.objectives %}
+  <div class="pe-axis">{{ axis.title }}</div>
+  {% if axis.goal %}<div class="pe-goal">{{ axis.goal }}</div>{% endif %}
+  <table class="pe-table">
+    <tr><th>الأهداف الخاصة</th><th>الأنشطة</th><th class="meta">الفترة الزمنية</th><th class="meta">مسؤولية التنفيذ</th><th class="meta">آليات التحقق</th><th style="width:24%">ملاحظات (المنسق)</th></tr>
+    {% for obj in axis.objectives %}{% for a in obj.activities %}
+    <tr>{% if forloop.first %}<td class="obj" rowspan="{{ obj.span }}">{{ obj.title }}</td>{% endif %}<td>{{ a.activity }}</td><td class="meta">{{ a.period }}</td><td class="meta">{{ a.owner }}</td><td class="meta">{{ a.verify }}</td><td><textarea name="note_{{ a.id }}" aria-label="ملاحظات: {{ a.activity }}">{{ a.note }}</textarea></td></tr>
+    {% endfor %}{% endfor %}
+  </table>
+  {% endif %}{% endfor %}
+  <div class="pe-head mt-3"><label class="fw-bold">ملاحظات عامة على الخطة (اختياري)</label><textarea name="general_notes" class="form-control" rows="3">{{ general_notes }}</textarea></div>
+  {% include 'school/health_official/_signature_pads.html' %}
+  <div class="pe-actions"><button class="btn btn-success" type="submit">حفظ الملاحظات</button><a class="btn btn-outline-dark" href="{% url 'health_committee_official_form_records' form_item.key %}">عرض الخطة وطباعتها</a></div>
+</form>
+</div>
+{% endblock %}

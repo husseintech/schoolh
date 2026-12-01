@@ -1,0 +1,46 @@
+{% if not word_mode %}<style>
+.pl-title{text-align:center;font-size:18px;font-weight:900;margin:2mm 0 4mm}
+.pl-axis{font-size:15px;font-weight:900;margin:4mm 0 1mm;background:#d9ead3;border:1px solid #000;padding:1.5mm 3mm}
+.pl-goal{font-size:13.5px;font-weight:700;margin:0 0 1.5mm;padding:1mm 3mm;border:1px solid #000;border-top:0}
+.pl-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;border:1.4px solid #000}
+.pl-table th,.pl-table td{border:1px solid #000;padding:1.2mm 1.5mm;vertical-align:middle;text-align:center;line-height:1.35}
+.pl-table th{background:#f2f2f2;font-weight:700;font-size:12px}
+.pl-table td.pl-act{text-align:right}
+.pl-table td.pl-obj{font-weight:700;background:#fbfbfb}
+.pl-table td.pl-note{text-align:right;font-size:11px}
+.pl-table tr{break-inside:avoid;page-break-inside:avoid}
+.pl-table thead{display:table-header-group}
+.pl-prog{width:100%;border-collapse:collapse;font-size:12.5px;border:1.4px solid #000;margin-top:3mm}
+.pl-prog th,.pl-prog td{border:1px solid #000;padding:1.5mm 2mm;text-align:right;vertical-align:middle}
+.pl-prog th{background:#f2f2f2;text-align:center}
+.pl-prog td.m{width:14%;text-align:center;font-weight:700}
+.pl-general{font-size:12.5px;border:1px solid #000;padding:2mm 3mm;margin-top:4mm;white-space:pre-line}
+</style>{% endif %}
+<section class="ofp-page ofp-landscape pl-page">
+  {% include 'school/health_official/_header_moe.html' %}
+  <div class="pl-title">{{ plan_title }}</div>
+  {% for axis in plan_axes %}{% if axis.objectives %}
+  <div class="pl-axis">{{ axis.title }}</div>
+  {% if axis.goal %}<div class="pl-goal">{{ axis.goal }}</div>{% endif %}
+  <table class="pl-table" dir="rtl">
+    <colgroup><col style="width:17%"><col style="width:33%"><col style="width:10%"><col style="width:11%"><col style="width:10%"><col style="width:19%"></colgroup>
+    <thead><tr><th>الأهداف الخاصة</th><th>الأنشطة</th><th>الفترة الزمنية</th><th>مسؤولية التنفيذ</th><th>آليات التحقق</th><th>ملاحظات</th></tr></thead>
+    <tbody>
+    {% for obj in axis.objectives %}{% for a in obj.activities %}
+    <tr>{% if forloop.first %}<td class="pl-obj" rowspan="{{ obj.span }}">{{ obj.title }}</td>{% endif %}<td class="pl-act">{{ a.activity }}</td><td>{{ a.period }}</td><td>{{ a.owner }}</td><td>{{ a.verify }}</td><td class="pl-note">{{ a.note }}</td></tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="pl-axis">{{ axis.title }}</div>
+  {% endif %}{% endfor %}
+  {% if plan_general_notes %}<div class="pl-general"><b>ملاحظات عامة:</b> {{ plan_general_notes }}</div>{% endif %}
+  {% include 'school/health_official/_signatures.html' with sig=plan_signature sig_name=plan_signature_name show_officer=False %}
+</section>
+<section class="ofp-page ofp-landscape">
+  {% include 'school/health_official/_header_moe.html' %}
+  <div class="pl-title">{{ plan_program_title }}</div>
+  <table class="pl-prog" dir="rtl"><tr><th>المدة الزمنية</th><th>النشاط</th></tr>
+  {% for row in plan_program %}<tr><td class="m">{{ row.0 }}</td><td>{{ row.1 }}</td></tr>{% endfor %}
+  </table>
+</section>

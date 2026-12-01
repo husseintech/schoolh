@@ -54,6 +54,8 @@ def first_aid_block(entry=None, month=''):
         values = contents.get(item['key']) or {}
         cells.append({'item': item, 'qty': values.get('qty', ''), 'exp': values.get('exp', '')})
     return {
+        'signature': data.get('_توقيع_المنسق', ''),
+        'signature_name': data.get('_اسم_المنسق', ''),
         'month': data.get('الشهر', '') or month,
         'responsible': data.get('الشخص المسؤول', ''),
         'check_date': data.get('تاريخ الفحص', ''),
@@ -230,17 +232,69 @@ def guardian_notices(entries, blank=False):
             data = entry.data or {}
             students = _load_json(data.get('اسم الطالب/الطالبة', ''), [])
             advice = ' '.join(x for x in (data.get('نتيجة الكشف الطبي الدوري', ''), data.get('التوصيات والمتابعة المطلوبة', '')) if x).strip()
-            base = {'advice': advice, 'date': entry.entry_date, 'signer': data.get('الاسم والتوقيع', '')}
+            base = {'advice': advice, 'date': entry.entry_date, 'signer': data.get('الاسم والتوقيع', '') or data.get('_اسم_المنسق', ''),
+                    'signature': data.get('_توقيع_المنسق', '')}
             names = [s.get('name', '') for s in students if isinstance(s, dict)] or [data.get('اسم ولي الأمر', '')]
             for name in names:
                 notices.append(dict(base, student=name))
     if not notices:
-        notices = [{'student': '', 'advice': '', 'date': None, 'signer': ''} for _ in range(2)]
+        notices = [{'student': '', 'advice': '', 'date': None, 'signer': '', 'signature': ''} for _ in range(2)]
     return [notices[i:i + 2] for i in range(0, len(notices), 2)]
 
 
-OFFICIAL_LAYOUT_KEYS = ('first-aid-kit', 'guardian-notice', 'health-occasions', 'partner-contacts')
-LANDSCAPE_KEYS = ('facilities-followup', 'first-aid-kit')
+# ---------------------------------------------------------------- safety equipment
+SAFETY_GROUPS = [
+    {'title': 'أنواع طفايات الحريق الموجودة في المدرسة', 'items': [
+        ('طفايات الحريق: غاز الهالون', 'طفاية حريق غاز الهالترون'),
+        ('طفايات الحريق: ثاني أكسيد الكربون CO2', 'طفاية حريق CO₂'),
+        ('طفايات الحريق: بودرة', 'طفاية حريق بودرة')]},
+    {'title': 'أدوات الفرق المرورية', 'items': [
+        ('الفرقة المرورية: اللباس الخاص العاكس', 'اللباس الخاص العاكس'),
+        ('الفرقة المرورية: الطاقية', 'الطاقية'),
+        ('الفرقة المرورية: الصافرة', 'الصافرة'),
+        ('الفرقة المرورية: إشارة قف', 'إشارة قف')]},
+    {'title': 'أدوات الإسعاف الأولي', 'items': [
+        ('الإسعاف الأولي: حقيبة الإسعاف الأولي المتنقلة', 'حقيبة الإسعاف الأولي متنقلة'),
+        ('الإسعاف الأولي: حمالة مرضى', 'حمالة مرضى'),
+        ('الإسعاف الأولي: خزان إسعاف', 'خزان إسعاف'),
+        ('الإسعاف الأولي: ستارة', 'ستارة'),
+        ('الإسعاف الأولي: غرفة فحص طبي', 'غرفة فحص طبي'),
+        ('الإسعاف الأولي: جهاز ضغط', 'جهاز ضغط'),
+        ('الإسعاف الأولي: جهاز تبخيرة', 'جهاز تبخيرة'),
+        ('الإسعاف الأولي: جهاز فحص سكر', 'جهاز فحص سكر')]},
+]
+
+
+def safety_pages(entries, blank=False):
+    source = [None] if blank or not entries else list(entries)
+    pages = []
+    for entry in source:
+        data = (entry.data or {}) if entry is not None else {}
+        groups = [{'title': g['title'], 'cells': [{'label': label, 'value': data.get(key, '')} for key, label in g['items']]}
+                  for g in SAFETY_GROUPS]
+        pages.append({
+            'date': data.get('تاريخ التفقد', ''), 'groups': groups,
+            'crossing': data.get('وجود ممر مشاة أمام المدرسة (نعم/لا)', ''),
+            'signs': data.get('وجود إشارات أمام المدرسة (نعم/لا)', ''),
+            'details': data.get('عدد الطفايات وحالتها ومكانها', ''), 'notes': data.get('ملاحظات', ''),
+            'signature': data.get('_توقيع_المنسق', ''), 'signature_name': data.get('_اسم_المنسق', ''),
+        })
+    return pages
+
+
+def plan_context(entries, blank=False):
+    from .health_committee_plan import plan_rows, PLAN_TITLE, PLAN_NOTES_FIELD, PLAN_YEAR_FIELD, PLAN_PROGRAM, PLAN_PROGRAM_TITLE
+    entry = None if blank or not entries else sorted(entries, key=lambda e: (e.entry_date or date.min, e.id or 0))[-1]
+    data = (entry.data or {}) if entry is not None else {}
+    notes = _load_json(data.get(PLAN_NOTES_FIELD, ''), {})
+    return {'plan_axes': plan_rows(notes), 'plan_title': PLAN_TITLE, 'plan_entry': entry,
+            'plan_general_notes': data.get('ملاحظات', ''), 'plan_program': PLAN_PROGRAM,
+            'plan_program_title': PLAN_PROGRAM_TITLE,
+            'plan_signature': data.get('_توقيع_المنسق', ''), 'plan_signature_name': data.get('_اسم_المنسق', '')}
+
+
+OFFICIAL_LAYOUT_KEYS = ('first-aid-kit', 'guardian-notice', 'health-occasions', 'partner-contacts', 'safety-equipment', 'health-plan')
+LANDSCAPE_KEYS = ('facilities-followup', 'first-aid-kit', 'health-plan')
 
 
 def official_layout_context(form_key, entries, blank=False, extra_entries=()):
@@ -250,6 +304,10 @@ def official_layout_context(form_key, entries, blank=False, extra_entries=()):
         return {'notice_pages': guardian_notices(entries, blank)}
     if form_key == 'health-occasions':
         return {'occasion_rows': health_occasion_rows([] if blank else list(entries) + list(extra_entries))}
+    if form_key == 'safety-equipment':
+        return {'safety_pages': safety_pages(entries, blank)}
+    if form_key == 'health-plan':
+        return plan_context(entries, blank)
     if form_key == 'partner-contacts':
         return {'contact_tables': contact_tables([] if blank else list(entries) + list(extra_entries))}
     return {}

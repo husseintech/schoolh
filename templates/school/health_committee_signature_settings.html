@@ -1,0 +1,43 @@
+{% extends 'school/base.html' %}
+{% block title %}توقيع المدير وختم المدرسة{% endblock %}
+{% block page_heading %}توقيع المدير وختم المدرسة{% endblock %}
+{% block content %}
+<style>
+.ss-wrap{direction:rtl;max-width:900px;margin:auto}
+.ss-card{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:18px;margin-bottom:16px}
+.ss-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ss-preview{height:130px;border:1px dashed #94a3b8;border-radius:8px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#f1f5f9 0% 25%,#fff 0% 50%) 50%/18px 18px;margin:8px 0}
+.ss-preview img{max-height:120px;max-width:95%}
+.ss-demo{position:relative;height:110px;width:260px;margin:10px auto 0}
+.ss-demo img{position:absolute}
+@media(max-width:700px){.ss-grid{grid-template-columns:1fr}}
+</style>
+<div class="ss-wrap">
+  <div class="ss-card">
+    <h2 class="h5 fw-bold">توقيع المدير وختم المدرسة — يُرفعان مرة واحدة</h2>
+    <p class="mb-0">ارفع صورة واضحة للتوقيع وصورة للختم على ورقة بيضاء. تُزال الخلفية البيضاء تلقائيًا، ثم يظهر التوقيع والختم ثابتين على جميع نماذج اللجنة الصحية المطبوعة. يمكنك استبدالهما في أي وقت.</p>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="ss-card">{% csrf_token %}
+    <div class="mb-3"><label class="fw-bold">اسم مدير المدرسة (يظهر تحت التوقيع)</label><input class="form-control" name="principal_name" value="{{ fixed.principal_name }}"></div>
+    <div class="ss-grid">
+      <div>
+        <label class="fw-bold">توقيع المدير</label>
+        <div class="ss-preview">{% if fixed.principal_signature %}<img src="{{ fixed.principal_signature }}" alt="توقيع المدير">{% else %}<span class="text-muted">لم يُرفع بعد</span>{% endif %}</div>
+        <input type="file" name="principal_signature" accept="image/*" class="form-control">
+        {% if fixed.principal_signature %}<label class="mt-2"><input type="checkbox" name="clear_signature" value="1"> حذف التوقيع الحالي</label>{% endif %}
+      </div>
+      <div>
+        <label class="fw-bold">ختم المدرسة</label>
+        <div class="ss-preview">{% if fixed.school_stamp %}<img src="{{ fixed.school_stamp }}" alt="ختم المدرسة">{% else %}<span class="text-muted">لم يُرفع بعد</span>{% endif %}</div>
+        <input type="file" name="school_stamp" accept="image/*" class="form-control">
+        {% if fixed.school_stamp %}<label class="mt-2"><input type="checkbox" name="clear_stamp" value="1"> حذف الختم الحالي</label>{% endif %}
+      </div>
+    </div>
+    {% if fixed.principal_signature or fixed.school_stamp %}
+    <h3 class="h6 fw-bold mt-4 text-center">هكذا سيظهران على النماذج</h3>
+    <div class="ss-demo">{% if fixed.school_stamp %}<img src="{{ fixed.school_stamp }}" alt="" style="height:100px;right:20px;top:0;opacity:.9">{% endif %}{% if fixed.principal_signature %}<img src="{{ fixed.principal_signature }}" alt="" style="height:65px;left:30px;top:20px">{% endif %}</div>
+    {% endif %}
+    <div class="mt-4 d-flex gap-2"><button class="btn btn-success" type="submit">حفظ</button><a class="btn btn-outline-dark" href="{% url 'health_committee_official_forms' %}">العودة إلى النماذج</a></div>
+  </form>
+</div>
+{% endblock %}

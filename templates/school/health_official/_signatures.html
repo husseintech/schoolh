@@ -1,0 +1,18 @@
+{# vars: sig, sig_name, officer, officer_name, show_officer, fixed_signatures #}
+<table class="ofp-sigs" width="100%" dir="rtl"><tr>
+  <td class="ofp-sig" width="{% if show_officer %}33%{% else %}50%{% endif %}">
+    <div class="ofp-sig-label">منسق اللجنة الصحية</div>
+    <div class="ofp-sig-img">{% if sig %}<img src="{{ sig }}" alt="توقيع المنسق" height="55">{% endif %}</div>
+    <div class="ofp-sig-name">{{ sig_name|default:"........................................" }}</div>
+  </td>
+  {% if show_officer %}<td class="ofp-sig" width="33%">
+    <div class="ofp-sig-label">موظف الصحة الميداني</div>
+    <div class="ofp-sig-img">{% if officer %}<img src="{{ officer }}" alt="توقيع موظف الصحة" height="55">{% endif %}</div>
+    <div class="ofp-sig-name">{{ officer_name|default:"........................................" }}</div>
+  </td>{% endif %}
+  <td class="ofp-sig" width="{% if show_officer %}34%{% else %}50%{% endif %}">
+    <div class="ofp-sig-label">مدير المدرسة وختمها</div>
+    <div class="ofp-sig-img ofp-sig-principal">{% if fixed_signatures.school_stamp %}<img class="ofp-stamp" src="{{ fixed_signatures.school_stamp }}" alt="ختم المدرسة" height="80">{% endif %}{% if fixed_signatures.principal_signature %}<img class="ofp-psig" src="{{ fixed_signatures.principal_signature }}" alt="توقيع المدير" height="55">{% endif %}</div>
+    <div class="ofp-sig-name">{{ fixed_signatures.principal_name|default:"........................................" }}</div>
+  </td>
+</tr></table>

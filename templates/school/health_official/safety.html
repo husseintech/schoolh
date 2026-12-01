@@ -1,0 +1,28 @@
+{% if not word_mode %}<style>
+.sf-title{text-align:center;font-size:19px;font-weight:900;margin:4mm 0 8mm;text-decoration:underline}
+.sf-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:9mm;border:1.6px solid #000}
+.sf-table td,.sf-table th{border:1px solid #000;text-align:center;vertical-align:middle;font-size:13px;padding:2mm 1mm}
+.sf-table th.sf-group{background:#e6e6e6;font-weight:700;width:22%}
+.sf-table td.sf-count{height:12mm;font-size:15px;font-weight:700}
+.sf-line{font-size:14px;margin:0 0 5mm}
+.sf-line .fill{border-bottom:2px dotted #000;display:inline-block;min-width:35mm;padding:0 2mm;text-align:center}
+.sf-notes{font-size:13px;border:1px solid #000;padding:2mm 3mm;min-height:14mm;margin-bottom:3mm;white-space:pre-line}
+</style>{% endif %}
+{% for page in safety_pages %}
+<section class="ofp-page ofp-portrait">
+  {% include 'school/health_official/_header_moe.html' %}
+  <div class="sf-title">نموذج تفقد أدوات السلامة العامة</div>
+  {% if page.date %}<p class="sf-line">تاريخ التفقد: <span class="fill" dir="ltr">{{ page.date }}</span></p>{% endif %}
+  {% for group in page.groups %}
+  <table class="sf-table" dir="rtl">
+    <tr><th class="sf-group">{{ group.title }}</th>{% for c in group.cells %}<td>{{ c.label }}</td>{% endfor %}</tr>
+    <tr><th class="sf-group">العدد</th>{% for c in group.cells %}<td class="sf-count">{{ c.value }}</td>{% endfor %}</tr>
+  </table>
+  {% endfor %}
+  <p class="sf-line">➤ وجود ممر مشاة أمام المدرسة (نعم/لا) <span class="fill">{{ page.crossing }}</span></p>
+  <p class="sf-line">➤ وجود حاجز حديدي أمام المدرسة / إشارات (نعم/لا) <span class="fill">{{ page.signs }}</span></p>
+  {% if page.details or page.notes %}<div class="sf-notes">{% if page.details %}{{ page.details }}{% endif %}{% if page.details and page.notes %}
+{% endif %}{% if page.notes %}ملاحظات: {{ page.notes }}{% endif %}</div>{% endif %}
+  {% include 'school/health_official/_signatures.html' with sig=page.signature sig_name=page.signature_name show_officer=False %}
+</section>
+{% endfor %}

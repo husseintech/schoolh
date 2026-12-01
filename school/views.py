@@ -6519,11 +6519,12 @@ def health_committee_record_delete(request, record_id):
 
 # Official health committee forms transcribed as a catalog from the supplied 25-page source file.
 HEALTH_COMMITTEE_FORM_CATALOG = [
+    {'key':'health-plan','title':'خطة اللجنة الصحية','page':1,'fields':['العام الدراسي','ملاحظات الأنشطة','ملاحظات']},
     {'key':'committee-formation','title':'تشكيل اللجنة الصحية المدرسية','page':2,'fields':['السنة الدراسية','اسم المدرسة','تاريخ الاجتماع','أعضاء الهيئة الإدارية والتدريسية','أعضاء الطلبة','أعضاء المجتمع المحلي','ملاحظات']},
     {'key':'committee-minutes','title':'محضر اجتماع اللجنة الصحية','page':3,'fields':['اليوم والتاريخ','الزمان','الحضور','أهداف الاجتماع','محاور النقاش','التوصيات','توقيع مقرر اللجنة الصحية والأعضاء','توقيع مدير المدرسة وختمها']},
     {'key':'first-aid-kit','title':'نموذج متابعة صندوق الإسعاف الأولي','page':4,'fields':['الشهر','الشخص المسؤول','تاريخ الفحص','محتويات الصندوق','ملاحظات']},
-    {'key':'safety-equipment','title':'نموذج تفقد أدوات السلامة العامة','page':7,'fields':['تاريخ التفقد','طفايات الحريق: غاز الهالون','طفايات الحريق: ثاني أكسيد الكربون CO2','طفايات الحريق: بودرة','عدد الطفايات وحالتها ومكانها','وجود ممر مشاة أمام المدرسة (نعم/لا)','وجود إشارات أمام المدرسة (نعم/لا)','ملاحظات']},
-    {'key':'facilities-followup','title':'نموذج متابعة مرافق المدرسة','page':6,'fields':['تاريخ المتابعة','ساحة المدرسة','حماية المدرسة','المختبر','الوحدة الصحية/الطلاب','ممرات المدرسة','المطبخ','المكتبة','مخازن الحاسوب','مخزن اللوازم','غرفة المعلمين','غرفة المدير','الوحدة الصحية/المعلمين','الغرف الدراسية','ملاحظات']},
+    {'key':'safety-equipment','title':'نموذج تفقد أدوات السلامة العامة','page':7,'fields':['تاريخ التفقد','طفايات الحريق: غاز الهالون','طفايات الحريق: ثاني أكسيد الكربون CO2','طفايات الحريق: بودرة','عدد الطفايات وحالتها ومكانها','وجود ممر مشاة أمام المدرسة (نعم/لا)','وجود إشارات أمام المدرسة (نعم/لا)','ملاحظات','الفرقة المرورية: اللباس الخاص العاكس','الفرقة المرورية: الطاقية','الفرقة المرورية: الصافرة','الفرقة المرورية: إشارة قف','الإسعاف الأولي: حقيبة الإسعاف الأولي المتنقلة','الإسعاف الأولي: حمالة مرضى','الإسعاف الأولي: خزان إسعاف','الإسعاف الأولي: ستارة','الإسعاف الأولي: غرفة فحص طبي','الإسعاف الأولي: جهاز ضغط','الإسعاف الأولي: جهاز تبخيرة','الإسعاف الأولي: جهاز فحص سكر']},
+    {'key':'facilities-followup','title':'نموذج متابعة مرافق المدرسة','page':6,'fields':['تاريخ المتابعة','ساحة المدرسة','حماية المدرسة','المختبر','الوحدة الصحية/الطلاب','ممرات المدرسة','المطبخ','المكتبة','مخازن الحاسوب','مخزن اللوازم','غرفة المعلمين','غرفة المدير','الوحدة الصحية/المعلمين','الغرف الدراسية','الحدائق','ملاحظات']},
     {'key':'educational-meetings','title':'نموذج رصد اللقاءات التثقيفية','page':9,'fields':['اليوم والتاريخ','موضوع اللقاء','الجهة المنفذة','الحضور من الطلبة','الحضور من المعلمين','ملاحظات']},
     {'key':'canteen-followup','title':'نموذج متابعة المقصف المدرسي','page':8,'fields':['التاريخ','رقم الزيارة','رقم الهاتف','عدد الطلبة','أدنى صف','أعلى صف','اللباس الصحي للعاملين','استخدام الكفوف عند تحضير الطعام','اتباع العادات الصحية السليمة','تخزين وبيع المواد الغذائية بطريقة صحية','وجود مواد خطرة أو ممنوعة أو منتهية الصلاحية','بيع الكولا أو المشروبات الغازية/الأغذية غير المطابقة','نظافة أرضية وجدران المقصف','تنظيف الأدوات مباشرة بعد الاستخدام','ملاحظات']},
     {'key':'health-survey','title':'المسح الصحي للعام الدراسي','page':11,'fields':['العام الدراسي','بيانات المسح الصحي كما في النموذج','ملاحظات']},
@@ -6570,8 +6571,9 @@ def health_committee_official_form_records(request, form_key):
         return redirect('health_committee_official_forms')
     entries = list(HealthCommitteeOfficialForm.objects.filter(form_key=item['key']).select_related('created_by').prefetch_related('drive_files').order_by('-entry_date', '-created_at'))
     import json
+    from .health_committee_signatures import split_signatures, get_fixed_signatures, FIELD_OFFICER_FORMS
     for entry in entries:
-        normalized = dict(entry.data or {})
+        normalized, entry.signatures = split_signatures(entry.data)
         json_fields = {'committee-formation': {'أعضاء الهيئة الإدارية والتدريسية': 'أعضاء الهيئة الإدارية والتدريسية', 'أعضاء الطلبة': 'أعضاء الطلبة', 'أعضاء المجتمع المحلي': 'أعضاء المجتمع المحلي'}, 'committee-minutes': {'محاور النقاش': 'محاور النقاش', 'التوصيات': 'التوصيات'}}.get(item['key'], {})
         if item['key'] == 'facilities-followup':
             json_fields = {label: label for label in item['fields'][1:-1]}
@@ -6619,7 +6621,7 @@ def health_committee_official_form_records(request, form_key):
     survey_data = None
     if item['key'] == 'health-survey' and has_perm(request.user, 'survey', 'view'):
         survey_data = build_survey_stats_data()
-    return render(request, 'school/health_committee_official_form_records.html', {
+    context = {
         'form_item': item, 'entries': entries, 'total_records': len(entries),
         'survey_data': survey_data,
         'plan_file': plan_file,
@@ -6627,38 +6629,82 @@ def health_committee_official_form_records(request, form_key):
         'landscape': item['key'] in LANDSCAPE_KEYS,
         'print_blank': print_blank,
         **official_context,
+        'fixed_signatures': get_fixed_signatures(),
+        'needs_field_officer': item['key'] in FIELD_OFFICER_FORMS,
         'can_add': has_perm(request.user, 'health_committee', 'add'),
+        'can_edit': has_perm(request.user, 'health_committee', 'edit') or has_perm(request.user, 'health_committee', 'add'),
+        'is_admin_user': getattr(getattr(request.user, 'profile', None), 'role', '') == 'admin' or request.user.is_superuser,
         'can_print': has_perm(request.user, 'health_committee', 'print') or has_perm(request.user, 'health_committee', 'view'),
-    })
+    }
+    if request.GET.get('export') == 'word':
+        from .health_committee_word import word_document_response
+        return word_document_response(request, context)
+    return render(request, 'school/health_committee_official_form_records.html', context)
 
 
 @login_required
 def health_committee_official_form_add(request, form_key):
-    from .models import HealthCommitteeOfficialForm
-    from django.utils.dateparse import parse_date
-    from django.utils import timezone
-    from django.shortcuts import render
     item = next((form for form in HEALTH_COMMITTEE_FORM_CATALOG if form['key'] == form_key), None)
     if item is None:
         return redirect('health_committee_official_forms')
     if not has_perm(request.user, 'health_committee', 'add'):
         messages.error(request, 'ليس لديك صلاحية لإضافة نماذج اللجنة الصحية')
         return redirect('health_committee_official_forms')
+    if item['key'] == 'health-plan':
+        return _health_committee_plan_editor(request, item)
+    return _health_committee_official_form_editor(request, item)
+
+
+@login_required
+def health_committee_official_form_edit(request, entry_id):
+    from .models import HealthCommitteeOfficialForm
+    entry = HealthCommitteeOfficialForm.objects.filter(pk=entry_id).first()
+    item = next((form for form in HEALTH_COMMITTEE_FORM_CATALOG if entry and form['key'] == entry.form_key), None)
+    if entry is None or item is None:
+        messages.error(request, 'السجل المطلوب غير موجود')
+        return redirect('health_committee_official_forms')
+    if not (has_perm(request.user, 'health_committee', 'edit') or has_perm(request.user, 'health_committee', 'add')):
+        messages.error(request, 'ليس لديك صلاحية لتعديل نماذج اللجنة الصحية')
+        return redirect('health_committee_official_form_records', form_key=item['key'])
+    if item['key'] == 'health-plan':
+        return _health_committee_plan_editor(request, item, entry)
+    return _health_committee_official_form_editor(request, item, entry)
+
+
+def _health_committee_official_form_editor(request, item, entry=None):
+    """Shared add/edit page. Editing updates the same record; unknown keys already saved are kept."""
+    import json
+    from .models import HealthCommitteeOfficialForm
+    from .health_committee_signatures import signatures_from_post, split_signatures, FIELD_OFFICER_FORMS
+    from django.utils.dateparse import parse_date
+    from django.utils import timezone
+    from django.shortcuts import render
     if request.method == 'POST':
-        data = {field: request.POST.get('field_' + str(index), '').strip() for index, field in enumerate(item['fields'])}
+        existing = dict(entry.data or {}) if entry else {}
+        data = dict(existing)
+        data.update({field: request.POST.get('field_' + str(index), '').strip() for index, field in enumerate(item['fields'])})
+        data.update(signatures_from_post(request.POST, item['key'], existing))
         date_value = request.POST.get('entry_date', '').strip()
         if not date_value:
             date_field_index = {'committee-formation': 2, 'committee-minutes': 0, 'facilities-followup': 0, 'educational-meetings': 0, 'health-activities': 0, 'safety-equipment': 0, 'canteen-followup': 0, 'guardian-notice': 4, 'first-aid-kit': 2}.get(item['key'], None)
             if date_field_index is not None:
                 date_value = request.POST.get('field_' + str(date_field_index), '').strip()
-        entry_date = parse_date(date_value) or timezone.localdate()
+        entry_date = parse_date(date_value) or (entry.entry_date if entry and entry.entry_date else timezone.localdate())
         notes = request.POST.get('notes', '').strip()
-        HealthCommitteeOfficialForm.objects.create(
-            form_key=item['key'], form_title=item['title'], source_page=item['page'],
-            entry_date=entry_date, data=data, notes=notes, created_by=request.user,
-        )
-        log_action(request.user, 'إضافة نموذج اللجنة الصحية الرسمي', item['title'])
-        messages.success(request, 'تم حفظ النموذج بنجاح.')
+        if entry is None:
+            HealthCommitteeOfficialForm.objects.create(
+                form_key=item['key'], form_title=item['title'], source_page=item['page'],
+                entry_date=entry_date, data=data, notes=notes, created_by=request.user,
+            )
+            log_action(request.user, 'إضافة نموذج اللجنة الصحية الرسمي', item['title'])
+            messages.success(request, 'تم حفظ النموذج بنجاح.')
+        else:
+            entry.data = data
+            entry.entry_date = entry_date
+            entry.notes = notes
+            entry.save(update_fields=['data', 'entry_date', 'notes', 'updated_at'])
+            log_action(request.user, 'تعديل نموذج اللجنة الصحية الرسمي', f"{item['title']} #{entry.pk}")
+            messages.success(request, 'تم حفظ التعديلات بنجاح.')
         return redirect('health_committee_official_form_records', form_key=item['key'])
     from .models import Teacher, Student, Profile, Class
     from .health_committee_official import FIRST_AID_ITEMS
@@ -6667,14 +6713,104 @@ def health_committee_official_form_add(request, form_key):
     administrative_users = User.objects.filter(profile__role__in=['admin', 'vice_principal', 'secretary']).order_by('first_name', 'last_name', 'username')
     classes = Class.objects.order_by('name')
     school_info = SchoolInfo.objects.first()
+    initial, signatures = {}, {}
+    if entry is not None:
+        fields_data, signatures = split_signatures(entry.data)
+        initial = {f'field_{index}': fields_data.get(field, '') for index, field in enumerate(item['fields'])}
+        if entry.entry_date:
+            initial['entry_date'] = entry.entry_date.isoformat()
+        initial['notes'] = entry.notes or ''
     return render(request, 'school/health_committee_official_form_entry.html', {
         'form_item': item, 'today': timezone.localdate().isoformat(),
         'teachers': teachers, 'students': students, 'classes': classes,
         'administrative_users': administrative_users,
         'school_name': school_info.name_ar if school_info else '',
         'first_aid_items': FIRST_AID_ITEMS,
+        'entry': entry, 'initial': initial,
+        'signatures': signatures, 'needs_field_officer': item['key'] in FIELD_OFFICER_FORMS,
     })
 
+
+def _health_committee_plan_editor(request, item, entry=None):
+    """The plan text is fixed from the official file; the coordinator fills only the notes column."""
+    import json
+    from .models import HealthCommitteeOfficialForm
+    from .health_committee_plan import plan_rows, PLAN_TITLE, PLAN_NOTES_FIELD, PLAN_YEAR_FIELD, PLAN_PROGRAM, PLAN_PROGRAM_TITLE
+    from .health_committee_signatures import signatures_from_post, split_signatures
+    from django.utils import timezone
+    from django.shortcuts import render
+    if entry is None:
+        entry = HealthCommitteeOfficialForm.objects.filter(form_key=item['key']).order_by('-entry_date', '-created_at').first()
+    saved = dict(entry.data or {}) if entry else {}
+    try:
+        notes = json.loads(saved.get(PLAN_NOTES_FIELD) or '{}')
+    except (TypeError, ValueError):
+        notes = {}
+    if not isinstance(notes, dict):
+        notes = {}
+    axes = plan_rows(notes)
+    if request.method == 'POST':
+        for axis in axes:
+            for objective in axis['objectives']:
+                for activity in objective['activities']:
+                    value = request.POST.get('note_' + activity['id'], '').strip()
+                    if value:
+                        notes[activity['id']] = value
+                    else:
+                        notes.pop(activity['id'], None)
+        data = dict(saved)
+        data[PLAN_YEAR_FIELD] = request.POST.get('year', '').strip() or saved.get(PLAN_YEAR_FIELD, '2026-2027')
+        data[PLAN_NOTES_FIELD] = json.dumps(notes, ensure_ascii=False)
+        data['ملاحظات'] = request.POST.get('general_notes', '').strip()
+        data.update(signatures_from_post(request.POST, item['key'], saved))
+        if entry is None:
+            HealthCommitteeOfficialForm.objects.create(form_key=item['key'], form_title=item['title'], source_page=item['page'],
+                                                       entry_date=timezone.localdate(), data=data, created_by=request.user)
+            log_action(request.user, 'إضافة خطة اللجنة الصحية', data[PLAN_YEAR_FIELD])
+        else:
+            entry.data = data
+            entry.save(update_fields=['data', 'updated_at'])
+            log_action(request.user, 'تعديل ملاحظات خطة اللجنة الصحية', data[PLAN_YEAR_FIELD])
+        messages.success(request, 'تم حفظ ملاحظات الخطة.')
+        return redirect('health_committee_official_form_records', form_key=item['key'])
+    _, signatures = split_signatures(saved)
+    return render(request, 'school/health_committee_plan_edit.html', {
+        'form_item': item, 'axes': axes, 'plan_title': PLAN_TITLE, 'entry': entry,
+        'year': saved.get(PLAN_YEAR_FIELD, '2026-2027'), 'general_notes': saved.get('ملاحظات', ''),
+        'program': PLAN_PROGRAM, 'program_title': PLAN_PROGRAM_TITLE, 'signatures': signatures,
+        'needs_field_officer': False,
+    })
+
+
+@login_required
+def health_committee_signature_settings(request):
+    from .health_committee_signatures import (get_fixed_signatures, save_fixed_signatures, PRINCIPAL_SIGNATURE,
+                                              SCHOOL_STAMP, MAX_UPLOAD_BYTES)
+    from django.shortcuts import render
+    if getattr(getattr(request.user, 'profile', None), 'role', '') != 'admin' and not request.user.is_superuser:
+        messages.error(request, 'رفع توقيع المدير وختم المدرسة متاح لمدير النظام فقط')
+        return redirect('health_committee_official_forms')
+    if request.method == 'POST':
+        files = {}
+        for name in ('principal_signature', 'school_stamp'):
+            upload = request.FILES.get(name)
+            if upload is None:
+                continue
+            if upload.size > MAX_UPLOAD_BYTES or not (upload.content_type or '').startswith('image/'):
+                messages.error(request, 'يجب أن يكون الملف صورة بحجم أقل من 6MB')
+                return redirect('health_committee_signature_settings')
+            files[name] = upload
+        clear = [key for key, flag in ((PRINCIPAL_SIGNATURE, 'clear_signature'), (SCHOOL_STAMP, 'clear_stamp')) if request.POST.get(flag) == '1']
+        try:
+            save_fixed_signatures(request.user, principal_file=files.get('principal_signature'), stamp_file=files.get('school_stamp'),
+                                  principal_name=request.POST.get('principal_name', ''), clear=clear)
+        except Exception:
+            messages.error(request, 'تعذرت معالجة الصورة. جرّب صورة أوضح بصيغة JPG أو PNG.')
+            return redirect('health_committee_signature_settings')
+        log_action(request.user, 'تحديث توقيع المدير وختم المدرسة', 'اللجنة الصحية')
+        messages.success(request, 'تم حفظ التوقيع والختم، وسيظهران تلقائيًا على النماذج المطبوعة.')
+        return redirect('health_committee_signature_settings')
+    return render(request, 'school/health_committee_signature_settings.html', {'fixed': get_fixed_signatures()})
 
 
 @login_required

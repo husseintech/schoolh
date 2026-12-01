@@ -1,28 +1,27 @@
-<style>
+{% if not word_mode %}<style>
 .gn-card{height:128mm;padding:4mm 10mm 0;box-sizing:border-box;font-family:"Traditional Arabic","Simplified Arabic",Arial,sans-serif}
 .gn-card+.gn-card{margin-top:10mm}
-.gn-card .ofp-head{margin:0 0 4mm}
 .gn-card .gn-title{text-align:center;font-size:19px;font-family:"Aref Ruqaa","Amiri",serif;margin:3mm 0 7mm}
-.gn-line{font-size:15px;margin:0 0 9mm;display:flex;gap:2mm;align-items:baseline}
-.gn-line .fill{flex:1;border-bottom:2px dotted #000;min-height:6mm;padding:0 2mm}
-.gn-advice{font-size:15px;margin:0 0 3mm}
+.gn-table{width:100%;border-collapse:collapse}
+.gn-table td{border:0;font-size:15px;padding:0;vertical-align:bottom}
+.gn-fill{border-bottom:2px dotted #000 !important;padding:0 2mm !important}
+.gn-advice{font-size:15px;margin:9mm 0 3mm}
 .gn-advice-line{border-bottom:2px dotted #000;min-height:7mm;margin-bottom:9mm;padding:0 2mm;font-size:14px}
-.gn-foot{display:flex;justify-content:space-between;font-size:15px}
-.gn-foot .fill{border-bottom:1.4px dotted #000;display:inline-block;min-width:40mm;padding:0 2mm}
-</style>
+</style>{% endif %}
 {% for page in notice_pages %}
 <section class="ofp-page ofp-portrait">
   {% for n in page %}
   <article class="gn-card">
     {% include 'school/health_official/_header_moh.html' %}
     <div class="gn-title">نموذج إشعار ولي الأمر</div>
-    <p class="gn-line">إلى السيد ولي أمر الطالب/ة: <span class="fill">{{ n.student }}</span></p>
+    <table class="gn-table" dir="rtl"><tr><td width="32%" style="white-space:nowrap">إلى السيد ولي أمر الطالب/ة:</td><td class="gn-fill">{{ n.student }}</td></tr></table>
     <p class="gn-advice">نعلمكم بأن فريق الصحة المدرسية قام بإجراء الكشف الطبي الدوري على الطالب المذكور وننصح بما يلي:</p>
     <div class="gn-advice-line">{{ n.advice }}</div>
-    <div class="gn-foot">
-      <span>التاريخ: {% if n.date %}<span dir="ltr">{{ n.date|date:"d / m / Y" }}</span>{% else %}&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/{% endif %}</span>
-      <span>الاسم والتوقيع: <span class="fill">{{ n.signer }}</span></span>
-    </div>
+    <table class="gn-table" dir="rtl"><tr>
+      <td width="45%">التاريخ: {% if n.date %}<span dir="ltr">{{ n.date|date:"d / m / Y" }}</span>{% else %}&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/{% endif %}</td>
+      <td width="20%" style="white-space:nowrap;text-align:left">الاسم والتوقيع:&nbsp;</td>
+      <td class="gn-fill">{{ n.signer }}{% if n.signature %} <img src="{{ n.signature }}" alt="التوقيع" height="34" style="vertical-align:middle;max-height:12mm">{% endif %}</td>
+    </tr></table>
   </article>
   {% endfor %}
 </section>

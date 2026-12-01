@@ -1,5 +1,5 @@
-{% load static %}<div class="ofp-head ofp-head-moh">
-  <div class="en"><b>State of Palestine</b><span>Ministry of Health - Primary Health care</span></div>
-  <div class="logo"><span class="ofp-bism">بسم الله الرحمن الرحيم</span><img src="{% static 'images/palestine_logo.png' %}" alt="شعار دولة فلسطين"></div>
-  <div class="ar"><b>دولة فلسطين</b><span>وزارة الصحة – الرعاية الأولية</span></div>
-</div>
+{% load static %}<table class="ofp-head ofp-head-moh" dir="ltr" width="100%"><tr>
+  <td class="en" width="38%"><b>State of Palestine</b><br><span>Ministry of Health - Primary Health care</span></td>
+  <td class="logo" width="24%"><span class="ofp-bism">بسم الله الرحمن الرحيم</span><br><img src="{% if word_mode %}cid:logo{% else %}{% static 'images/palestine_logo.png' %}{% endif %}" alt="شعار دولة فلسطين" width="62" height="62"></td>
+  <td class="ar" width="38%" dir="rtl"><b>دولة فلسطين</b><br><span>وزارة الصحة – الرعاية الأولية</span></td>
+</tr></table>

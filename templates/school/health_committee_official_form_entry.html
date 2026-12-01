@@ -4,7 +4,7 @@
 {% block page_heading %}{{ form_item.title }}{% endblock %}
 {% block content %}
 <style>
-.hce-wrap{direction:rtl;max-width:1100px;margin:auto;color:#17212b}.hce-head{background:#fff;color:#111;border-bottom:2px solid #111;padding:14px 10px;margin-bottom:18px;text-align:center}.hce-official{direction:ltr;display:grid;grid-template-columns:1fr 100px 1fr;grid-template-areas:'english logo arabic';align-items:center;gap:10px;font-size:13px}.hce-official .en{grid-area:english;direction:ltr;text-align:left}.hce-official .ar{grid-area:arabic;direction:rtl;text-align:right}.hce-eagle{grid-area:logo;font-size:42px;font-weight:bold}.hce-official h3{font-size:15px;margin:4px 0}.hce-title{font-size:19px;font-weight:800;margin:18px 0 0}.hce-sheet{background:#fff;border:1px solid #d1d5db;padding:24px}.hce-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.hce-field label{font-weight:800;display:block;margin-bottom:6px}.hce-field input,.hce-field textarea,.hce-field select{width:100%;border:1px solid #aab4bd;border-radius:5px;padding:9px;background:white}.hce-field textarea{min-height:75px}.hce-wide{grid-column:1/-1}.hce-actions{display:flex;gap:9px;margin-top:18px;flex-wrap:wrap}.member-panel{border:1px solid #b8c3cc;padding:14px;margin:14px 0}.member-row{display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:8px;align-items:center;margin:8px 0}.picked{padding:6px 10px;border-bottom:1px dotted #777}.help{font-size:12px;color:#52606d}.minutes-lines textarea{min-height:120px;line-height:1.8}.minutes-lines .help{margin-top:5px}.hce-signatures{display:flex;justify-content:space-between;gap:35px;margin-top:45px}.hce-signatures div{width:45%;text-align:center;min-height:65px}@media(max-width:700px){.hce-grid{grid-template-columns:1fr}.hce-wide{grid-column:auto}.member-row{grid-template-columns:1fr}.hce-official{grid-template-columns:1fr}.hce-eagle{display:none}}@page{size:A4 {% if form_item.key == 'facilities-followup' or form_item.key == 'first-aid-kit' %}landscape{% else %}portrait{% endif %};margin:14mm}@media print{body{background:#fff!important}.hce-wrap{max-width:none}.hce-actions,.sidebar,.topbar,nav,.member-controls,.help,.no-print{display:none!important}.hce-head{border-bottom:1px solid #000;border-radius:0;padding:0 0 10px;margin-bottom:12px}.hce-sheet{border:0;padding:0}.hce-field input,.hce-field textarea,.hce-field select{border:0;border-bottom:1px dotted #555;border-radius:0;padding:4px;resize:none;box-shadow:none}.hce-field textarea{min-height:55px}.member-panel{border:0;padding:0}.member-row{border-bottom:1px dotted #777;padding:4px 0}.member-row button{display:none}.hce-signatures{margin-top:32px}.hce-field label{font-size:12px}.hce-title{font-size:17px}}
+.hce-wrap{direction:rtl;max-width:1100px;margin:auto;color:#17212b}.hce-head{background:#fff;color:#111;border-bottom:2px solid #111;padding:14px 10px;margin-bottom:18px;text-align:center}.hce-official{direction:ltr;display:grid;grid-template-columns:1fr 100px 1fr;grid-template-areas:'english logo arabic';align-items:center;gap:10px;font-size:13px}.hce-official .en{grid-area:english;direction:ltr;text-align:left}.hce-official .ar{grid-area:arabic;direction:rtl;text-align:right}.hce-eagle{grid-area:logo;font-size:42px;font-weight:bold}.hce-official h3{font-size:15px;margin:4px 0}.hce-title{font-size:19px;font-weight:800;margin:18px 0 0}.hce-sheet{background:#fff;border:1px solid #d1d5db;padding:24px}.hce-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.hce-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.hce-field label{font-weight:800;display:block;margin-bottom:6px}.hce-field input,.hce-field textarea,.hce-field select{width:100%;border:1px solid #aab4bd;border-radius:5px;padding:9px;background:white}.hce-field textarea{min-height:75px}.hce-wide{grid-column:1/-1}.hce-actions{display:flex;gap:9px;margin-top:18px;flex-wrap:wrap}.member-panel{border:1px solid #b8c3cc;padding:14px;margin:14px 0}.member-row{display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:8px;align-items:center;margin:8px 0}.picked{padding:6px 10px;border-bottom:1px dotted #777}.help{font-size:12px;color:#52606d}.minutes-lines textarea{min-height:120px;line-height:1.8}.minutes-lines .help{margin-top:5px}.hce-signatures{display:flex;justify-content:space-between;gap:35px;margin-top:45px}.hce-signatures div{width:45%;text-align:center;min-height:65px}@media(max-width:700px){.hce-grid{grid-template-columns:1fr}.hce-wide{grid-column:auto}.member-row{grid-template-columns:1fr}.hce-official{grid-template-columns:1fr}.hce-eagle{display:none}}@page{size:A4 {% if form_item.key == 'facilities-followup' or form_item.key == 'first-aid-kit' %}landscape{% else %}portrait{% endif %};margin:14mm}@media print{body{background:#fff!important}.hce-wrap{max-width:none}.hce-actions,.sidebar,.topbar,nav,.member-controls,.help,.no-print{display:none!important}.hce-head{border-bottom:1px solid #000;border-radius:0;padding:0 0 10px;margin-bottom:12px}.hce-sheet{border:0;padding:0}.hce-field input,.hce-field textarea,.hce-field select{border:0;border-bottom:1px dotted #555;border-radius:0;padding:4px;resize:none;box-shadow:none}.hce-field textarea{min-height:55px}.member-panel{border:0;padding:0}.member-row{border-bottom:1px dotted #777;padding:4px 0}.member-row button{display:none}.hce-signatures{margin-top:32px}.hce-field label{font-size:12px}.hce-title{font-size:17px}}
 </style>
 <div class="hce-wrap">
 <section class="hce-head">
@@ -13,9 +13,10 @@
     <div class="hce-eagle"><img src="{% static 'images/palestine_logo.png' %}" alt="شعار دولة فلسطين" style="max-width:78px;max-height:78px;object-fit:contain"></div>
     <div class="ar"><strong>دولة فلسطين</strong><br><h3>وزارة التربية والتعليم العالي</h3><h3>الإدارة العامة للصحة المدرسية</h3></div>
   </div>
-  <div class="hce-title">{{ form_item.title }}</div>
+  <div class="hce-title">{% if entry %}تعديل: {% endif %}{{ form_item.title }}</div>
 </section>
 <form method="post" class="hce-sheet" id="healthForm">{% csrf_token %}
+{{ initial|json_script:"initialData" }}
 {% if form_item.key == 'committee-formation' %}
   <div class="hce-grid">
     <div class="hce-field"><label>السنة الدراسية</label><input name="field_0" placeholder="مثال: 2026/2027" required></div>
@@ -40,12 +41,32 @@
 {% elif form_item.key == 'safety-equipment' %}
   <div class="hce-grid">
     <div class="hce-field"><label>تاريخ التفقد</label><input type="date" name="field_0" value="{{ today }}"></div>
-    <div class="hce-field hce-wide"><label>طفايات الحريق: غاز الهالون</label><textarea name="field_1" placeholder="العدد، الحالة، الموقع، وملاحظات التفقد"></textarea></div>
-    <div class="hce-field hce-wide"><label>طفايات الحريق: ثاني أكسيد الكربون CO2</label><textarea name="field_2" placeholder="العدد، الحالة، الموقع، وملاحظات التفقد"></textarea></div>
-    <div class="hce-field hce-wide"><label>طفايات الحريق: بودرة</label><textarea name="field_3" placeholder="العدد، الحالة، الموقع، وملاحظات التفقد"></textarea></div>
-    <div class="hce-field hce-wide"><label>عدد الطفايات وحالتها ومكانها</label><textarea name="field_4"></textarea></div>
+  </div>
+  <section class="member-panel"><h3>أنواع طفايات الحريق الموجودة في المدرسة — العدد</h3><div class="hce-grid hce-grid-3">
+    <div class="hce-field"><label>طفاية حريق غاز الهالترون</label><input type="number" min="0" name="field_1"></div>
+    <div class="hce-field"><label>طفاية حريق CO₂</label><input type="number" min="0" name="field_2"></div>
+    <div class="hce-field"><label>طفاية حريق بودرة</label><input type="number" min="0" name="field_3"></div>
+  </div></section>
+  <section class="member-panel"><h3>أدوات الفرق المرورية — العدد</h3><div class="hce-grid hce-grid-3">
+    <div class="hce-field"><label>اللباس الخاص العاكس</label><input type="number" min="0" name="field_8"></div>
+    <div class="hce-field"><label>الطاقية</label><input type="number" min="0" name="field_9"></div>
+    <div class="hce-field"><label>الصافرة</label><input type="number" min="0" name="field_10"></div>
+    <div class="hce-field"><label>إشارة قف</label><input type="number" min="0" name="field_11"></div>
+  </div></section>
+  <section class="member-panel"><h3>أدوات الإسعاف الأولي — العدد</h3><div class="hce-grid hce-grid-3">
+    <div class="hce-field"><label>حقيبة الإسعاف الأولي المتنقلة</label><input type="number" min="0" name="field_12"></div>
+    <div class="hce-field"><label>حمالة مرضى</label><input type="number" min="0" name="field_13"></div>
+    <div class="hce-field"><label>خزان إسعاف</label><input type="number" min="0" name="field_14"></div>
+    <div class="hce-field"><label>ستارة</label><input type="number" min="0" name="field_15"></div>
+    <div class="hce-field"><label>غرفة فحص طبي</label><input type="number" min="0" name="field_16"></div>
+    <div class="hce-field"><label>جهاز قياس ضغط الدم</label><input type="number" min="0" name="field_17"></div>
+    <div class="hce-field"><label>جهاز تبخيرة</label><input type="number" min="0" name="field_18"></div>
+    <div class="hce-field"><label>جهاز فحص السكر</label><input type="number" min="0" name="field_19"></div>
+  </div></section>
+  <div class="hce-grid">
     <div class="hce-field"><label>وجود ممر مشاة أمام المدرسة</label><select name="field_5"><option value="">اختر</option><option value="نعم">نعم</option><option value="لا">لا</option></select></div>
     <div class="hce-field"><label>وجود إشارات أمام المدرسة</label><select name="field_6"><option value="">اختر</option><option value="نعم">نعم</option><option value="لا">لا</option></select></div>
+    <div class="hce-field hce-wide"><label>حالة الطفايات ومكانها (اختياري)</label><textarea name="field_4"></textarea></div>
     <div class="hce-field hce-wide"><label>ملاحظات</label><textarea name="field_7"></textarea></div>
   </div>
 {% elif form_item.key == 'first-aid-kit' %}
@@ -88,7 +109,7 @@
   <div class="hce-field hce-wide" style="overflow-x:auto"><table class="table table-bordered" id="facilitiesTable"><thead><tr><th>المرفق</th><th class="facility-day">اليوم 1</th><th class="facility-day">اليوم 2</th><th class="facility-day">اليوم 3</th><th class="facility-day">اليوم 4</th><th class="facility-day">اليوم 5</th></tr></thead><tbody>
   {% for field in form_item.fields %}{% if forloop.counter0 > 0 and field != 'ملاحظات' %}<tr><th>{{ field }}</th>{% for n in "12345" %}<td><textarea class="facility-value" data-field="{{ forloop.parentloop.counter0 }}" rows="2" placeholder="الحالة / الملاحظة"></textarea></td>{% endfor %}</tr>{% endif %}{% endfor %}
   </tbody></table></div>
-  {% for field in form_item.fields %}{% if forloop.counter0 > 0 and forloop.counter0 < 14 %}<input type="hidden" name="field_{{ forloop.counter0 }}" id="facilityData{{ forloop.counter0 }}">{% endif %}{% endfor %}<div class="hce-field hce-wide"><label>ملاحظات إضافية</label><textarea name="field_14"></textarea></div>
+  {% for field in form_item.fields %}{% if forloop.counter0 > 0 and field != 'ملاحظات' %}<input type="hidden" name="field_{{ forloop.counter0 }}" id="facilityData{{ forloop.counter0 }}">{% elif field == 'ملاحظات' %}<div class="hce-field hce-wide"><label>ملاحظات إضافية</label><textarea name="field_{{ forloop.counter0 }}"></textarea></div>{% endif %}{% endfor %}
 {% elif form_item.key == 'guardian-notice' %}
   <div class="hce-grid">
     <div class="hce-field"><label>اسم ولي الأمر</label><input name="field_0" required></div>
@@ -116,7 +137,8 @@
   {% for field in form_item.fields %}<div class="hce-field {% if forloop.counter > 3 %}hce-wide{% endif %}"><label for="field_{{ forloop.counter0 }}">{{ field }}</label><textarea id="field_{{ forloop.counter0 }}" name="field_{{ forloop.counter0 }}" rows="2"></textarea></div>{% endfor %}
   <div class="hce-field hce-wide"><label>ملاحظات إضافية</label><textarea name="notes"></textarea></div></div>
 {% endif %}
-<div class="hce-actions"><button class="btn btn-success" type="submit">حفظ النموذج</button><button class="btn btn-outline-secondary" type="button" onclick="window.print()">طباعة النموذج</button><a class="btn btn-outline-dark" href="{% url 'health_committee_official_forms' %}">العودة للفهرس</a></div>
+{% include 'school/health_official/_signature_pads.html' %}
+<div class="hce-actions"><button class="btn btn-success" type="submit">{% if entry %}حفظ التعديلات{% else %}حفظ النموذج{% endif %}</button><button class="btn btn-outline-secondary" type="button" onclick="window.print()">طباعة النموذج</button><a class="btn btn-outline-dark" href="{% url 'health_committee_official_forms' %}">العودة للفهرس</a></div>
 </form>
 </div>
 <script>
@@ -132,6 +154,28 @@ function render(id,list,hidden){const root=document.getElementById(id);root.inne
 function renderCommunity(){const root=document.getElementById('communityRows');root.innerHTML='';community.forEach((x,i)=>{const row=document.createElement('div');row.className='member-row';['name','profession','phone','task'].forEach((key,j)=>{const inp=document.createElement('input');inp.placeholder=['الاسم','المهنة/مكان العمل','الهاتف','المهام الموكلة'][j];inp.value=x[key]||'';inp.oninput=()=>{x[key]=inp.value;document.getElementById('communityData').value=JSON.stringify(community)};row.appendChild(inp)});const b=document.createElement('button');b.type='button';b.className='btn btn-outline-danger member-controls';b.textContent='حذف';b.onclick=()=>{community.splice(i,1);renderCommunity()};row.appendChild(b);root.appendChild(row)});document.getElementById('communityData').value=JSON.stringify(community);}
 const faTable=document.getElementById('firstAidTable');if(faTable){form.addEventListener('submit',function(){const data={};faTable.querySelectorAll('tbody tr').forEach(function(tr){const q=tr.querySelector('.fa-qty').value.trim(),e=tr.querySelector('.fa-exp').value.trim();if(q||e){data[tr.dataset.key]={qty:q,exp:e};}});document.getElementById('firstAidData').value=JSON.stringify(data);});}
 const facilitiesStart=document.getElementById('facilitiesStart');if(facilitiesStart){const days=Array.from(document.querySelectorAll('#facilitiesTable thead th.facility-day'));function updateDates(){if(!facilitiesStart.value)return;const base=new Date(facilitiesStart.value+'T12:00:00');days.forEach((th,i)=>{const d=new Date(base);d.setDate(base.getDate()+i);th.textContent=d.toLocaleDateString('ar',{weekday:'short',day:'2-digit',month:'2-digit'});});}facilitiesStart.addEventListener('change',updateDates);updateDates();if(form){form.addEventListener('submit',function(){const rows=Array.from(document.querySelectorAll('#facilitiesTable tbody tr'));rows.forEach(row=>{const idx=row.querySelector('.facility-value')?.dataset.field;if(!idx)return;const vals=Array.from(row.querySelectorAll('.facility-value')).map(x=>x.value);const target=document.getElementById('facilityData'+idx);if(target)target.value=JSON.stringify(vals);});});}}if(form){form.addEventListener('submit',function(e){const staffInput=document.getElementById('staffData'),studentInput=document.getElementById('studentData'),communityInput=document.getElementById('communityData'),noticeInput=document.getElementById('noticeStudentsData');if(staffInput){const count=(id)=>{try{return JSON.parse(document.getElementById(id).value||'[]').length}catch(_){return 0}};if(count('staffData')<5||count('staffData')>6){alert('يرجى اختيار 5 إلى 6 أعضاء من الهيئة الإدارية والتدريسية.');e.preventDefault();return;}if(count('studentData')<10||count('studentData')>16){alert('يرجى اختيار 10 إلى 16 طالبًا.');e.preventDefault();return;}if(count('communityData')<2||count('communityData')>4){alert('يرجى إضافة 2 إلى 4 أعضاء من المجتمع المحلي.');e.preventDefault();return;}}if(noticeInput){try{if(JSON.parse(noticeInput.value||'[]').length<1){alert('يرجى اختيار طالب واحد على الأقل.');e.preventDefault();return;}}catch(_){alert('يرجى اختيار طالب واحد على الأقل.');e.preventDefault();return;}}});form.addEventListener('submit',function(){const d=document.getElementById('discussionData');if(d){d.value=JSON.stringify(Array.from(form.querySelectorAll('[name^="discussion_"]')).map(x=>x.value));document.getElementById('recommendationData').value=JSON.stringify(Array.from(form.querySelectorAll('[name^="recommendation_"]')).map(x=>x.value));}});}
+
+/* ---- prefill when editing a saved record ---- */
+const initial=JSON.parse(document.getElementById('initialData').textContent||'{}');
+if(Object.keys(initial).length){
+  const parse=(v,d)=>{try{const x=JSON.parse(v);return x==null?d:x}catch(_){return d}};
+  Object.entries(initial).forEach(([name,value])=>{
+    form.querySelectorAll('[name="'+name+'"]').forEach(el=>{
+      if(el.type==='hidden'||el.type==='file')return;
+      if(el.tagName==='SELECT'&&value&&!Array.from(el.options).some(o=>o.value===value)){const o=document.createElement('option');o.value=value;o.textContent=value;el.appendChild(o);}
+      el.value=value;
+    });
+  });
+  const hiddenValue=id=>{const el=document.getElementById(id);return el?initial[el.name]:undefined};
+  const load=(id,list,after)=>{const raw=hiddenValue(id);if(raw===undefined)return;const arr=parse(raw,[]);if(Array.isArray(arr)){list.splice(0,list.length,...arr);after();}};
+  if(document.getElementById('staffData'))load('staffData',staff,()=>render('staffPicked',staff,'staffData'));
+  if(document.getElementById('studentData'))load('studentData',students,()=>render('studentPicked',students,'studentData'));
+  if(document.getElementById('communityData'))load('communityData',community,renderCommunity);
+  if(document.getElementById('noticeStudentsData'))load('noticeStudentsData',noticeStudents,renderNoticeStudents);
+  document.querySelectorAll('#facilitiesTable tbody tr').forEach(row=>{const cell=row.querySelector('.facility-value');if(!cell)return;const vals=parse(initial['field_'+cell.dataset.field]||'[]',[]);row.querySelectorAll('.facility-value').forEach((t,i)=>{if(Array.isArray(vals)&&vals[i]!=null)t.value=vals[i];});});
+  if(faTable){const fa=parse(initial['field_3']||'{}',{});faTable.querySelectorAll('tbody tr').forEach(tr=>{const v=fa[tr.dataset.key];if(v){tr.querySelector('.fa-qty').value=v.qty||'';tr.querySelector('.fa-exp').value=v.exp||'';}});}
+  if(facilitiesStart)facilitiesStart.dispatchEvent(new Event('change'));
+}
 })();
 </script>
 {% endblock %}

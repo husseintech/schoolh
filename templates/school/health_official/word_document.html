@@ -1,0 +1,101 @@
+<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" dir="rtl" lang="ar">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="ProgId" content="Word.Document">
+<title>{{ form_item.title }}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+<style>
+@page WordSection1{size:{% if landscape %}841.9pt 595.3pt;mso-page-orientation:landscape{% else %}595.3pt 841.9pt{% endif %};margin:22pt 24pt 22pt 24pt;mso-header-margin:0;mso-footer-margin:0}
+div.WordSection1{page:WordSection1}
+body{font-family:"Simplified Arabic",Arial,sans-serif;font-size:12pt;direction:rtl}
+p{margin:0 0 4pt}
+table{border-collapse:collapse}
+.ofp-head{width:100%;border-bottom:1.5pt solid #000;margin-bottom:6pt}
+.ofp-head td{text-align:center;vertical-align:middle;border:none}
+.ofp-head .en b{font-family:"Times New Roman";font-size:15pt}
+.ofp-head .en span,.ofp-head .en small{font-family:"Times New Roman";font-size:10pt}
+.ofp-head .ar b{font-size:15pt}
+.ofp-head .ar span{font-size:12pt}
+.ofp-head .ar small{font-size:9pt}
+.ofp-bism{font-size:12pt}
+.ofp-title,.pl-title,.sf-title{text-align:center;font-size:14pt;font-weight:bold;margin:4pt 0 8pt}
+.ofp-note{font-size:10pt}
+.ofp-sigs{width:100%;margin-top:14pt}
+.ofp-sig{text-align:center;vertical-align:top;font-size:11pt;border:none}
+.ofp-sig-label{font-weight:bold}
+/* first aid */
+.fa-block{width:100%;border:1.5pt solid #000;margin-bottom:8pt;font-size:8pt}
+.fa-block td,.fa-block th{border:.75pt solid #000;padding:1pt;text-align:center;vertical-align:top}
+.fa-month td{font-size:11pt;font-weight:bold}
+.fa-meta td{text-align:right;font-size:10pt;font-weight:bold}
+.fa-name .en,.fa-name .ar{display:block}
+.fa-data td{height:48pt}
+/* guardian */
+.gn-card{height:auto;padding:0 0 30pt}
+.gn-title{text-align:center;font-size:15pt;margin:4pt 0 12pt}
+.gn-table{width:100%}
+.gn-table td{border:none;font-size:13pt}
+.gn-fill{border-bottom:1.5pt dotted #000}
+.gn-advice{font-size:13pt;margin-top:14pt}
+.gn-advice-line{border-bottom:1.5pt dotted #000;font-size:12pt;margin-bottom:16pt}
+/* contacts */
+.ct-title{text-align:center;font-size:16pt;font-weight:bold;margin:8pt 0 4pt}
+.ct-table{width:100%;border:2.25pt double #000;font-size:11pt}
+.ct-table th,.ct-table td{border:.75pt solid #000;text-align:center;padding:2pt}
+.ct-table th{font-weight:normal}
+/* occasions */
+.oc-title{text-align:center;font-size:20pt;margin-bottom:10pt}
+.oc-list{width:90%}
+.oc-list td{font-size:13pt;border:none;padding:1pt 4pt}
+.oc-list td.date{text-align:right}
+/* safety */
+.sf-table{width:100%;border:1.5pt solid #000;margin-bottom:14pt}
+.sf-table td,.sf-table th{border:.75pt solid #000;text-align:center;padding:4pt;font-size:11pt}
+.sf-group{background:#e6e6e6;font-weight:bold}
+.sf-count{height:24pt;font-weight:bold}
+.sf-line{font-size:12pt}
+.sf-notes{border:.75pt solid #000;padding:4pt;font-size:11pt}
+/* plan */
+.pl-axis{font-size:12pt;font-weight:bold;background:#d9ead3;border:.75pt solid #000;padding:3pt;margin-top:8pt}
+.pl-goal{font-size:11pt;font-weight:bold;border:.75pt solid #000;padding:3pt}
+.pl-table,.pl-prog{width:100%;border:1.5pt solid #000;font-size:9.5pt}
+.pl-table th,.pl-table td,.pl-prog th,.pl-prog td{border:.75pt solid #000;padding:2pt;text-align:center;vertical-align:middle}
+.pl-table th,.pl-prog th{background:#f2f2f2}
+.pl-act,.pl-note,.pl-prog td{text-align:right}
+.pl-obj{font-weight:bold}
+.pl-general{border:.75pt solid #000;padding:3pt;font-size:10pt;margin-top:6pt}
+/* generic */
+.gw-entry-head{font-size:11pt;font-weight:bold;border-bottom:.75pt solid #000;margin:6pt 0}
+.gw-table{width:100%;border:1.5pt solid #000;font-size:11pt}
+.gw-table th,.gw-table td{border:.75pt solid #000;padding:4pt;text-align:right;vertical-align:top}
+.gw-table th{background:#f2f2f2;width:30%}
+style,link{display:none}
+</style>
+</head>
+<body lang="AR-SA" dir="rtl">
+<div class="WordSection1">
+{% if official_layout == 'first-aid-kit' %}{% include 'school/health_official/first_aid.html' %}
+{% elif official_layout == 'guardian-notice' %}{% include 'school/health_official/guardian_notice.html' %}
+{% elif official_layout == 'health-occasions' %}{% include 'school/health_official/occasions.html' %}
+{% elif official_layout == 'partner-contacts' %}{% include 'school/health_official/contacts.html' %}
+{% elif official_layout == 'safety-equipment' %}{% include 'school/health_official/safety.html' %}
+{% elif official_layout == 'health-plan' %}{% include 'school/health_official/plan.html' %}
+{% else %}
+{% for entry in entries %}
+<section class="ofp-page">
+  {% include 'school/health_official/_header_moe.html' %}
+  <p class="ofp-title">{{ form_item.title }}</p>
+  <p class="gw-entry-head">التاريخ: {{ entry.entry_date|date:"Y/m/d"|default:"غير محدد" }}</p>
+  <table class="gw-table" dir="rtl">
+  {% for key, value in entry.display_data.items %}{% if value and key != "اسم الطالب/الطالبة" %}<tr><th>{{ key }}</th><td>{{ value|linebreaksbr }}</td></tr>{% endif %}{% endfor %}
+  {% if entry.notes %}<tr><th>ملاحظات إضافية</th><td>{{ entry.notes|linebreaksbr }}</td></tr>{% endif %}
+  </table>
+  {% include 'school/health_official/_signatures.html' with sig=entry.signatures.coordinator sig_name=entry.signatures.coordinator_name officer=entry.signatures.field_officer officer_name=entry.signatures.field_officer_name show_officer=needs_field_officer %}
+</section>
+{% empty %}
+<section class="ofp-page">{% include 'school/health_official/_header_moe.html' %}<p class="ofp-title">{{ form_item.title }}</p><p>لا توجد سجلات محفوظة.</p></section>
+{% endfor %}
+{% endif %}
+</div>
+</body>
+</html>
