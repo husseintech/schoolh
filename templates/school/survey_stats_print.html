@@ -67,7 +67,38 @@
 {% elif mode == 'students' %}
 <table class="table table-bordered table-sm"><thead><tr><th>#</th><th>اسم الطالب</th><th>الصف</th><th>الحالات المسجلة</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ forloop.counter }}</td><td>{{ row.name }}</td><td>{{ row.cls }}</td><td>{{ row.labels }}</td></tr>{% empty %}<tr><td colspan="4">لا توجد مسوح</td></tr>{% endfor %}</tbody></table>
 {% else %}
-{% for g in groups %}<h6 class="disease-heading">{{ g.title }} ({{ g.students|length }})</h6><div class="mb-2">{% for s in g.students %}<span class="d-inline-block border rounded px-2 py-1 m-1">{{ s.student.full_name }} — {{ s.student.student_class.name|default:'-' }}</span>{% empty %}<span class="text-muted">لا توجد حالات</span>{% endfor %}</div>{% empty %}<div class="text-center">لا توجد بيانات</div>{% endfor %}
+{% if can_edit_followup %}
+<div class="d-print-none followup-hint">
+    <i class="bi bi-pencil-square"></i>
+    اكتب في عمود <strong>«متابعة الميداني»</strong> آلية متابعة كل طالب (الإجراء المتخذ، الجهة المتابِعة، التاريخ، النتيجة). يُحفظ النص تلقائياً عند الخروج من الخانة، ويظهر مطبوعاً في التقرير.
+</div>
+{% csrf_token %}
+{% endif %}
+{% for g in groups %}
+<h6 class="disease-heading">{{ g.title }} ({{ g.students|length }})</h6>
+<table class="table table-bordered table-sm followup-table">
+<thead><tr><th style="width:5%">#</th><th style="width:25%">اسم الطالب</th><th style="width:10%">الصف</th><th style="width:14%">هاتف ولي الأمر</th><th style="width:46%">متابعة الميداني</th></tr></thead>
+<tbody>
+{% for s in g.students %}
+<tr>
+    <td>{{ forloop.counter }}</td>
+    <td>{{ s.name }}</td>
+    <td>{{ s.cls }}</td>
+    <td dir="ltr" class="text-end">{{ s.phone }}</td>
+    <td class="followup-cell">
+        {% if can_edit_followup %}
+        <textarea class="form-control form-control-sm followup-input d-print-none" rows="2" maxlength="2000"
+            data-student="{{ s.pk }}" data-category="{{ g.title }}"
+            placeholder="مثال: تواصل مع ولي الأمر بتاريخ ... / تحويل للمرشد / متابعة أسبوعية ...">{{ s.followup }}</textarea>
+        <div class="followup-meta d-print-none">{% if s.followup_by %}آخر تعديل: {{ s.followup_by }} — {{ s.followup_at|date:'Y/m/d H:i' }}{% endif %}</div>
+        {% endif %}
+        <div class="followup-print {% if can_edit_followup %}d-none d-print-block{% endif %}">{% if s.followup %}{{ s.followup|linebreaksbr }}{% else %}<span class="followup-blank">&nbsp;</span>{% endif %}</div>
+    </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% empty %}<div class="text-center">لا توجد بيانات</div>{% endfor %}
 {% endif %}
 </div>
 <style>
@@ -78,6 +109,14 @@
 .health-print-report table{width:100%;border-collapse:collapse;margin-bottom:8px;table-layout:fixed}
 .health-print-report th,.health-print-report td{border:1px solid #555!important;padding:4px;text-align:right;vertical-align:top;overflow-wrap:anywhere}
 .health-print-report thead{display:table-header-group}.health-print-report tr{break-inside:avoid}
+.followup-hint{background:#eef6ff;border:1px solid #9cc3f0;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.followup-table{margin-top:0}
+.followup-input{font-size:12px;resize:vertical;min-height:44px;transition:border-color .2s,background .2s}
+.followup-input.is-saving{border-color:#f0ad4e;background:#fffaf0}
+.followup-input.is-saved{border-color:#28a745;background:#f3fff5}
+.followup-input.is-error{border-color:#dc3545;background:#fff5f5}
+.followup-meta{font-size:10px;color:#6c757d;margin-top:2px;min-height:12px}
+.followup-blank{display:block;border-bottom:1px dotted #777;height:14px}
 @media print{
   @page{size:A4 portrait;margin:8mm}
   .health-print-report{font-size:9px}
@@ -88,7 +127,50 @@
   .comprehensive-table th,.comprehensive-table td{padding:3px}
   .official-heading{break-after:avoid}
   .table{color:#000!important}
+  .followup-table{font-size:9px}
+  .followup-table th,.followup-table td{padding:3px}
   .disease-heading{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
+{% if mode == 'groups' and can_edit_followup %}
+<script>
+(function () {
+  const url = "{% url 'survey_followup_save' %}";
+  const tokenInput = document.querySelector('input[name=csrfmiddlewaretoken]');
+  function save(el) {
+    const value = el.value.trim();
+    if (value === (el.dataset.saved ?? el.defaultValue.trim())) return;
+    el.classList.remove('is-saved', 'is-error');
+    el.classList.add('is-saving');
+    const meta = el.parentElement.querySelector('.followup-meta');
+    const body = new URLSearchParams({student: el.dataset.student, category: el.dataset.category, note: value});
+    fetch(url, {
+      method: 'POST', credentials: 'same-origin', body,
+      headers: {'X-CSRFToken': tokenInput ? tokenInput.value : '', 'X-Requested-With': 'XMLHttpRequest'}
+    }).then(r => r.json().then(d => ({ok: r.ok && d.ok, d})))
+      .then(({ok, d}) => {
+        el.classList.remove('is-saving');
+        if (!ok) throw new Error(d.error || 'تعذر الحفظ');
+        el.dataset.saved = value;
+        el.classList.add('is-saved');
+        meta.textContent = 'تم الحفظ — ' + d.by + ' — ' + d.at;
+        const printBox = el.parentElement.querySelector('.followup-print');
+        printBox.textContent = value;
+        if (!value) printBox.innerHTML = '<span class="followup-blank">&nbsp;</span>';
+        else printBox.innerHTML = printBox.innerHTML.replace(/\n/g, '<br>');
+      })
+      .catch(err => {
+        el.classList.remove('is-saving');
+        el.classList.add('is-error');
+        meta.textContent = '⚠ ' + err.message + ' — أعد المحاولة';
+      });
+  }
+  document.querySelectorAll('.followup-input').forEach(el => {
+    el.addEventListener('blur', () => save(el));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(el); } });
+  });
+  window.addEventListener('beforeprint', () => document.querySelectorAll('.followup-input').forEach(save));
+})();
+</script>
+{% endif %}
 {% endblock %}

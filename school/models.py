@@ -1082,6 +1082,25 @@ class StudentSurvey(models.Model):
         return f'مسح {self.student.full_name}'
 
 
+class SurveyFieldFollowUp(models.Model):
+    """ملاحظة «متابعة الميداني» لطالب ضمن فئة معينة من تقسيمات المسح."""
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='survey_field_followups', verbose_name='الطالب')
+    category = models.CharField('الفئة / الحالة', max_length=150)
+    note = models.TextField('متابعة الميداني', blank=True, default='')
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', verbose_name='آخر تعديل بواسطة')
+    updated_at = models.DateTimeField('آخر تعديل', auto_now=True)
+
+    class Meta:
+        verbose_name = 'متابعة ميدانية'
+        verbose_name_plural = 'متابعة الميداني لتقسيمات المسح'
+        constraints = [
+            models.UniqueConstraint(fields=['student', 'category'], name='unique_survey_followup_student_category'),
+        ]
+
+    def __str__(self):
+        return f'{self.student.full_name} - {self.category}'
+
+
 class PushSubscription(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='push_subscriptions', verbose_name='المستخدم')
     endpoint = models.TextField('نقطة الاشتراك', unique=True)
