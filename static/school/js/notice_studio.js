@@ -169,6 +169,32 @@
     if (!text.value.trim()) { text.focus(); return; }
     const a = document.createElement('a'); a.download = 'school-announcement.png'; a.href = exportPng(8e6); a.click();
   });
+  const posterFile = () => {
+    const bytes = atob(exportPng(5e6).split(',')[1]);
+    return new File([Uint8Array.from(bytes, (ch) => ch.charCodeAt(0))], 'school-announcement.png', { type: 'image/png' });
+  };
+  // WhatsApp has no web API for groups: phones use the share sheet, computers copy the image for WhatsApp Web.
+  $('waShare').addEventListener('click', async () => {
+    const status = $('shareStatus');
+    if (!text.value.trim()) { text.focus(); return; }
+    const file = posterFile();
+    status.textContent = '';
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], text: postText() }); status.textContent = 'تأكد في واتساب من إتمام الإرسال.'; return; }
+      catch (error) { if (error.name === 'AbortError') return; }
+    }
+    let message;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
+      message = 'تم نسخ الصورة. افتح واتساب، اختر المجموعة، ثم اضغط Ctrl+V وأرسل. ';
+    } catch (error) {
+      const a = document.createElement('a'); a.download = file.name; a.href = URL.createObjectURL(file); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      message = 'تم تنزيل الصورة. افتح واتساب، اختر المجموعة، ثم أرفق الصورة وأرسل. ';
+    }
+    const link = document.createElement('a'); link.href = 'https://web.whatsapp.com/'; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'افتح واتساب ويب';
+    status.replaceChildren(message, link);
+  });
   $('clear').addEventListener('click', () => { text.value = ''; title.value = ''; titleEdited = false; theme.value = 'auto'; background = null; changed(); text.focus(); });
   $('aiBackground').addEventListener('click', async (event) => {
     const button = event.currentTarget, status = $('aiStatus');
