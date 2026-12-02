@@ -283,13 +283,12 @@ def safety_pages(entries, blank=False):
 
 
 def plan_context(entries, blank=False):
-    from .health_committee_plan import plan_rows, PLAN_TITLE, PLAN_NOTES_FIELD, PLAN_YEAR_FIELD, PLAN_PROGRAM, PLAN_PROGRAM_TITLE
+    from .health_committee_plan import plan_rows, PLAN_TITLE, PLAN_NOTES_FIELD, PLAN_YEAR_FIELD
     entry = None if blank or not entries else sorted(entries, key=lambda e: (e.entry_date or date.min, e.id or 0))[-1]
     data = (entry.data or {}) if entry is not None else {}
     notes = _load_json(data.get(PLAN_NOTES_FIELD, ''), {})
     return {'plan_axes': plan_rows(notes), 'plan_title': PLAN_TITLE, 'plan_entry': entry,
-            'plan_general_notes': data.get('ملاحظات', ''), 'plan_program': PLAN_PROGRAM,
-            'plan_program_title': PLAN_PROGRAM_TITLE,
+            'plan_general_notes': data.get('ملاحظات', ''), 
             'plan_signature': data.get('_توقيع_المنسق', ''), 'plan_signature_name': data.get('_اسم_المنسق', '')}
 
 

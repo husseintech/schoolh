@@ -6735,7 +6735,7 @@ def _health_committee_plan_editor(request, item, entry=None):
     """The plan text is fixed from the official file; the coordinator fills only the notes column."""
     import json
     from .models import HealthCommitteeOfficialForm
-    from .health_committee_plan import plan_rows, PLAN_TITLE, PLAN_NOTES_FIELD, PLAN_YEAR_FIELD, PLAN_PROGRAM, PLAN_PROGRAM_TITLE
+    from .health_committee_plan import plan_rows, PLAN_TITLE, PLAN_NOTES_FIELD, PLAN_YEAR_FIELD
     from .health_committee_signatures import signatures_from_post, split_signatures
     from django.utils import timezone
     from django.shortcuts import render
@@ -6777,7 +6777,7 @@ def _health_committee_plan_editor(request, item, entry=None):
     return render(request, 'school/health_committee_plan_edit.html', {
         'form_item': item, 'axes': axes, 'plan_title': PLAN_TITLE, 'entry': entry,
         'year': saved.get(PLAN_YEAR_FIELD, '2026-2027'), 'general_notes': saved.get('ملاحظات', ''),
-        'program': PLAN_PROGRAM, 'program_title': PLAN_PROGRAM_TITLE, 'signatures': signatures,
+        'signatures': signatures,
         'needs_field_officer': False,
     })
 
