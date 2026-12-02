@@ -13,6 +13,8 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
+from .models import has_perm
+
 
 GRAPH_VERSION = getattr(settings, "META_GRAPH_API_VERSION", "v23.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
@@ -21,6 +23,14 @@ GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
 def _is_school_admin(user):
     try:
         return user.is_authenticated and user.profile.role == "admin"
+    except Exception:
+        return False
+
+
+def _can_publish(user):
+    """Publishing needs both studio access and the separate publish permission."""
+    try:
+        return user.is_authenticated and has_perm(user, "ad_studio", "view") and has_perm(user, "ad_studio", "publish")
     except Exception:
         return False
 
@@ -148,8 +158,8 @@ def facebook_disconnect(request):
 @require_POST
 def facebook_publish_announcement(request):
     """Publish a user-confirmed PNG only when the deployment explicitly enables it."""
-    if not _is_school_admin(request.user):
-        return HttpResponseForbidden("هذه العملية متاحة لمسؤول المدرسة فقط.")
+    if not _can_publish(request.user):
+        return HttpResponseForbidden("ليست لديك صلاحية النشر على صفحة المدرسة.")
     if os.getenv("META_PUBLISH_ENABLED", "false").strip().lower() != "true":
         messages.error(request, "النشر المباشر غير مفعّل بعد. فعّله فقط بعد اختبار الربط والصلاحيات.")
         return redirect("school_ad_studio")

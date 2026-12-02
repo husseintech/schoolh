@@ -27,6 +27,7 @@
 <p class="hint" id="shareStatus" role="status" aria-live="polite"></p>
 <p class="hint" id="aiStatus" role="status" aria-live="polite"></p>
 </section>
+{% if can_publish %}
 <section class="panel">
 <h2>٢. انشر على صفحة المدرسة</h2>
 {% if meta_publish_enabled and meta_selected_page.name %}
@@ -35,6 +36,8 @@
 <button class="publish" id="publishButton" type="submit">انشر الآن على «{{ meta_selected_page.name }}»</button></form>
 {% else %}<p class="hint">يظهر زر النشر هنا بعد اكتمال ربط فيسبوك وتفعيل النشر.</p>{% endif %}
 </section>
+{% endif %}
+{% if can_link_facebook %}
 <section class="panel">
 <h2>ربط صفحة فيسبوك</h2>
 <div style="border:1px solid #dbe5f0;border-radius:12px;padding:14px;margin-bottom:18px;background:#f8fbff">
@@ -52,6 +55,7 @@
 {% if meta_selected_page.name and not meta_page_fixed %}<form method="post" action="{% url 'facebook_disconnect' %}" style="margin-top:12px">{% csrf_token %}<button class="secondary" type="submit">فصل الربط من هذه الجلسة</button></form>{% endif %}
 </div>
 </section>
+{% endif %}
 </div>
 <section class="panel preview"><canvas id="poster" width="1080" height="1350" aria-label="معاينة الإعلان"></canvas></section>
 </main>

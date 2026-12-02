@@ -6,16 +6,19 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponseForbidden
 from django.views.decorators.http import require_POST
 
+from .models import has_perm
+
 
 @login_required
 @require_POST
 def generate_ad_background(request):
     """Use a no-key image generation service; availability and rate limits depend on the provider."""
     try:
-        if request.user.profile.role != "admin":
-            return HttpResponseForbidden("هذه العملية متاحة لمسؤول المدرسة فقط.")
+        allowed = has_perm(request.user, "ad_studio", "view")
     except Exception:
-        return HttpResponseForbidden("هذه العملية متاحة لمسؤول المدرسة فقط.")
+        allowed = False
+    if not allowed:
+        return HttpResponseForbidden("ليست لديك صلاحية استخدام استوديو الإعلانات.")
 
     kind = request.POST.get("kind", "إعلان مدرسي").strip()[:80]
     palette = (

@@ -35,6 +35,7 @@ def user_permissions(request):
         show_grade_register = role in ('admin', 'teacher')
         send_visit_reminders()
         modules_actions = [
+            ('ad_studio', 'view'), ('ad_studio', 'publish'),
             ('students', 'view'), ('students', 'add'), ('students', 'edit'),
             ('students', 'delete'), ('students', 'import'), ('students', 'export'),
             ('teachers', 'view'), ('teachers', 'add'), ('teachers', 'edit'),

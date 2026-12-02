@@ -963,7 +963,7 @@
         </div>
         {% endif %}
 
-        {% if user.profile.role == 'admin' or 'classes_view' in user_perms or 'subjects_view' in user_perms or 'announcements_view' in user_perms or 'agenda_view' in user_perms or 'leaves_view' in user_perms or 'lateness_view' in user_perms or 'meetings_view' in user_perms or 'supervisor_visits_view' in user_perms or 'inspection_visits_view' in user_perms or 'visit_program_view' in user_perms or 'absence_view' in user_perms or 'schedule_view' in user_perms or 'certificates_view' in user_perms or 'exams_view' in user_perms or 'survey_view' in user_perms or 'school_radio_view' in user_perms or 'health_committee_view' in user_perms %}
+        {% if user.profile.role == 'admin' or 'classes_view' in user_perms or 'subjects_view' in user_perms or 'announcements_view' in user_perms or 'agenda_view' in user_perms or 'leaves_view' in user_perms or 'lateness_view' in user_perms or 'meetings_view' in user_perms or 'supervisor_visits_view' in user_perms or 'inspection_visits_view' in user_perms or 'visit_program_view' in user_perms or 'absence_view' in user_perms or 'schedule_view' in user_perms or 'certificates_view' in user_perms or 'exams_view' in user_perms or 'survey_view' in user_perms or 'school_radio_view' in user_perms or 'health_committee_view' in user_perms or 'ad_studio_view' in user_perms %}
         <button class="nav-section nav-toggle" type="button" data-target="collapse-admin" aria-expanded="false">
             <span class="nav-section-label"><span class="section-icon"><i class="bi bi-building-gear"></i></span><span>الإدارة</span></span><i class="bi bi-chevron-down"></i>
         </button>
@@ -994,7 +994,7 @@
             <i class="bi bi-mic-fill"></i> ملف الإذاعة المدرسية
         </a>
         {% endif %}
-        {% if user.profile.role == 'admin' %}
+        {% if 'ad_studio_view' in user_perms %}
         <a href="{% url 'school_ad_studio' %}" class="nav-link {% if request.resolver_match.url_name == 'school_ad_studio' %}active{% endif %}">
             <i class="bi bi-palette-fill"></i> استوديو الإعلانات المدرسية
         </a>
@@ -1064,7 +1064,7 @@
             <i class="bi bi-clipboard-data-fill"></i> تحليل الامتحانات
         </a>
         {% endif %}
-        {% if 'classes_view' in user_perms or 'subjects_view' in user_perms or 'announcements_view' in user_perms or 'agenda_view' in user_perms or 'leaves_view' in user_perms or 'lateness_view' in user_perms or 'meetings_view' in user_perms or 'supervisor_visits_view' in user_perms or 'inspection_visits_view' in user_perms or 'visit_program_view' in user_perms or 'absence_view' in user_perms or 'schedule_view' in user_perms or 'certificates_view' in user_perms or 'exams_view' in user_perms or 'survey_view' in user_perms or 'school_radio_view' in user_perms or 'health_committee_view' in user_perms %}
+        {% if 'classes_view' in user_perms or 'subjects_view' in user_perms or 'announcements_view' in user_perms or 'agenda_view' in user_perms or 'leaves_view' in user_perms or 'lateness_view' in user_perms or 'meetings_view' in user_perms or 'supervisor_visits_view' in user_perms or 'inspection_visits_view' in user_perms or 'visit_program_view' in user_perms or 'absence_view' in user_perms or 'schedule_view' in user_perms or 'certificates_view' in user_perms or 'exams_view' in user_perms or 'survey_view' in user_perms or 'school_radio_view' in user_perms or 'health_committee_view' in user_perms or 'ad_studio_view' in user_perms %}
         </div>
         {% endif %}
 

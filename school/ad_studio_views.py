@@ -7,16 +7,16 @@ import re
 
 import requests
 
-from .facebook_ad_views import configured_page
-from .models import SchoolInfo
+from .facebook_ad_views import _can_publish, _is_school_admin, configured_page
+from .models import SchoolInfo, has_perm
 
 MAX_LOGO_BYTES = 3 * 1024 * 1024
 LOGO_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
 
 
-def _is_admin(user):
+def _can_use_studio(user):
     try:
-        return user.profile.role == "admin"
+        return has_perm(user, "ad_studio", "view")
     except Exception:
         return False
 
@@ -24,7 +24,7 @@ def _is_admin(user):
 @login_required
 def school_ad_studio(request):
     """Text-to-poster ad studio. Publishing is handled by facebook_ad_views."""
-    if not _is_admin(request.user):
+    if not _can_use_studio(request.user):
         return HttpResponseForbidden("ليس لديك صلاحية الوصول إلى استوديو الإعلانات.")
     info = SchoolInfo.objects.first()
     defaults = {
@@ -36,6 +36,12 @@ def school_ad_studio(request):
         for page in request.session.get("meta_pages", [])
         if page.get("id") and page.get("name")
     ]
+    can_publish = _can_publish(request.user)
+    is_admin = _is_school_admin(request.user)
+    defaults["can_publish"] = can_publish
+    defaults["can_link_facebook"] = is_admin
+    if not is_admin:
+        defaults["meta_pages"] = []
     fixed = configured_page()
     selected = fixed or request.session.get("meta_selected_page", {})
     # Only the id and name reach the template; the access token stays on the server.
@@ -61,7 +67,7 @@ def _direct_image_url(url):
 @login_required
 def ad_studio_logo(request):
     """Serve the saved school logo from our origin so the poster canvas stays exportable."""
-    if not _is_admin(request.user):
+    if not _can_use_studio(request.user):
         return HttpResponseForbidden("ليس لديك صلاحية الوصول.")
     info = SchoolInfo.objects.first()
     url = (info.school_logo or "") if info else ""
