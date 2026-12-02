@@ -17,7 +17,7 @@ class AdStudioTests(TestCase):
     def test_admin_sees_text_to_poster_studio(self):
         self._login("admin")
         response = self.client.get(reverse("school_ad_studio"))
-        self.assertContains(response, 'id="adText"')
+        self.assertContains(response, 'id="noticeText"')
         self.assertContains(response, "school/js/ad_studio.js")
         self.assertNotContains(response, 'id="publishForm"')
 
