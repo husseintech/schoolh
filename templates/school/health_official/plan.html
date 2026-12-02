@@ -37,10 +37,3 @@
   {% if plan_general_notes %}<div class="pl-general"><b>ملاحظات عامة:</b> {{ plan_general_notes }}</div>{% endif %}
   {% include 'school/health_official/_signatures.html' with sig=plan_signature sig_name=plan_signature_name show_officer=False %}
 </section>
-<section class="ofp-page ofp-landscape">
-  {% include 'school/health_official/_header_moe.html' %}
-  <div class="pl-title">{{ plan_program_title }}</div>
-  <table class="pl-prog" dir="rtl"><tr><th>المدة الزمنية</th><th>النشاط</th></tr>
-  {% for row in plan_program %}<tr><td class="m">{{ row.0 }}</td><td>{{ row.1 }}</td></tr>{% endfor %}
-  </table>
-</section>

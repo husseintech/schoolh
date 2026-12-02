@@ -120,6 +120,7 @@ class HealthCommitteeOfficialPrintTests(TestCase):
         response = self._records('health-plan', '?blank=1')
         self.assertContains(response, 'خطة اللجنة الصحية في مدرسة ذكور المنصور')
         self.assertContains(response, 'المحور الأول')
+        self.assertNotContains(response, 'برنامج ارشادي لأنشطة')
         self.client.post(reverse('health_committee_official_form_add', args=['health-plan']), {
             'year': '2026-2027', 'note_1-1-1': 'تم التنفيذ', 'sig_coordinator_name': 'المنسق',
         })
