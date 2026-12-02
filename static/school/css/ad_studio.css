@@ -16,6 +16,7 @@ button,.button{border:0;border-radius:11px;padding:12px 18px;font:700 15px inher
 button:disabled{opacity:.55;cursor:wait}
 .primary{background:linear-gradient(120deg,#1769aa,#0f766e);color:#fff}.secondary{background:#e8eef7;color:var(--navy)}
 .publish{background:#1877f2;color:#fff;width:100%;font-size:17px;padding:15px}
+.publish.armed{background:#c2410c}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .hint{font-size:13px;line-height:1.8;color:#56657c;margin:8px 0 0}
 .message{grid-column:1/-1;padding:13px 16px;border-radius:12px;background:#fff7df;border:1px solid #f0d58a}
