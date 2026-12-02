@@ -123,6 +123,9 @@ if os.getenv('VERCEL'):
     }
     # Cache source static assets briefly at the edge/browser; HTML remains no-cache.
     WHITENOISE_MAX_AGE = 300
+# Exam papers embed compressed images; Vercel itself caps requests at 4.5 MB.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 4_500_000
+
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 

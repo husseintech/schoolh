@@ -1,13 +1,17 @@
 import json
 import os
+from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.html import escape
 
+from .exam_docx import build_exam_docx
+from .exam_richtext import MAX_HTML, plain_text, sanitize_html, text_to_html
 from .models import Class, ExamFont, ExamPaper, SchoolInfo, Subject, Teacher, TeacherScheduleEntry, has_perm
 
 
@@ -34,6 +38,64 @@ def _teacher_subjects(teacher):
         ).values_list("subject_id", flat=True)
     )
     return Subject.objects.filter(id__in=direct_ids | scheduled_ids).order_by("name")
+
+
+NO_NUMBER_TYPES = ("عنوان قسم", "تعليمات")
+
+
+def _is_ajax(request):
+    return request.headers.get("x-requested-with") == "XMLHttpRequest"
+
+
+def _fail(request, text, status=400):
+    """Report a save problem without losing what the teacher typed (AJAX keeps the page)."""
+    if _is_ajax(request):
+        return JsonResponse({"ok": False, "error": text}, status=status)
+    messages.error(request, text)
+    return redirect("exam_writer")
+
+
+def _question_html(question):
+    if "html" in question:
+        return sanitize_html(question.get("html"))
+    return text_to_html(question.get("text"))
+
+
+def _paper_data(paper, school_info):
+    """Everything the shared renderer (browser) and the Word builder need."""
+    questions = []
+    for index, question in enumerate(paper.questions or [], 1):
+        if not isinstance(question, dict):
+            continue
+        item = dict(question)
+        item["number"] = item.get("number") or item.get("display_number") or ("" if item.get("type") in NO_NUMBER_TYPES else str(index))
+        item["html"] = _question_html(question)
+        questions.append(item)
+    logo = ""
+    if school_info:
+        logo = str(school_info.ministry_logo or school_info.school_logo or "")
+    return {
+        "title": paper.exam_name,
+        "subject": paper.subject.name,
+        "classes": "، ".join(c.name for c in paper.classes.all()),
+        "duration": paper.duration_minutes,
+        "teacher": paper.teacher.full_name,
+        "school": (school_info.name_ar if school_info else "") or "اسم المدرسة",
+        "logo": logo,
+        "direction": paper.exam_direction,
+        "font": paper.font_name,
+        "fontSize": paper.font_size,
+        "header": {
+            "size": paper.header_font_size, "weight": paper.header_font_weight, "family": paper.header_font_family,
+            "align": paper.header_text_align, "line": paper.header_line_height, "letter": paper.header_letter_spacing,
+            "padding": paper.header_padding, "left": paper.header_left_offset, "right": paper.header_right_offset,
+        },
+        "questions": questions,
+    }
+
+
+def _may_open(user, paper):
+    return _role(user) == "admin" or (_role(user) == "teacher" and paper.teacher.user_id == user.id)
 
 
 def _teacher_for_request(request):
@@ -71,14 +133,12 @@ def exam_writer(request):
         requested_paper_id = request.POST.get("paper_id", "")
         required_action = "edit" if requested_paper_id.isdigit() else "add"
         if not has_perm(request.user, "exam_writer", required_action):
-            messages.error(request, "ليس لديك صلاحية لحفظ أو تعديل الاختبارات.")
-            return redirect("exam_writer")
+            return _fail(request, "ليس لديك صلاحية لحفظ أو تعديل الاختبارات.", 403)
         if role == "admin":
             teacher_id = request.POST.get("teacher_id", "")
             teacher = Teacher.objects.filter(pk=teacher_id).first() if teacher_id.isdigit() else None
             if not teacher:
-                messages.error(request, "اختر المعلم الذي سيُنسب إليه الاختبار.")
-                return redirect("exam_writer")
+                return _fail(request, "اختر المعلم الذي سيُنسب إليه الاختبار.")
             selected_classes = _teacher_classes(teacher)
             selected_subjects = _teacher_subjects(teacher)
 
@@ -110,8 +170,7 @@ def exam_writer(request):
             font_size = int(font_size_raw)
             questions = json.loads(questions_raw)
         except (TypeError, ValueError, json.JSONDecodeError):
-            messages.error(request, "تعذر قراءة بعض بيانات الاختبار. راجع المدة والأسئلة ثم حاول مجددًا.")
-            return redirect("exam_writer")
+            return _fail(request, "تعذر قراءة بعض بيانات الاختبار. راجع المدة والأسئلة ثم حاول مجددًا.")
 
         # Parse optional typography settings defensively; malformed values must not
         # turn a normal save into a server error.
@@ -139,11 +198,9 @@ def exam_writer(request):
         valid_class_ids = set(selected_classes.filter(pk__in=class_ids).values_list("id", flat=True))
         subject = selected_subjects.filter(pk=subject_id).first()
         if not title or not subject or not valid_class_ids or duration < 1 or duration > 600:
-            messages.error(request, "يرجى إدخال اسم الاختبار والمدة واختيار مبحث وشعبة واحدة على الأقل من الشعب المسندة للمعلم.")
-            return redirect("exam_writer")
+            return _fail(request, "يرجى إدخال اسم الاختبار والمدة واختيار مبحث وشعبة واحدة على الأقل من الشعب المسندة للمعلم.")
         if not isinstance(questions, list):
-            messages.error(request, "صيغة الأسئلة غير صحيحة.")
-            return redirect("exam_writer")
+            return _fail(request, "صيغة الأسئلة غير صحيحة.")
 
         safe_questions = []
         for question in questions[:100]:
@@ -163,13 +220,19 @@ def exam_writer(request):
             if not isinstance(choices, list):
                 choices = []
             number = str(question.get("number", "")).strip()[:20]
-            if not number:
-                messages.error(request, "رقم السؤال إجباري. يرجى إدخال رقم لكل سؤال.")
-                return redirect("exam_writer")
+            if not number and kind not in NO_NUMBER_TYPES:
+                return _fail(request, "رقم السؤال إجباري. يرجى إدخال رقم لكل سؤال.")
+            if len(str(question.get("html", ""))) > MAX_HTML:
+                return _fail(request, "أحد الأسئلة كبير جدًا. قلّل حجم الصور داخل نصه.")
+            html = _question_html(question)
+            if "html" in question:
+                text = plain_text(html)[:10000]
             display_number = number
             safe_questions.append({
                 "type": kind,
                 "text": text,
+                "html": html,
+                "page_break": bool(question.get("page_break")),
                 "marks": marks,
                 "lines": lines,
                 "number": number,
@@ -195,6 +258,12 @@ def exam_writer(request):
                 "table": [[str(cell)[:500] for cell in row[:10]] for row in question.get("table", [])[:20] if isinstance(row, list)] if isinstance(question.get("table", []), list) else [],
             })
 
+        try:
+            left_offset = int(float(header_left_offset_raw or 0))
+            right_offset = int(float(header_right_offset_raw or 0))
+        except (TypeError, ValueError, OverflowError):
+            left_offset = right_offset = 0
+
         paper_id = request.POST.get("paper_id", "")
         paper = None
         if paper_id.isdigit():
@@ -209,17 +278,23 @@ def exam_writer(request):
         paper.questions = safe_questions
         paper.font_name = font_name
         paper.font_size = max(10, min(24, font_size))
-        paper.header_font_size = max(7, min(14, header_font_size))
+        paper.header_font_size = max(7, min(30, header_font_size))
         paper.header_font_weight = header_font_weight if header_font_weight in (300, 400, 600, 700, 900) else 400
         paper.header_font_family = header_font_family
         paper.header_text_align = header_text_align if header_text_align in ("left", "center", "right") else "center"
         paper.header_line_height = max(1, min(2, header_line_height))
         paper.header_letter_spacing = max(0, min(3, header_letter_spacing))
         paper.header_padding = max(0, min(16, header_padding))
-        paper.header_left_offset = max(-150, min(150, int(header_left_offset_raw or 0)))
-        paper.header_right_offset = max(-150, min(150, int(header_right_offset_raw or 0)))
+        paper.header_left_offset = max(-150, min(150, left_offset))
+        paper.header_right_offset = max(-150, min(150, right_offset))
         paper.save()
         paper.classes.set(valid_class_ids)
+        if _is_ajax(request):
+            return JsonResponse({
+                "ok": True, "id": paper.pk,
+                "url": f"{reverse('exam_writer')}?edit={paper.pk}&teacher_id={paper.teacher_id}",
+                "print_url": reverse("exam_paper_print", args=[paper.pk]),
+            })
         messages.success(request, "تم حفظ الاختبار. يمكنك معاينته وطباعته أو تصديره إلى Word.")
         return redirect("exam_writer_edit", paper_id=paper.pk)
 
@@ -228,13 +303,27 @@ def exam_writer(request):
     editing = None
     if edit_id and str(edit_id).isdigit():
         editing = papers.filter(pk=int(edit_id)).first()
+    editor_data = {
+        "user": request.user.pk,
+        "teacher": teacher.full_name if teacher else "",
+        "teacherId": teacher.pk if teacher else None,
+        "paperId": editing.pk if editing else None,
+        "updated": editing.updated_at.timestamp() if editing else 0,
+        "school": (school_info.name_ar if school_info else "") or "اسم المدرسة",
+        "logo": str((school_info.ministry_logo or school_info.school_logo or "") if school_info else ""),
+        "questions": _paper_data(editing, school_info)["questions"] if editing else [],
+        "bankUrl": reverse("exam_question_bank"),
+        "tinymce": static("vendor/tinymce/tinymce.min.js"),
+        "contentCss": static("school/css/exam_paper.css"),
+    }
     return render(request, "school/exam_writer.html", {
+        "editor_data": editor_data,
         "teachers": teachers,
         "teacher": teacher,
         "classes": selected_classes,
         "subjects": selected_subjects,
         "school_info": school_info,
-        "papers": papers[:50],
+        "papers": papers[:200],
         "editing": editing,
         "editing_class_ids": set(editing.classes.values_list("id", flat=True)) if editing else set(),
         "exam_fonts": exam_fonts,
@@ -261,18 +350,72 @@ def exam_paper_print(request, paper_id):
     if _role(request.user) != "admin" and paper.teacher.user_id != request.user.id:
         return HttpResponseForbidden("ليس لديك صلاحية الوصول إلى هذا الاختبار.")
     school_info = SchoolInfo.objects.first()
-    is_english_subject = paper.exam_direction == "ltr"
-    response = render(request, "school/exam_paper_print.html", {
-        "paper": paper,
-        "school_info": school_info,
-        "word_export": request.GET.get("format") == "word",
-        "exam_fonts": ExamFont.objects.all(),
-        "is_english_subject": is_english_subject,
-    })
+    data = _paper_data(paper, school_info)
     if request.GET.get("format") == "word":
-        response["Content-Type"] = "application/msword; charset=utf-8"
-        response["Content-Disposition"] = 'attachment; filename="school-exam.doc"'
-    return response
+        response = HttpResponse(
+            build_exam_docx(data),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        response["Content-Disposition"] = "attachment; filename=\"school-exam.docx\"; filename*=UTF-8''%s.docx" % quote(paper.exam_name[:80])
+        return response
+    return render(request, "school/exam_paper_print.html", {
+        "paper": paper,
+        "paper_data": data,
+        "exam_fonts": ExamFont.objects.all(),
+    })
+
+
+@login_required
+def exam_paper_duplicate(request, paper_id):
+    if not has_perm(request.user, "exam_writer", "add"):
+        return HttpResponseForbidden("ليس لديك صلاحية إضافة الاختبارات.")
+    if request.method != "POST":
+        return redirect("exam_writer")
+    paper = get_object_or_404(ExamPaper.objects.select_related("teacher"), pk=paper_id)
+    if not _may_open(request.user, paper):
+        return HttpResponseForbidden("ليس لديك صلاحية نسخ هذا الاختبار.")
+    classes = list(paper.classes.all())
+    paper.pk = None
+    paper._state.adding = True
+    paper.exam_name = ("نسخة من " + paper.exam_name)[:200]
+    paper.created_by = request.user
+    paper.save()
+    paper.classes.set(classes)
+    messages.success(request, "تم إنشاء نسخة من الاختبار. عدّلها ثم احفظ.")
+    return redirect(f"{reverse('exam_writer')}?edit={paper.pk}&teacher_id={paper.teacher_id}")
+
+
+@login_required
+def exam_question_bank(request):
+    """Questions from the teacher's saved papers, for reuse."""
+    if _role(request.user) not in ("admin", "teacher") or not has_perm(request.user, "exam_writer", "view"):
+        return JsonResponse({"ok": False, "error": "لا توجد صلاحية."}, status=403)
+    teacher = _teacher_for_request(request)
+    if teacher is None:
+        return JsonResponse({"ok": False, "error": "اختر المعلم أولاً."}, status=400)
+    papers = ExamPaper.objects.filter(teacher=teacher).select_related("subject")
+    paper_id, index = request.GET.get("paper", ""), request.GET.get("index", "")
+    if paper_id.isdigit() and index.isdigit():
+        paper = get_object_or_404(papers, pk=int(paper_id))
+        questions = paper.questions or []
+        if int(index) >= len(questions) or not isinstance(questions[int(index)], dict):
+            return JsonResponse({"ok": False, "error": "السؤال غير موجود."}, status=404)
+        question = dict(questions[int(index)])
+        question["html"] = _question_html(question)
+        return JsonResponse({"ok": True, "question": question})
+    items = []
+    for paper in papers[:100]:
+        for position, question in enumerate(paper.questions or []):
+            if not isinstance(question, dict):
+                continue
+            items.append({
+                "paper": paper.pk, "index": position, "exam": paper.exam_name, "subject": paper.subject.name,
+                "type": question.get("type", ""),
+                "text": (question.get("text") or plain_text(question.get("html", "")))[:180],
+            })
+            if len(items) >= 1000:
+                break
+    return JsonResponse({"ok": True, "items": items})
 
 
 @login_required
