@@ -186,17 +186,33 @@
     finally { button.disabled = false; }
   });
 
+  // In-page confirmation: some embedded browsers silently dismiss window.confirm().
   const publishForm = $('publishForm');
-  if (publishForm) publishForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!text.value.trim()) { text.focus(); return; }
-    if (!window.confirm('هل راجعت الإعلان وتريد نشره الآن على صفحة المدرسة؟')) return;
-    $('publishImageData').value = exportPng(1.4 * 1024 * 1024);
-    $('publishMessage').value = postText();
-    $('confirmPublish').value = 'yes';
-    $('publishButton').disabled = true;
-    publishForm.submit();
-  });
+  if (publishForm) {
+    const button = $('publishButton'), label = button.textContent;
+    let armedAt = 0, timer = null;
+    const disarm = () => { armedAt = 0; clearTimeout(timer); button.textContent = label; button.classList.remove('armed'); };
+    [text, title, theme, size].forEach((el) => el.addEventListener('input', disarm));
+    publishForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!text.value.trim()) { text.focus(); return; }
+      if (!armedAt) {
+        armedAt = Date.now();
+        button.textContent = 'راجعت الإعلان؟ اضغط مرة ثانية للنشر';
+        button.classList.add('armed');
+        timer = setTimeout(disarm, 10000);
+        return;
+      }
+      if (Date.now() - armedAt < 800) return; // ignore accidental double-clicks
+      clearTimeout(timer);
+      $('publishImageData').value = exportPng(1.4 * 1024 * 1024);
+      $('publishMessage').value = postText();
+      $('confirmPublish').value = 'yes';
+      button.disabled = true;
+      button.textContent = 'جاري النشر…';
+      publishForm.submit();
+    });
+  }
 
   render();
   if (document.fonts) Promise.all(['700 60px "Aref Ruqaa"', '700 40px "Tajawal"', '700 38px "Readex Pro"'].map((f) => document.fonts.load(f, 'مدرسة abc 123'))).then(render, render);
