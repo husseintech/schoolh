@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
+from school.ad_studio_views import _direct_image_url
 from school.models import Profile
 
 
@@ -43,3 +44,9 @@ class AdStudioTests(TestCase):
                     "image_data": "data:image/png;base64,iVBORw0KGgo=",
                 })
         self.assertIn("/123/photos", post.call_args.args[0])
+
+    def test_github_logo_link_is_fetched_from_raw_host(self):
+        self.assertEqual(
+            _direct_image_url("https://github.com/o/r/blob/master/logo.jpeg?raw=true"),
+            "https://raw.githubusercontent.com/o/r/master/logo.jpeg",
+        )
