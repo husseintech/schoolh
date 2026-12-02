@@ -6,6 +6,7 @@ import os
 
 import requests
 
+from .facebook_ad_views import configured_page
 from .models import SchoolInfo
 
 MAX_LOGO_BYTES = 3 * 1024 * 1024
@@ -34,7 +35,11 @@ def school_ad_studio(request):
         for page in request.session.get("meta_pages", [])
         if page.get("id") and page.get("name")
     ]
-    defaults["meta_selected_page"] = request.session.get("meta_selected_page", {})
+    fixed = configured_page()
+    selected = fixed or request.session.get("meta_selected_page", {})
+    # Only the id and name reach the template; the access token stays on the server.
+    defaults["meta_selected_page"] = {key: selected[key] for key in ("id", "name") if key in selected}
+    defaults["meta_page_fixed"] = bool(fixed)
     defaults["meta_publish_enabled"] = os.getenv("META_PUBLISH_ENABLED", "false").strip().lower() == "true"
     defaults["meta_configured"] = bool(
         getattr(settings, "META_APP_ID", "")

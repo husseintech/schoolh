@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
@@ -26,3 +28,18 @@ class AdStudioTests(TestCase):
     def test_logo_missing_returns_404(self):
         self._login("admin")
         self.assertEqual(self.client.get(reverse("ad_studio_logo")).status_code, 404)
+
+    def test_fixed_page_lets_any_admin_publish_without_exposing_token(self):
+        self._login("admin")
+        env = {"META_PAGE_ID": "123", "META_PAGE_ACCESS_TOKEN": "secret-token", "META_PUBLISH_ENABLED": "true"}
+        with patch.dict("os.environ", env):
+            response = self.client.get(reverse("school_ad_studio"))
+            self.assertContains(response, 'id="publishForm"')
+            self.assertNotContains(response, "secret-token")
+            with patch("school.facebook_ad_views.requests.post") as post:
+                post.return_value.json.return_value = {"id": "1"}
+                self.client.post(reverse("facebook_publish_announcement"), {
+                    "confirm_publish": "yes", "message": "x",
+                    "image_data": "data:image/png;base64,iVBORw0KGgo=",
+                })
+        self.assertIn("/123/photos", post.call_args.args[0])

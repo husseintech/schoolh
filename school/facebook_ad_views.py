@@ -25,6 +25,16 @@ def _is_school_admin(user):
         return False
 
 
+def configured_page():
+    """School page fixed in the hosting settings, so every school admin can publish to it."""
+    page_id = os.getenv("META_PAGE_ID", "").strip()
+    token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
+    if not page_id or not token:
+        return None
+    name = os.getenv("META_PAGE_NAME", "").strip() or "صفحة المدرسة"
+    return {"id": page_id, "name": name, "access_token": token}
+
+
 @login_required
 @require_GET
 def facebook_connect(request):
@@ -143,7 +153,7 @@ def facebook_publish_announcement(request):
     if os.getenv("META_PUBLISH_ENABLED", "false").strip().lower() != "true":
         messages.error(request, "النشر المباشر غير مفعّل بعد. فعّله فقط بعد اختبار الربط والصلاحيات.")
         return redirect("school_ad_studio")
-    page = request.session.get("meta_selected_page") or {}
+    page = configured_page() or request.session.get("meta_selected_page") or {}
     page_id, page_token = page.get("id"), page.get("access_token")
     if not page_id or not page_token:
         messages.error(request, "اربط صفحة المدرسة واخترها أولًا.")

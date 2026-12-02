@@ -48,7 +48,7 @@
 <p style="font-size:13px;line-height:1.8;margin-top:0">اربط حسابك الإداري لاختيار صفحة المدرسة. لن يتم نشر أي منشور من هذه الخطوة.</p>
 {% if meta_configured %}<a class="button primary" href="{% url 'facebook_connect' %}">ربط حساب فيسبوك</a>{% else %}<p style="color:#8a5a00;font-size:13px">يلزم إضافة META_APP_ID وMETA_APP_SECRET في إعدادات الاستضافة أولًا.</p>{% endif %}
 {% endif %}
-{% if meta_selected_page.name %}<form method="post" action="{% url 'facebook_disconnect' %}" style="margin-top:12px">{% csrf_token %}<button class="secondary" type="submit">فصل الربط من هذه الجلسة</button></form>{% endif %}
+{% if meta_selected_page.name and not meta_page_fixed %}<form method="post" action="{% url 'facebook_disconnect' %}" style="margin-top:12px">{% csrf_token %}<button class="secondary" type="submit">فصل الربط من هذه الجلسة</button></form>{% endif %}
 </div>
 </section>
 </div>
