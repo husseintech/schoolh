@@ -1,0 +1,204 @@
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const cfg = $('studio').dataset;
+  const text = $('adText'), title = $('adTitle'), theme = $('theme'), size = $('size');
+  const canvas = $('poster'), ctx = canvas.getContext('2d');
+  const SIZES = { portrait: [1080, 1350], square: [1080, 1080], story: [1080, 1920] };
+  const THEMES = {
+    honor:    { name: 'تهنئة وتفوق', title: 'تهنئة وتقدير', bg: ['#14532d', '#052e1b'], accent: '#f6d27a', ink: '#ffffff', card: 'rgba(255,255,255,.09)' },
+    parents:  { name: 'أولياء الأمور', title: 'دعوة لأولياء الأمور الكرام', bg: ['#0f766e', '#083f46'], accent: '#ffd88a', ink: '#ffffff', card: 'rgba(255,255,255,.10)' },
+    exams:    { name: 'امتحانات', title: 'تنويه بخصوص الامتحانات', bg: ['#312e81', '#14123f'], accent: '#a5f3fc', ink: '#ffffff', card: 'rgba(255,255,255,.09)' },
+    activity: { name: 'نشاط وفعالية', title: 'ندعوكم لمشاركتنا', bg: ['#c2410c', '#6b1d12'], accent: '#fde68a', ink: '#ffffff', card: 'rgba(255,255,255,.12)' },
+    national: { name: 'مناسبة وطنية', title: 'في ذكرى وطنية غالية', bg: ['#1f2421', '#0b0d0c'], accent: '#ffffff', ink: '#ffffff', card: 'rgba(255,255,255,.08)', flag: true },
+    religious:{ name: 'مناسبة دينية', title: 'تهنئة مباركة', bg: ['#4c1d57', '#1e0b2b'], accent: '#f3cf7a', ink: '#ffffff', card: 'rgba(255,255,255,.08)' },
+    general:  { name: 'إعلان مدرسي', title: 'إعلان مهم', bg: ['#fffdf7', '#e6eefb'], accent: '#1556a5', ink: '#10264a', card: 'rgba(255,255,255,.80)' }
+  };
+  // الترتيب مهم: أول تطابق هو المعتمد
+  const RULES = [
+    ['parents', /أولياء|اولياء|الأهالي|الاهالي|مجلس الآباء/],
+    ['exams', /امتحان|اختبار/],
+    ['religious', /رمضان|عيد الفطر|عيد الأضحى|عيد الاضحى|المولد|الهجرة|الإسراء|الاسراء|الحج/],
+    ['national', /وطني|الاستقلال|الأرض|الارض|الأسير|الاسير|الشهيد|النكبة|العلم الفلسطيني/],
+    ['honor', /تهنئ|نهنئ|تبارك|نبارك|مبارك|تكريم|المتفوق|فوز|المركز الأول/],
+    ['activity', /نشاط|فعالية|رحلة|مسابقة|بطولة|معرض|يوم مفتوح|ورشة|احتفال/]
+  ];
+  let background = null, logo = null, titleEdited = false;
+
+  const detect = (s) => (RULES.find(([, re]) => re.test(s)) || ['general'])[0];
+  const currentKey = () => (theme.value === 'auto' ? detect(text.value + ' ' + title.value) : theme.value);
+
+  function compose() {
+    const raw = text.value.trim();
+    const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    let body = raw, auto = THEMES[currentKey()].title;
+    // سطر أول قصير يليه نص: يعتبر عنواناً
+    if (lines.length > 1 && lines[0].length <= 45) { auto = lines[0]; body = lines.slice(1).join('\n'); }
+    if (!titleEdited) title.value = raw ? auto : '';
+    else if (lines.length > 1 && lines[0] === title.value.trim()) body = lines.slice(1).join('\n');
+    return { title: title.value.trim(), body };
+  }
+
+  function wrap(s, maxWidth) {
+    const out = [];
+    s.split('\n').forEach((para) => {
+      let line = '';
+      para.split(/\s+/).filter(Boolean).forEach((word) => {
+        const next = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(next).width > maxWidth) { out.push(line); line = word; } else line = next;
+      });
+      if (line) out.push(line);
+    });
+    return out;
+  }
+
+  // يصغّر الخط حتى يتسع النص كاملاً، دون قص أي كلمة
+  function fit(s, family, weight, start, maxWidth, maxHeight, ratio) {
+    for (let px = start; ; px -= 2) {
+      ctx.font = `${weight} ${px}px ${family}`;
+      const lines = wrap(s, maxWidth);
+      const widest = Math.max(0, ...lines.map((l) => ctx.measureText(l).width));
+      const height = lines.length * px * ratio;
+      if ((height <= maxHeight && widest <= maxWidth) || px <= 14) return { px, lines, height, font: ctx.font, step: px * ratio };
+    }
+  }
+
+  function star(x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI / 8) * i, d = i % 2 ? r * 0.76 : r;
+      ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function render() {
+    const content = compose(), key = currentKey(), t = THEMES[key];
+    const [W, H] = SIZES[size.value];
+    canvas.width = W; canvas.height = H;
+    ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
+    g.addColorStop(0, t.bg[0]); g.addColorStop(1, t.bg[1]);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (background) {
+      const k = Math.max(W / background.width, H / background.height);
+      ctx.drawImage(background, (W - background.width * k) / 2, (H - background.height * k) / 2, background.width * k, background.height * k);
+      ctx.globalAlpha = 0.72; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    }
+    // زخرفة نجمية في الزوايا
+    ctx.save(); ctx.strokeStyle = t.accent; ctx.lineWidth = 3;
+    [[0, 0], [W, 0], [0, H], [W, H]].forEach(([x, y]) => {
+      [90, 150, 215, 285].forEach((r, i) => { ctx.globalAlpha = 0.26 - i * 0.05; star(x, y, r); ctx.stroke(); });
+    });
+    ctx.restore();
+    ctx.strokeStyle = t.accent; ctx.lineWidth = 4; roundRect(34, 34, W - 68, H - 68, 28); ctx.stroke();
+    ctx.globalAlpha = 0.4; ctx.lineWidth = 2; roundRect(48, 48, W - 96, H - 96, 20); ctx.stroke(); ctx.globalAlpha = 1;
+    if (t.flag) ['#000000', '#ffffff', '#149954'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(50, 50 + i * 14, W - 100, 14); });
+    if (t.flag) { ctx.fillStyle = '#e4312b'; ctx.beginPath(); ctx.moveTo(W - 50, 50); ctx.lineTo(W - 190, 71); ctx.lineTo(W - 50, 92); ctx.fill(); }
+
+    // الشعار واسم المدرسة
+    const cy = 190;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2, cy, 92, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = t.accent; ctx.lineWidth = 6; ctx.stroke();
+    if (logo) {
+      const k = 150 / Math.max(logo.width, logo.height);
+      ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy, 86, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(logo, W / 2 - (logo.width * k) / 2, cy - (logo.height * k) / 2, logo.width * k, logo.height * k);
+      ctx.restore();
+    } else { ctx.fillStyle = t.bg[1] === '#e6eefb' ? t.accent : t.bg[0]; star(W / 2, cy, 54); ctx.fill(); }
+    ctx.fillStyle = t.ink; ctx.font = '700 38px "Readex Pro", Tahoma'; ctx.fillText(cfg.school, W / 2, 330, W - 200);
+
+    const footerY = H - 120;
+    const head = fit(content.title || 'عنوان الإعلان', '"Aref Ruqaa", "Amiri", serif', '700', 92, W - 190, H * 0.2, 1.4);
+    let y = 400;
+    ctx.fillStyle = t.accent; ctx.font = head.font;
+    head.lines.forEach((l, i) => ctx.fillText(l, W / 2, y + head.step * (i + 0.5)));
+    y += head.height + 24;
+    ctx.fillRect(W / 2 - 150, y, 110, 4); ctx.fillRect(W / 2 + 40, y, 110, 4); star(W / 2, y + 2, 16); ctx.fill();
+    y += 38;
+    const room = footerY - 55 - y;
+    const copy = fit(content.body || 'اكتب نص الإعلان ليظهر هنا', '"Tajawal", Tahoma', '700', 52, W - 250, room - 70, 1.75);
+    const boxH = Math.min(room, copy.height + 90), boxY = y + (room - boxH) / 2;
+    ctx.fillStyle = t.card; roundRect(80, boxY, W - 160, boxH, 30); ctx.fill();
+    ctx.fillStyle = t.ink; ctx.font = copy.font;
+    copy.lines.forEach((l, i) => ctx.fillText(l, W / 2, boxY + (boxH - copy.height) / 2 + copy.step * (i + 0.5)));
+    ctx.fillStyle = t.accent; ctx.font = '700 32px "Tajawal", Tahoma'; ctx.fillText(cfg.motto, W / 2, footerY + 20, W - 200);
+    $('detected').textContent = t.name;
+  }
+
+  const loadImage = (src) => new Promise((resolve, reject) => {
+    const im = new Image(); im.onload = () => resolve(im); im.onerror = reject; im.src = src;
+  });
+
+  // صورة PNG لا تتجاوز حد النشر في الخادم
+  function exportPng(limit) {
+    render();
+    let scale = 1, url = canvas.toDataURL('image/png');
+    while ((url.length * 3) / 4 > limit && scale > 0.45) {
+      scale -= 0.08;
+      const c = document.createElement('canvas');
+      c.width = Math.round(canvas.width * scale); c.height = Math.round(canvas.height * scale);
+      c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+      url = c.toDataURL('image/png');
+    }
+    return url;
+  }
+
+  const postText = () => { const c = compose(); return (c.title + '\n\n' + c.body).slice(0, 2000); };
+  const save = () => { try { localStorage.setItem('adDraft', JSON.stringify({ t: text.value, h: titleEdited ? title.value : '', th: theme.value, s: size.value })); } catch (e) {} };
+  const changed = () => { render(); save(); };
+
+  try {
+    const d = JSON.parse(localStorage.getItem('adDraft') || 'null');
+    if (d) { text.value = d.t || ''; if (d.h) { title.value = d.h; titleEdited = true; } theme.value = d.th || 'auto'; size.value = d.s || 'portrait'; }
+  } catch (e) {}
+
+  text.addEventListener('input', changed);
+  title.addEventListener('input', () => { titleEdited = title.value.trim() !== ''; changed(); });
+  theme.addEventListener('change', changed);
+  size.addEventListener('change', changed);
+  $('download').addEventListener('click', () => {
+    if (!text.value.trim()) { text.focus(); return; }
+    const a = document.createElement('a'); a.download = 'school-announcement.png'; a.href = exportPng(8e6); a.click();
+  });
+  $('clear').addEventListener('click', () => { text.value = ''; title.value = ''; titleEdited = false; theme.value = 'auto'; background = null; changed(); text.focus(); });
+  $('aiBackground').addEventListener('click', async (event) => {
+    const button = event.currentTarget, status = $('aiStatus');
+    button.disabled = true; status.textContent = 'يجري إنشاء الخلفية، قد يستغرق ذلك دقيقة…';
+    try {
+      const response = await fetch(cfg.backgroundUrl, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+        body: new URLSearchParams({ kind: THEMES[currentKey()].name, palette: currentKey() === 'general' ? 'light' : 'blue' })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'تعذر توليد الخلفية.');
+      background = await loadImage(result.image_data); render(); status.textContent = 'تمت إضافة الخلفية.';
+    } catch (error) { status.textContent = error.message || 'تعذر توليد الخلفية.'; }
+    finally { button.disabled = false; }
+  });
+
+  const publishForm = $('publishForm');
+  if (publishForm) publishForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!text.value.trim()) { text.focus(); return; }
+    if (!window.confirm('هل راجعت الإعلان وتريد نشره الآن على صفحة المدرسة؟')) return;
+    $('publishImageData').value = exportPng(1.4 * 1024 * 1024);
+    $('publishMessage').value = postText();
+    $('confirmPublish').value = 'yes';
+    $('publishButton').disabled = true;
+    publishForm.submit();
+  });
+
+  render();
+  if (document.fonts) Promise.all(['700 60px "Aref Ruqaa"', '700 40px "Tajawal"', '700 38px "Readex Pro"'].map((f) => document.fonts.load(f, 'مدرسة abc 123'))).then(render, render);
+  if (cfg.logoUrl) loadImage(cfg.logoUrl).then((im) => { logo = im; render(); }, () => {});
+})();
