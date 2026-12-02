@@ -52,6 +52,7 @@ class Profile(models.Model):
 # Default permissions by role
 DEFAULT_PERMISSIONS = {
     'admin': {
+        'ad_studio': ['view', 'publish'],
         'registers': ['view', 'add', 'edit', 'delete', 'print'],
         'library_register': ['view', 'add', 'edit', 'delete', 'print'],
         'science_lab_register': ['view', 'add', 'edit', 'delete', 'print'],

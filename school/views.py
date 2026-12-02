@@ -110,11 +110,11 @@ def sort_by_student_name(items):
         x.student_id or 0,
     ))
 
-MODULE_KEYS = ['registers', 'library_register', 'science_lab_register', 'computer_lab_register', 'students', 'teachers', 'social_committee', 'classes', 'subjects', 'announcements', 'agenda', 'leaves', 'levels', 'exams', 'messages', 'reports', 'settings', 'notes', 'discipline', 'lateness', 'meetings', 'supervisor_visits', 'inspection_visits', 'visit_program', 'absence', 'schedule', 'survey', 'certificates', 'guardians', 'nominations', 'incoming', 'outgoing', 'teacher_followup', 'reciprocal_visits', 'no_objection', 'wardens', 'open_learning', 'school_radio', 'curriculum_assistant', 'health_committee', 'exam_writer']
+MODULE_KEYS = ['registers', 'library_register', 'science_lab_register', 'computer_lab_register', 'students', 'teachers', 'social_committee', 'classes', 'subjects', 'announcements', 'agenda', 'leaves', 'levels', 'exams', 'messages', 'reports', 'settings', 'notes', 'discipline', 'lateness', 'meetings', 'supervisor_visits', 'inspection_visits', 'visit_program', 'absence', 'schedule', 'survey', 'certificates', 'guardians', 'nominations', 'incoming', 'outgoing', 'teacher_followup', 'reciprocal_visits', 'no_objection', 'wardens', 'open_learning', 'school_radio', 'curriculum_assistant', 'health_committee', 'exam_writer', 'ad_studio']
 ACTION_KEYS = [
     'view', 'add', 'edit', 'delete', 'import', 'export', 'print', 'notes',
     'complete', 'send', 'review', 'monitor', 'generate', 'manage_constraints',
-    'manage_settings', 'whatsapp', 'accounts', 'links',
+    'manage_settings', 'whatsapp', 'accounts', 'links', 'publish',
 ]
 MODULE_LABELS = {
     'registers': 'السجلات المدرسية (القسم العام)',
@@ -158,6 +158,7 @@ MODULE_LABELS = {
     'curriculum_assistant': 'إدارة مساعد المنهاج',
     'health_committee': 'اللجنة الصحية المدرسية',
     'exam_writer': 'كتابة الاختبارات',
+    'ad_studio': 'استوديو الإعلانات المدرسية',
 }
 ACTION_LABELS = {
     'view': 'عرض',
@@ -178,6 +179,7 @@ ACTION_LABELS = {
     'whatsapp': 'واتساب',
     'accounts': 'الحسابات',
     'links': 'الروابط',
+    'publish': 'النشر على فيسبوك',
 }
 
 
