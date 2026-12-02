@@ -1,0 +1,28 @@
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from school.models import Profile
+
+
+class AdStudioTests(TestCase):
+    def _login(self, role):
+        user = User.objects.create_user(username=f"u_{role}", password="test-pass-123")
+        Profile.objects.update_or_create(user=user, defaults={"role": role})
+        self.client.force_login(User.objects.get(pk=user.pk))
+
+    def test_admin_sees_text_to_poster_studio(self):
+        self._login("admin")
+        response = self.client.get(reverse("school_ad_studio"))
+        self.assertContains(response, 'id="adText"')
+        self.assertContains(response, "school/js/ad_studio.js")
+        self.assertNotContains(response, 'id="publishForm"')
+
+    def test_other_roles_are_refused(self):
+        self._login("teacher")
+        self.assertEqual(self.client.get(reverse("school_ad_studio")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("ad_studio_logo")).status_code, 403)
+
+    def test_logo_missing_returns_404(self):
+        self._login("admin")
+        self.assertEqual(self.client.get(reverse("ad_studio_logo")).status_code, 404)

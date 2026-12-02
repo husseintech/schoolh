@@ -1,30 +1,34 @@
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import render
 from django.conf import settings
 import os
 
+import requests
+
+from .models import SchoolInfo
+
+MAX_LOGO_BYTES = 3 * 1024 * 1024
+LOGO_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
+
+
+def _is_admin(user):
+    try:
+        return user.profile.role == "admin"
+    except Exception:
+        return False
+
 
 @login_required
 def school_ad_studio(request):
-    """Safe first-stage ad studio: preview only; no image API or Facebook publishing."""
-    try:
-        profile = request.user.profile
-    except Exception:
-        profile = None
-    if getattr(profile, "role", "") != "admin":
+    """Text-to-poster ad studio. Publishing is handled by facebook_ad_views."""
+    if not _is_admin(request.user):
         return HttpResponseForbidden("ليس لديك صلاحية الوصول إلى استوديو الإعلانات.")
+    info = SchoolInfo.objects.first()
     defaults = {
-        "kind": "تهنئة وتفوق",
-        "title": "تهنئة للطلبة المتفوقين",
-        "body": "تبارك مدرسة المنصور الأساسية لطلبتها المتفوقين، وتتمنى لهم مزيدًا من النجاح والتميز.",
-        "palette": "blue",
+        "school_name": (info.name_ar if info else "") or "مدرسة المنصور الأساسية",
+        "has_logo": bool(info and info.school_logo),
     }
-    if request.method == "POST":
-        defaults["kind"] = request.POST.get("kind", defaults["kind"])[:80]
-        defaults["title"] = request.POST.get("title", defaults["title"])[:160]
-        defaults["body"] = request.POST.get("body", defaults["body"])[:1200]
-        defaults["palette"] = request.POST.get("palette", "blue")
     defaults["meta_pages"] = [
         {"id": page.get("id"), "name": page.get("name")}
         for page in request.session.get("meta_pages", [])
@@ -38,3 +42,26 @@ def school_ad_studio(request):
         and getattr(settings, "META_OAUTH_REDIRECT_URI", "")
     )
     return render(request, "school/ad_studio.html", defaults)
+
+
+@login_required
+def ad_studio_logo(request):
+    """Serve the saved school logo from our origin so the poster canvas stays exportable."""
+    if not _is_admin(request.user):
+        return HttpResponseForbidden("ليس لديك صلاحية الوصول.")
+    info = SchoolInfo.objects.first()
+    url = (info.school_logo or "") if info else ""
+    if not url.startswith("https://"):
+        raise Http404
+    try:
+        with requests.get(url, timeout=10, stream=True) as response:
+            response.raise_for_status()
+            content_type = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            data = response.raw.read(MAX_LOGO_BYTES + 1, decode_content=True)
+    except requests.RequestException:
+        raise Http404
+    if content_type not in LOGO_TYPES or len(data) > MAX_LOGO_BYTES:
+        raise Http404
+    result = HttpResponse(data, content_type=content_type)
+    result["Cache-Control"] = "private, max-age=3600"
+    return result
