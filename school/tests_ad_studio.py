@@ -18,7 +18,7 @@ class AdStudioTests(TestCase):
         self._login("admin")
         response = self.client.get(reverse("school_ad_studio"))
         self.assertContains(response, 'id="noticeText"')
-        self.assertContains(response, "school/js/ad_studio.js")
+        self.assertContains(response, "school/js/notice_studio.js")
         self.assertNotContains(response, 'id="publishForm"')
 
     def test_other_roles_are_refused(self):
