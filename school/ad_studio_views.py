@@ -3,6 +3,7 @@ from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import render
 from django.conf import settings
 import os
+import re
 
 import requests
 
@@ -49,6 +50,14 @@ def school_ad_studio(request):
     return render(request, "school/ad_studio.html", defaults)
 
 
+def _direct_image_url(url):
+    """A GitHub file page link redirects through github.com; fetch the raw file directly."""
+    match = re.match(r"https://github\.com/([^/]+)/([^/]+)/blob/([^?#]+)", url)
+    if match:
+        return "https://raw.githubusercontent.com/%s/%s/%s" % match.groups()
+    return url
+
+
 @login_required
 def ad_studio_logo(request):
     """Serve the saved school logo from our origin so the poster canvas stays exportable."""
@@ -58,6 +67,7 @@ def ad_studio_logo(request):
     url = (info.school_logo or "") if info else ""
     if not url.startswith("https://"):
         raise Http404
+    url = _direct_image_url(url)
     try:
         with requests.get(url, timeout=10, stream=True) as response:
             response.raise_for_status()
