@@ -2,7 +2,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const cfg = $('studio').dataset;
-  const text = $('adText'), title = $('adTitle'), theme = $('theme'), size = $('size');
+  const text = $('noticeText'), title = $('noticeTitle'), theme = $('theme'), size = $('size');
   const canvas = $('poster'), ctx = canvas.getContext('2d');
   const SIZES = { portrait: [1080, 1350], square: [1080, 1080], story: [1080, 1920] };
   const THEMES = {
