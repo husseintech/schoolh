@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import TemplateView
 from . import views, certificate_views
 from . import visit_drive_views
 from . import student_assistant_views
@@ -13,6 +14,7 @@ from . import kindergarten_visit_views
 from . import support_education_views
 
 urlpatterns = [
+    path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
     path('', views.home, name='home'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),

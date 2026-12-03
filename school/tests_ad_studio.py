@@ -92,3 +92,9 @@ class AdStudioTests(TestCase):
 
     def _grant_none(self):
         UserPermission.objects.filter(user__username="u_teacher").update(permissions={"ad_studio": []})
+
+
+class PrivacyPageTests(TestCase):
+    def test_public_without_login(self):
+        response = self.client.get("/privacy/")
+        self.assertContains(response, "SchoolHH Ads")
