@@ -24,6 +24,7 @@
     ['activity', /نشاط|فعالية|رحلة|مسابقة|بطولة|معرض|يوم مفتوح|ورشة|احتفال/]
   ];
   let background = null, logo = null, titleEdited = false;
+  const schoolName = /^\s*مدرسة/.test(cfg.school) ? cfg.school.trim() : 'مدرسة ' + cfg.school.trim();
 
   const detect = (s) => (RULES.find(([, re]) => re.test(s)) || ['general'])[0];
   const currentKey = () => (theme.value === 'auto' ? detect(text.value + ' ' + title.value) : theme.value);
@@ -128,7 +129,7 @@
       ctx.restore();
     } else { ctx.fillStyle = t.bg[1] === '#e6eefb' ? t.accent : t.bg[0]; star(W / 2, cy, 40); ctx.fill(); }
     const nameY = cy + lr + 40;
-    const school = fit(cfg.school, '"Tajawal", Tahoma', '800', 44, W - 180, 66, 1.35);
+    const school = fit(schoolName, '"Tajawal", Tahoma', '800', 44, W - 180, 66, 1.35);
     ctx.fillStyle = t.ink; ctx.font = school.font; ctx.fillText(school.lines.join(' '), W / 2, nameY);
 
     // العنوان داخل شريط بلون مميز
