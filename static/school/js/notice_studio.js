@@ -63,6 +63,19 @@
     }
   }
 
+  // يوازن طول الأسطر حتى لا تبقى كلمة وحيدة في السطر الأخير
+  function balance(s, block, maxWidth) {
+    ctx.font = block.font;
+    if (block.lines.length < 2 || s.includes('\n')) return block.lines;
+    let best = block.lines;
+    for (let w = maxWidth - 20; w > maxWidth * 0.55; w -= 20) {
+      const lines = wrap(s, w);
+      if (lines.length !== block.lines.length || lines.some((l) => ctx.measureText(l).width > w)) break;
+      best = lines;
+    }
+    return best;
+  }
+
   function star(x, y, r) {
     ctx.beginPath();
     for (let i = 0; i < 16; i++) {
@@ -104,34 +117,55 @@
     if (t.flag) ['#000000', '#ffffff', '#149954'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(50, 50 + i * 14, W - 100, 14); });
     if (t.flag) { ctx.fillStyle = '#e4312b'; ctx.beginPath(); ctx.moveTo(W - 50, 50); ctx.lineTo(W - 190, 71); ctx.lineTo(W - 50, 92); ctx.fill(); }
 
-    // الشعار واسم المدرسة
-    const cy = 190;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2, cy, 92, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = t.accent; ctx.lineWidth = 6; ctx.stroke();
+    // الترويسة: شعار صغير في الأعلى وتحته اسم المدرسة
+    const cy = t.flag ? 168 : 138, lr = 68;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2, cy, lr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = t.accent; ctx.lineWidth = 5; ctx.stroke();
     if (logo) {
-      const k = 150 / Math.max(logo.width, logo.height);
-      ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy, 86, 0, Math.PI * 2); ctx.clip();
+      const k = (lr * 1.65) / Math.max(logo.width, logo.height);
+      ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy, lr - 5, 0, Math.PI * 2); ctx.clip();
       ctx.drawImage(logo, W / 2 - (logo.width * k) / 2, cy - (logo.height * k) / 2, logo.width * k, logo.height * k);
       ctx.restore();
-    } else { ctx.fillStyle = t.bg[1] === '#e6eefb' ? t.accent : t.bg[0]; star(W / 2, cy, 54); ctx.fill(); }
-    ctx.fillStyle = t.ink; ctx.font = '700 38px "Readex Pro", Tahoma'; ctx.fillText(cfg.school, W / 2, 330, W - 200);
+    } else { ctx.fillStyle = t.bg[1] === '#e6eefb' ? t.accent : t.bg[0]; star(W / 2, cy, 40); ctx.fill(); }
+    const nameY = cy + lr + 40;
+    const school = fit(cfg.school, '"Tajawal", Tahoma', '800', 44, W - 180, 66, 1.35);
+    ctx.fillStyle = t.ink; ctx.font = school.font; ctx.fillText(school.lines.join(' '), W / 2, nameY);
 
-    const footerY = H - 120;
-    const head = fit(content.title || 'عنوان الإعلان', '"Aref Ruqaa", "Amiri", serif', '700', 92, W - 190, H * 0.2, 1.4);
-    let y = 400;
-    ctx.fillStyle = t.accent; ctx.font = head.font;
-    head.lines.forEach((l, i) => ctx.fillText(l, W / 2, y + head.step * (i + 0.5)));
-    y += head.height + 24;
-    ctx.fillRect(W / 2 - 150, y, 110, 4); ctx.fillRect(W / 2 + 40, y, 110, 4); star(W / 2, y + 2, 16); ctx.fill();
-    y += 38;
-    const room = footerY - 55 - y;
-    const copy = fit(content.body || 'اكتب نص الإعلان ليظهر هنا', '"Tajawal", Tahoma', '700', 52, W - 250, room - 70, 1.75);
-    const boxH = Math.min(room, copy.height + 90), boxY = y + (room - boxH) / 2;
-    ctx.fillStyle = t.card; roundRect(80, boxY, W - 160, boxH, 30); ctx.fill();
-    ctx.fillStyle = t.ink; ctx.font = copy.font;
-    copy.lines.forEach((l, i) => ctx.fillText(l, W / 2, boxY + (boxH - copy.height) / 2 + copy.step * (i + 0.5)));
-    ctx.fillStyle = t.accent; ctx.font = '700 32px "Tajawal", Tahoma'; ctx.fillText(cfg.motto, W / 2, footerY + 20, W - 200);
+    // العنوان داخل شريط بلون مميز
+    const footerTop = H - 128;
+    const heading = content.title || 'عنوان الإعلان';
+    let head = fit(heading, '"Tajawal", Tahoma', '800', 80, W - 200, H * 0.17, 1.35);
+    const single = fit(heading, '"Tajawal", Tahoma', '800', 80, W - 200, 80 * 1.35, 1.35);
+    if (single.lines.length === 1 && single.px >= 58) head = single;
+    head.lines = balance(heading, head, W - 200);
+    let y = nameY + 48;
+    const bandH = head.height + 34;
+    ctx.fillStyle = t.accent; roundRect(70, y, W - 140, bandH, 26); ctx.fill();
+    ctx.fillStyle = t.bg[1] === '#e6eefb' ? '#ffffff' : t.bg[1]; ctx.font = head.font;
+    head.lines.forEach((l, i) => ctx.fillText(l, W / 2, y + 17 + head.step * (i + 0.5)));
+    y += bandH + 26;
+
+    // نص الإعلان: يأخذ كل المساحة المتبقية وبأكبر خط يتسع لها
+    const boxH = footerTop - 18 - y, boxX = 64, boxW = W - 128;
+    ctx.fillStyle = t.card; roundRect(boxX, y, boxW, boxH, 30); ctx.fill();
+    const body = content.body || 'اكتب نص الإعلان ليظهر هنا';
+    const biggest = size.value === 'story' ? 124 : 112;
+    let copy = fit(body, '"Tajawal", Tahoma', '700', biggest, boxW - 72, boxH - 48, 1.55);
+    if (copy.px < 40) copy = fit(body, '"Tajawal", Tahoma', '700', biggest, boxW - 56, boxH - 28, 1.35);
+    copy.lines = balance(body, copy, boxW - 72);
+    const alignRight = copy.lines.length > 7;
+    ctx.fillStyle = t.ink; ctx.font = copy.font; ctx.textAlign = alignRight ? 'right' : 'center';
+    const textX = alignRight ? boxX + boxW - 36 : W / 2;
+    copy.lines.forEach((l, i) => ctx.fillText(l, textX, y + (boxH - copy.height) / 2 + copy.step * (i + 0.5)));
+
+    // التذييل: التوقيع يسارا والشعار اللفظي يمينا
+    ctx.fillStyle = t.accent; ctx.globalAlpha = 0.55; ctx.fillRect(80, footerTop, W - 160, 2); ctx.globalAlpha = 1;
+    const footY = footerTop + 44;
+    ctx.textAlign = 'left'; ctx.fillStyle = t.ink; ctx.font = '800 32px "Tajawal", Tahoma'; ctx.fillText(cfg.signature, 82, footY, W * 0.56);
+    ctx.textAlign = 'right'; ctx.fillStyle = t.accent; ctx.font = '700 28px "Tajawal", Tahoma'; ctx.fillText(cfg.motto, W - 82, footY, W * 0.32);
+    ctx.textAlign = 'center';
     $('detected').textContent = t.name;
+    $('fitHint').textContent = copy.px < 30 ? 'النص طويل وسيظهر بخط صغير: اختصره أو اختر مقاس «قصة».' : '';
   }
 
   const loadImage = (src) => new Promise((resolve, reject) => {
@@ -241,6 +275,6 @@
   }
 
   render();
-  if (document.fonts) Promise.all(['700 60px "Aref Ruqaa"', '700 40px "Tajawal"', '700 38px "Readex Pro"'].map((f) => document.fonts.load(f, 'مدرسة abc 123'))).then(render, render);
+  if (document.fonts) Promise.all(['700 40px "Tajawal"', '800 40px "Tajawal"'].map((f) => document.fonts.load(f, 'مدرسة abc 123'))).then(render, render);
   if (cfg.logoUrl) loadImage(cfg.logoUrl).then((im) => { logo = im; render(); }, () => {});
 })();

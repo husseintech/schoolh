@@ -10,7 +10,7 @@
 </head>
 <body>
 <header><div><h1>استوديو الإعلانات المدرسية</h1><p>اكتب النص، والمنصة تصمم الإعلان وتنشره</p></div><a href="/dashboard/">العودة للوحة التحكم</a></header>
-<main id="studio" data-school="{{ school_name }}" data-motto="معًا نحو النجاح والتميز" data-logo-url="{% if has_logo %}{% url 'ad_studio_logo' %}{% endif %}" data-background-url="{% url 'generate_ad_background' %}">
+<main id="studio" data-school="{{ school_name }}" data-motto="معًا نحو النجاح والتميز" data-signature="إدارة المدرسة - اللجنة الإعلامية" data-logo-url="{% if has_logo %}{% url 'ad_studio_logo' %}{% endif %}" data-background-url="{% url 'generate_ad_background' %}">
 {% for message in messages %}<div class="message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
 <div>
 <section class="panel">
@@ -18,6 +18,7 @@
 {% csrf_token %}
 <textarea id="noticeText" maxlength="1200" aria-label="نص الإعلان" placeholder="مثال: ندعو أولياء الأمور الكرام لحضور اجتماع يوم الأحد الساعة العاشرة صباحًا في مكتبة المدرسة."></textarea>
 <p class="hint">التصميم المختار: <span class="chip" id="detected"></span></p>
+<p class="hint" id="fitHint" role="status" style="color:#8a5a00"></p>
 <label for="noticeTitle">العنوان (يُقترح تلقائيًا ويمكنك تعديله)</label><input id="noticeTitle" maxlength="160">
 <div class="row">
 <div><label for="theme">التصميم</label><select id="theme"><option value="auto">تلقائي حسب النص</option><option value="honor">تهنئة وتفوق</option><option value="parents">أولياء الأمور</option><option value="exams">امتحانات</option><option value="activity">نشاط وفعالية</option><option value="national">مناسبة وطنية</option><option value="religious">مناسبة دينية</option><option value="general">إعلان مدرسي (فاتح)</option></select></div>
@@ -59,5 +60,5 @@
 </div>
 <section class="panel preview"><canvas id="poster" width="1080" height="1350" aria-label="معاينة الإعلان"></canvas></section>
 </main>
-<script src="{% static 'school/js/notice_studio.js' %}?v=5"></script>
+<script src="{% static 'school/js/notice_studio.js' %}?v=6"></script>
 </body></html>
