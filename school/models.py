@@ -1886,6 +1886,12 @@ class SupportLessonAssignment(models.Model):
         verbose_name = 'تكليف تعليم مساند'
         verbose_name_plural = 'تكليفات التعليم المساند'
 
+    @property
+    def is_support_entry(self):
+        """متابعة أدخلها المعلم المساند مباشرة دون إدخال من المعلم الأصيل."""
+        profile = getattr(self.original_teacher.user, 'profile', None)
+        return getattr(profile, 'role', '') == 'support_teacher'
+
 
 class SupportLessonExecution(models.Model):
     assignment = models.ForeignKey(SupportLessonAssignment, on_delete=models.PROTECT, related_name='executions', verbose_name='التكليف')

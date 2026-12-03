@@ -5,6 +5,7 @@ import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
@@ -251,13 +252,45 @@ def support_dashboard(request):
         if selected and selected_subject:
             assignment = SupportLessonAssignment.objects.filter(
                 class_obj=selected, subject=selected_subject
+            ).exclude(
+                # إدخالات المساند المستقلة لا تحجب آخر متابعة للمعلم الأصيل
+                original_teacher__user__profile__role='support_teacher'
             ).select_related('original_teacher', 'subject', 'class_obj').order_by(
                 '-assignment_date', '-created_at', '-id'
             ).first()
+        independent_data = {}
         executions = SupportLessonExecution.objects.filter(
             support_teacher=teacher
-        ).select_related('assignment__class_obj', 'assignment__subject', 'assignment__original_teacher')
-        if request.method == 'POST':
+        ).select_related('assignment__class_obj', 'assignment__subject',
+                         'assignment__original_teacher__user__profile')
+        if request.method == 'POST' and request.POST.get('action') == 'independent':
+            class_id = request.POST.get('class_id', '')
+            new_subject_id = request.POST.get('subject_id', '')
+            title = request.POST.get('lesson_title', '').strip()
+            notes = request.POST.get('notes', '').strip()
+            if not (class_id.isdecimal() and new_subject_id.isdecimal() and title and notes):
+                messages.error(request, 'يرجى اختيار الصف والمادة وكتابة اسم الدرس وآلية المتابعة')
+                independent_data = request.POST
+            elif len(title) > 250:
+                messages.error(request, 'اسم الدرس طويل جداً (الحد 250 حرفاً)')
+                independent_data = request.POST
+            else:
+                class_obj = get_object_or_404(classes, pk=class_id)
+                subject = get_object_or_404(subjects, pk=new_subject_id)
+                with transaction.atomic():
+                    # صاحب الإدخال هو المعلم المساند نفسه، فلا يُنسب شيء للمعلم الأصيل
+                    own = SupportLessonAssignment.objects.create(
+                        class_obj=class_obj, subject=subject, original_teacher=teacher,
+                        assignment_date=timezone.localdate(),
+                        lesson_title=title, required_work='',
+                    )
+                    SupportLessonExecution.objects.create(
+                        assignment=own, support_teacher=teacher,
+                        execution_date=timezone.localdate(), notes=notes,
+                    )
+                messages.success(request, 'تم حفظ متابعتك للصف والدرس')
+                return redirect('support_dashboard')
+        elif request.method == 'POST':
             target = get_object_or_404(
                 SupportLessonAssignment.objects.select_related('class_obj', 'subject'),
                 pk=request.POST.get('assignment_id')
@@ -280,6 +313,7 @@ def support_dashboard(request):
             'classes': classes, 'subjects': subjects, 'selected_class': selected,
             'selected_subject': selected_subject, 'assignment': assignment,
             'executions': executions, 'today': timezone.localdate(),
+            'independent_data': independent_data,
         })
     if _role(request.user) not in ('admin', 'vice_principal', 'secretary'):
         messages.error(request, 'ليس لديك صلاحية')
@@ -293,7 +327,7 @@ def support_reports(request):
         messages.error(request, 'ليس لديك صلاحية لعرض التقارير')
         return redirect('dashboard')
     qs = SupportLessonAssignment.objects.select_related(
-        'class_obj', 'subject', 'original_teacher'
+        'class_obj', 'subject', 'original_teacher__user__profile'
     ).prefetch_related('executions__support_teacher')
     class_id = request.GET.get('class_id', '')
     subject_id = request.GET.get('subject_id', '')
