@@ -24,10 +24,21 @@
    <div class="col-12"><button class="btn btn-success px-4">حفظ المتابعة</button></div>
   </form>
  </div></div>
- {% else %}<div class="alert alert-warning">لا توجد متابعة مسجلة لهذا الصف وهذه المادة حتى الآن.</div>{% endif %}
+ {% else %}<div class="alert alert-warning">لا توجد متابعة من المعلم الأصيل لهذا الصف وهذه المادة حتى الآن. يمكنك تسجيل متابعتك من النموذج أدناه.</div>{% endif %}
 {% endif %}
+<div class="card border-success shadow-sm mb-4"><div class="card-header fw-bold"><i class="bi bi-plus-circle text-success"></i> إضافة متابعة جديدة (دون انتظار المعلم الأصيل)</div><div class="card-body">
+ <p class="text-muted">استخدم هذا النموذج إذا لم يُدخل المعلم الأصيل ملاحظات أو آلية متابعة للدرس.</p>
+ <form method="post" action="{% url 'support_dashboard' %}" class="row g-3">{% csrf_token %}<input type="hidden" name="action" value="independent">
+  <div class="col-md-4"><label class="form-label">الصف</label><select name="class_id" class="form-select" required><option value="">اختر الصف</option>{% for c in classes %}<option value="{{ c.id }}" {% if independent_data.class_id == c.id|stringformat:"s" or not independent_data and selected_class.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label">المادة</label><select name="subject_id" class="form-select" required><option value="">اختر المادة</option>{% for s in subjects %}<option value="{{ s.id }}" {% if independent_data.subject_id == s.id|stringformat:"s" or not independent_data and selected_subject.id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label">تاريخ المتابعة</label><input type="date" class="form-control" value="{{ today|date:'Y-m-d' }}" readonly></div>
+  <div class="col-12"><label class="form-label">الدرس</label><input type="text" name="lesson_title" class="form-control" maxlength="250" required value="{{ independent_data.lesson_title|default:'' }}" placeholder="اسم الدرس"></div>
+  <div class="col-12"><label class="form-label">آلية المتابعة</label><textarea name="notes" class="form-control" rows="4" required placeholder="اكتب كيف تابعت الطلبة، وما تم تنفيذه، والنتائج والملاحظات">{{ independent_data.notes|default:'' }}</textarea></div>
+  <div class="col-12"><button class="btn btn-success px-4">حفظ المتابعة</button></div>
+ </form>
+</div></div>
 <div class="card shadow-sm"><div class="card-header fw-bold">سجل متابعاتي السابقة</div><div class="card-body table-responsive">
-<table class="table table-bordered align-middle"><thead><tr><th>تاريخ المتابعة</th><th>الصف</th><th>المادة</th><th>المعلم الأصيل</th><th>الدرس</th><th>ما تم تنفيذه</th></tr></thead><tbody>
-{% for e in executions %}<tr><td>{{ e.execution_date|date:"Y-m-d" }}</td><td>{{ e.assignment.class_obj.name }}</td><td>{{ e.assignment.subject.name|default:"-" }}</td><td>{{ e.assignment.original_teacher.full_name }}</td><td>{{ e.assignment.lesson_title }}</td><td>{{ e.notes }}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted">لا توجد متابعات مسجلة</td></tr>{% endfor %}
+<table class="table table-bordered align-middle"><thead><tr><th>تاريخ المتابعة</th><th>الصف</th><th>المادة</th><th>المعلم الأصيل</th><th>الدرس</th><th>آلية المتابعة / ما تم تنفيذه</th></tr></thead><tbody>
+{% for e in executions %}<tr><td>{{ e.execution_date|date:"Y-m-d" }}</td><td>{{ e.assignment.class_obj.name }}</td><td>{{ e.assignment.subject.name|default:"-" }}</td><td>{% if e.assignment.is_support_entry %}<span class="badge bg-secondary">إدخال المساند</span>{% else %}{{ e.assignment.original_teacher.full_name }}{% endif %}</td><td>{{ e.assignment.lesson_title }}</td><td>{{ e.notes }}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted">لا توجد متابعات مسجلة</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}
