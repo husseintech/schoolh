@@ -1389,7 +1389,9 @@
             </div>
             {% endif %}
 
+            {% with page=request.resolver_match.url_name %}{% if page == 'dashboard' or page == 'support_dashboard' or page == 'home' and user.is_authenticated %}<div class="calm-dash">{% include 'school/_dashboard_theme.html' %}{% endif %}{% endwith %}
             {% block content %}{% endblock %}
+            {% with page=request.resolver_match.url_name %}{% if page == 'dashboard' or page == 'support_dashboard' or page == 'home' and user.is_authenticated %}</div>{% endif %}{% endwith %}
         </div>
 
         <div class="footer no-print">

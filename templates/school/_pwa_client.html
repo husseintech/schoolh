@@ -41,9 +41,29 @@
         button.addEventListener('click', function () {
             track('click');
             if (deferred) { deferred.prompt(); deferred = null; return; }
+            document.getElementById('appInstallTitle').textContent = 'تثبيت تطبيق المدرسة';
             document.getElementById('appInstallHelp').textContent = ios
                 ? 'في آيفون: افتح الموقع في متصفح Safari، اضغط زر المشاركة، ثم اختر «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته.'
                 : 'افتح قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». إذا كان التطبيق مثبتاً فستجد أيقونته على جهازك.';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('appInstallModal')).show();
+        });
+    });
+    document.querySelectorAll('[data-app-share]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var url = location.origin + '/';
+            var text = 'حمّل تطبيق المدرسة من هذا الرابط:';
+            if (navigator.share) { navigator.share({title: 'تطبيق المدرسة', text: text, url: url}).catch(function () {}); return; }
+            var box = document.getElementById('appInstallHelp');
+            var link = document.createElement('a');
+            link.className = 'btn btn-success w-100';
+            link.target = '_blank'; link.rel = 'noopener';
+            link.href = 'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url);
+            link.textContent = 'مشاركة عبر واتساب';
+            var address = document.createElement('input');
+            address.className = 'form-control mt-2'; address.readOnly = true; address.value = url; address.dir = 'ltr';
+            address.setAttribute('aria-label', 'رابط التطبيق');
+            box.replaceChildren(link, address);
+            document.getElementById('appInstallTitle').textContent = 'مشاركة التطبيق';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('appInstallModal')).show();
         });
     });
