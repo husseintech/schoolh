@@ -1595,6 +1595,7 @@
             window.addEventListener('pageshow', resetLoginButtons);
         })();
     </script>
+    {% if user.is_authenticated %}{% include 'school/_sidebar_grid.html' %}{% endif %}
     {% include 'school/_pwa_client.html' %}
     {% block extra_js %}{% endblock %}
 </body>
