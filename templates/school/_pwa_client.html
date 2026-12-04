@@ -16,6 +16,11 @@
     var platform = ios ? 'ios' : /android/i.test(ua) ? 'android' : 'desktop';
     var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     var deferred = null;
+    var cap = window.Capacitor;
+    var native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+    var pushApp = native && cap.Plugins && cap.Plugins.PushNotifications;
+    var apkUrl = '{{ android_apk_url|escapejs }}';
+    if (native) standalone = true;
     function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
     function post(url, body) {
         return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify(body)});
@@ -40,10 +45,31 @@
         if (standalone) { button.classList.add('d-none'); return; }
         button.addEventListener('click', function () {
             track('click');
+            if (platform === 'android' && apkUrl) { location.href = apkUrl; return; }
             if (deferred) { deferred.prompt(); deferred = null; return; }
+            document.getElementById('appInstallTitle').textContent = 'تثبيت تطبيق المدرسة';
             document.getElementById('appInstallHelp').textContent = ios
                 ? 'في آيفون: افتح الموقع في متصفح Safari، اضغط زر المشاركة، ثم اختر «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته.'
                 : 'افتح قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». إذا كان التطبيق مثبتاً فستجد أيقونته على جهازك.';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('appInstallModal')).show();
+        });
+    });
+    document.querySelectorAll('[data-app-share]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var url = location.origin + '/';
+            var text = 'حمّل تطبيق المدرسة من هذا الرابط:';
+            if (navigator.share) { navigator.share({title: 'تطبيق المدرسة', text: text, url: url}).catch(function () {}); return; }
+            var box = document.getElementById('appInstallHelp');
+            var link = document.createElement('a');
+            link.className = 'btn btn-success w-100';
+            link.target = '_blank'; link.rel = 'noopener';
+            link.href = 'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url);
+            link.textContent = 'مشاركة عبر واتساب';
+            var address = document.createElement('input');
+            address.className = 'form-control mt-2'; address.readOnly = true; address.value = url; address.dir = 'ltr';
+            address.setAttribute('aria-label', 'رابط التطبيق');
+            box.replaceChildren(link, address);
+            document.getElementById('appInstallTitle').textContent = 'مشاركة التطبيق';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('appInstallModal')).show();
         });
     });
@@ -93,13 +119,33 @@
             .then(function (d) {
                 if (!d) return;
                 if (navigator.setAppBadge) (d.count ? navigator.setAppBadge(d.count) : navigator.clearAppBadge()).catch(function () {});
-                if (latest !== null && d.latest_id > latest) chime();
+                if (!native && latest !== null && d.latest_id > latest) chime();
                 latest = Math.max(latest || 0, d.latest_id);
                 // Remove phone notifications that have already been opened.
+                if (pushApp && d.unread_ids.length < 200) pushApp.getDeliveredNotifications().then(function (r) {
+                    var done = r.notifications.filter(function (n) {
+                        var m = /^n(\d+)$/.exec(n.tag || '');
+                        return m && d.unread_ids.indexOf(Number(m[1])) === -1;
+                    });
+                    if (done.length) return pushApp.removeDeliveredNotifications({notifications: done});
+                }).catch(function () {});
                 if (registration) registration.then(function (reg) { return reg.getNotifications(); }).then(function (list) {
                     list.forEach(function (n) { if (n.data && n.data.id && d.unread_ids.indexOf(n.data.id) === -1 && d.unread_ids.length < 200) n.close(); });
                 }).catch(function () {});
             }).catch(function () {});
+    }
+    if (pushApp) {
+        pushApp.addListener('registration', function (t) { post('{% url "push_subscribe_native" %}', {token: t.value}).catch(function () {}); });
+        pushApp.addListener('pushNotificationReceived', function () { refresh(); });
+        pushApp.addListener('pushNotificationActionPerformed', function (action) {
+            var url = action.notification && action.notification.data && action.notification.data.url;
+            if (typeof url === 'string' && /^\/notifications\/(\d+\/read\/)?$/.test(url)) location.href = url;
+        });
+        pushApp.createChannel({id: 'school_alerts', name: 'إشعارات المدرسة', description: 'تنبيهات وإعلانات المدرسة', importance: 5, visibility: 0, sound: 'school_chime.wav', vibration: true})
+            .catch(function () {})
+            .then(function () { return pushApp.requestPermissions(); })
+            .then(function (p) { if (p.receive === 'granted') return pushApp.register(); })
+            .catch(function () {});
     }
     refresh();
     setInterval(refresh, 60000);

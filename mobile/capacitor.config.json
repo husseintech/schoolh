@@ -1,0 +1,12 @@
+{
+  "appId": "ps.almansour.school",
+  "appName": "مدرسة المنصور",
+  "webDir": "www",
+  "server": {
+    "url": "https://schoolhh.vercel.app",
+    "errorPath": "offline.html"
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

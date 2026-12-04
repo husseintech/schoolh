@@ -1,0 +1,44 @@
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+.calm-dash{--ink:#24403a;--sage:#4f7d6d;--deep:#2f5d50;--mist:#eef4f0;--sand:#d9b878;--line:#e2ebe5;--muted:#5d706a;font-family:Alexandria,Tajawal,sans-serif;color:var(--ink)}
+.calm-dash h1,.calm-dash h2,.calm-dash h3,.calm-dash h4,.calm-dash h5,.calm-dash .dash-hero-name,.calm-dash .section-title,.calm-dash .today-value,.calm-dash .summary-number{font-family:'Reem Kufi',Alexandria,sans-serif;letter-spacing:0}
+.calm-welcome{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px 22px;margin-bottom:18px}
+.calm-welcome h2{margin:0;font-size:1.45rem;color:var(--deep)}.calm-welcome p{margin:4px 0 0;color:var(--muted);font-size:.85rem}
+.calm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.calm-actions button{min-height:44px;border-radius:14px;padding:0 18px;font-weight:600;font-size:.86rem;border:1px solid var(--deep);background:var(--deep);color:#fff}
+.calm-actions button.ghost{background:#fff;color:var(--deep);border-color:#bfd3c8}
+.calm-dash .dash-hero,.calm-dash .student-dashboard .hero,.calm-dash .page-title{background:linear-gradient(125deg,#2f5d50,#4f7d6d 70%,#6d9684);color:#fff;border-radius:24px;box-shadow:0 12px 28px rgba(47,93,80,.16)}
+.calm-dash .page-title{display:block;width:100%;padding:24px 26px;font-size:1.5rem}.calm-dash .page-title i{color:#f1dcae}
+.calm-dash .dash-hero::after{background:radial-gradient(circle,rgba(217,184,120,.35),transparent 70%)}
+.calm-dash .student-dashboard{--sd-blue:#4f7d6d;--sd-blue-dark:#2f5d50;--sd-ink:#24403a;--sd-muted:#5d706a;--sd-line:#e2ebe5}
+.calm-dash .card,.calm-dash .panel,.calm-dash .student-dashboard .panel,.calm-dash .student-dashboard .summary-card,.calm-dash .today-card,.calm-dash .student-dashboard .quick-link,.calm-dash .qa-btn{border:1px solid var(--line);border-radius:20px;box-shadow:0 6px 20px rgba(47,93,80,.06)}
+.calm-dash .card{overflow:hidden}
+.calm-dash .card-header,.calm-dash .card-header.bg-success{background:var(--mist)!important;color:var(--deep)!important;border-bottom:1px solid var(--line);font-weight:600}
+.calm-dash .today-head h3,.calm-dash .today-card,.calm-dash .qa-btn{color:var(--ink)}
+.calm-dash .today-card .icon,.calm-dash .student-dashboard .summary-icon{background:var(--mist);color:var(--deep)}
+.calm-dash .today-card.attention .icon{background:#faf2e1;color:#8a6416}.calm-dash .today-card.danger .icon{background:#fbecea;color:#a8443a}
+.calm-dash .qa-btn i,.calm-dash .student-dashboard .quick-link i{color:var(--sage)}
+.calm-dash .btn-primary,.calm-dash .btn-success{background:var(--deep);border-color:var(--deep);color:#fff}
+.calm-dash .btn-outline-primary,.calm-dash .btn-outline-success{color:var(--deep);border-color:#9dbcae}
+.calm-dash .btn-outline-primary:hover,.calm-dash .btn-outline-success:hover{background:var(--deep);color:#fff}
+
+.calm-dash .member-home{background:transparent;border:0;padding:0}
+.calm-dash .member-home>.d-flex:first-of-type>div:first-child{display:none}
+.calm-dash .member-principal-zone .principal-letter,.calm-dash .member-card,.calm-dash .member-contact .contact-panel{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 6px 20px rgba(47,93,80,.06)}
+.calm-dash .member-principal-zone .principal-letter:before{background:var(--sand)}
+.calm-dash .member-principal-zone .principal-badge{background:var(--deep)}
+.calm-dash .member-principal-zone .principal-heading h2{font-size:1.3rem;color:var(--deep)}.calm-dash .member-principal-zone .principal-heading h2 span{color:var(--sage)}
+.calm-dash .member-principal-zone .principal-heading small,.calm-dash .member-principal-zone .principal-signature{font-size:.8rem;color:var(--muted)}
+.calm-dash .member-principal-zone .principal-copy p{font-size:.95rem;font-weight:300;line-height:2.1;color:var(--ink)}
+.calm-dash .member-card h5{font-size:1.15rem;color:var(--deep)}.calm-dash .member-link i{color:var(--sage)}
+.calm-dash .member-item p,.calm-dash .member-item small{font-size:.84rem;color:var(--muted)}
+.calm-dash .member-contact .contact-copy h4{font-size:1.1rem;color:var(--deep)}.calm-dash .member-contact .contact-link{font-size:.84rem;padding:11px 14px;border-radius:12px;border-color:#bfd3c8;color:var(--deep)}
+.calm-dash .member-home>button[data-app-install]{display:none}
+@media(max-width:576px){.calm-actions,.calm-actions button{width:100%}}
+</style>
+<div class="calm-welcome no-print">
+{% if user.profile.role == 'student' %}<div><h2>تطبيق المدرسة</h2><p>ثبّته على هاتفك وشاركه مع زملائك</p></div>{% else %}<div><h2>أهلاً وسهلاً، {{ account_display_name|default:user.username }}</h2><p>يومٌ موفق مليء بالإنجاز</p></div>{% endif %}
+<div class="calm-actions">
+<button type="button" data-app-install><i class="bi bi-download ms-1"></i> حمّل التطبيق</button>
+<button type="button" class="ghost" data-app-share><i class="bi bi-share ms-1"></i> شارك التطبيق</button>
+</div></div>
