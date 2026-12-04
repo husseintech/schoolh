@@ -133,6 +133,7 @@ def user_permissions(request):
         'unread_messages_count': unread_messages_count,
         'recent_messages': recent_messages,
         'vapid_public_key': settings.VAPID_PUBLIC_KEY,
+        'android_apk_url': settings.ANDROID_APK_URL,
         'word_export': request.GET.get('export') == 'word',
         'student_guide_tasks': student_guide_tasks,
         'student_assistant_config': student_assistant_config,

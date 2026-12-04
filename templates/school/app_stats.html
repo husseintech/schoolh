@@ -2,6 +2,7 @@
 {% block title %}إحصاءات التطبيق{% endblock %}
 {% block page_heading %}إحصاءات التطبيق{% endblock %}
 {% block content %}
+{% if not app_push_ready %}<div class="alert alert-warning">إشعارات تطبيق الأندرويد غير مفعّلة بعد: يلزم ضبط FIREBASE_SERVICE_ACCOUNT في إعدادات الاستضافة.</div>{% endif %}
 {% if not push_ready %}<div class="alert alert-warning">إشعارات الهاتف غير مفعّلة بعد: يلزم ضبط مفاتيح VAPID في إعدادات الاستضافة.</div>{% endif %}
 {% if stats %}<div class="row g-3">
 <div class="col-6 col-md-3"><div class="card text-center p-3"><div class="fs-2 fw-bold text-success">{{ stats.installed }}</div>أجهزة مثبِّتة</div></div>

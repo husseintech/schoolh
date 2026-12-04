@@ -300,6 +300,7 @@ urlpatterns = [
     path('app/track/', pwa_views.app_track, name='app_track'),
     path('app/stats/', pwa_views.app_stats, name='app_stats'),
     path('push/subscribe/', pwa_views.push_subscribe, name='push_subscribe'),
+    path('push/subscribe-app/', pwa_views.push_subscribe_native, name='push_subscribe_native'),
     path('notifications/state/', pwa_views.notification_state, name='notification_state'),
     path('notifications/read-all/', pwa_views.notification_read_all, name='notification_read_all'),
     path('notifications/send/', pwa_views.notification_broadcast, name='notification_broadcast'),

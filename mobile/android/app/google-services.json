@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "567436301584",
+    "project_id": "almansour-school",
+    "storage_bucket": "almansour-school.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:567436301584:android:124b32d87a2fabc7894195",
+        "android_client_info": {
+          "package_name": "ps.almansour.school"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDSaSenGMhGtByGHvHj5NCSdW1eftOmQW0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
