@@ -3,6 +3,13 @@
 from django.db import migrations, models
 
 
+def create_table_if_missing(apps, schema_editor):
+    """The table may already exist on a database where it was created by hand."""
+    model = apps.get_model("school", "AppInstall")
+    if model._meta.db_table not in schema_editor.connection.introspection.table_names():
+        schema_editor.create_model(model)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -10,6 +17,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.SeparateDatabaseAndState(state_operations=[
         migrations.CreateModel(
             name="AppInstall",
             fields=[
@@ -54,4 +62,6 @@ class Migration(migrations.Migration):
                 "verbose_name_plural": "تثبيتات التطبيق",
             },
         ),
+        ]),
+        migrations.RunPython(create_table_if_missing, migrations.RunPython.noop),
     ]
