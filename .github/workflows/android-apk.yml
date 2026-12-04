@@ -13,6 +13,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
     defaults:
       run:
         working-directory: mobile
@@ -28,6 +30,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx cap sync android
       - name: Build APK
+        id: build
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -40,6 +43,7 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/school.keystore"
             ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/school.keystore" ./gradlew assembleRelease --no-daemon
             cp app/build/outputs/apk/release/app-release.apk ../../apk/almansour-school.apk
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             ./gradlew assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk ../../apk/almansour-school-test.apk
@@ -48,3 +52,23 @@ jobs:
         with:
           name: almansour-school-apk
           path: apk/*.apk
+
+  release:
+    # Publishes a public download only for a permanently signed build from master.
+    needs: apk
+    if: needs.apk.outputs.signed == 'true' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: almansour-school-apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "android-${{ github.run_number }}" almansour-school.apk
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest
+          --title "تطبيق مدرسة المنصور - إصدار ${{ github.run_number }}"
+          --notes "تطبيق الأندرويد الرسمي لمدرسة ذكور المنصور الأساسية"
