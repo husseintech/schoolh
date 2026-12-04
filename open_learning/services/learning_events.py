@@ -22,7 +22,9 @@ def notify_lesson_students(lesson, title, message, link=''):
         for user_id in student_users if user_id not in existing
     ]
     if notifications:
-        Notification.objects.bulk_create(notifications)
+        from school.push import enqueue
+        for item in Notification.objects.bulk_create(notifications):
+            enqueue(item)
 
 
 def award_achievement(student, lesson, kind, title, description=''):

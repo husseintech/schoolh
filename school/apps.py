@@ -9,6 +9,8 @@ class SchoolConfig(AppConfig):
         from . import public_models  # noqa: F401
         from . import teacher_records_models  # noqa: F401
         from . import supervisor_followup_models  # noqa: F401
+        from . import app_models  # noqa: F401
+        from . import push  # noqa: F401  (connects the notification push signal)
 
         # Keep existing URL names while extending selected legacy views safely.
         from . import views

@@ -610,6 +610,7 @@ def logout_view(request):
 
 def home(request):
     from datetime import datetime, timedelta
+    from .pwa_views import installed_count
     announcements = Announcement.objects.filter(is_active=True)[:5]
     lesson_links = LessonLink.objects.filter(is_active=True)[:10]
     now = datetime.now()
@@ -621,6 +622,7 @@ def home(request):
         'now': now,
         'now_ago': now_ago,
         'school_info': school_info,
+        'app_installed_count': installed_count(),
     })
 
 
@@ -5349,12 +5351,14 @@ def manifest_view(request):
     return JsonResponse({
         'name': info.name_ar if info else 'النظام المدرسي',
         'short_name': 'النظام المدرسي',
+        'id': '/dashboard/',
         'start_url': '/dashboard/',
+        'scope': '/',
         'display': 'standalone',
         'dir': 'rtl',
         'lang': 'ar',
-        'background_color': '#0d1b2a',
-        'theme_color': '#0d1b2a',
+        'background_color': '#0A4733',
+        'theme_color': '#0A4733',
         'icons': [
             {'src': '/static/pwa/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any maskable'},
             {'src': '/static/pwa/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'},
@@ -5367,9 +5371,12 @@ def manifest_view(request):
 @login_required
 def notification_list(request):
     notifications = Notification.objects.filter(user=request.user).exclude(link__startswith='/messages/')
-    notifications.filter(is_read=False).update(is_read=True)
+    show_all = request.GET.get('show') == 'all'
+    if not show_all:
+        notifications = notifications.filter(is_read=False)
     return render(request, 'school/notification_list.html', {
-        'notifications': notifications,
+        'notifications': notifications[:200],
+        'show_all': show_all,
     })
 
 
@@ -5386,6 +5393,8 @@ def notification_read(request, notification_id):
                 notification.delete()
                 messages.error(request, 'هذه الرسالة لم تعد موجودة')
                 return redirect('notification_list')
+        if link.startswith('/notifications/?b='):
+            return redirect(reverse('notification_list') + '?show=all')
         return redirect(link)
     return redirect('notification_list')
 
@@ -6944,7 +6953,7 @@ def health_committee_plan_open(request, plan_id):
 
 
 def service_worker(request):
-    """Serve the site's remaining service worker without Web Push handlers."""
+    """Serve the service worker (static caching and Web Push) at the site root."""
     response = render(request, 'school/sw.js', content_type='application/javascript')
     response['Service-Worker-Allowed'] = '/'
     response['Cache-Control'] = 'no-cache'

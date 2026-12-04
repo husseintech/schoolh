@@ -12,6 +12,7 @@ from . import level_analytics_views
 from . import lateness_reports
 from . import kindergarten_visit_views
 from . import support_education_views
+from . import pwa_views
 
 urlpatterns = [
     path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
@@ -296,6 +297,12 @@ urlpatterns = [
     # PWA
     path('sw.js', views.service_worker, name='service_worker'),
     path('manifest.json', views.manifest_view, name='manifest'),
+    path('app/track/', pwa_views.app_track, name='app_track'),
+    path('app/stats/', pwa_views.app_stats, name='app_stats'),
+    path('push/subscribe/', pwa_views.push_subscribe, name='push_subscribe'),
+    path('notifications/state/', pwa_views.notification_state, name='notification_state'),
+    path('notifications/read-all/', pwa_views.notification_read_all, name='notification_read_all'),
+    path('notifications/send/', pwa_views.notification_broadcast, name='notification_broadcast'),
 
     # Guardians
     path('guardians/', views.guardian_assign, name='guardian_assign'),
