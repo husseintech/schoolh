@@ -60,6 +60,19 @@ def _send_one(job):
     return None
 
 
+class MessageAlert:
+    """Phone alert for a new internal message. The message text itself never leaves the site."""
+    def __init__(self, msg):
+        self.user = msg.recipient
+        self.user_id = msg.recipient_id
+        self.message_id = msg.pk
+        sender = msg.sender and (msg.sender.get_full_name() or msg.sender.first_name or msg.sender.username)
+        self.title = f'رسالة جديدة من {sender}' if sender else 'رسالة جديدة'
+        self.message = msg.subject or ''
+        role = getattr(getattr(self.user, 'profile', None), 'role', '')
+        self.url = '/wardens/messages/' if role == 'warden' else f'/messages/{msg.pk}/read/'
+
+
 def _run(send, jobs):
     if not jobs:
         return []
@@ -87,11 +100,13 @@ def deliver(notifications):
                 continue
             if n.user_id not in counts:
                 counts[n.user_id] = unread_total(n.user)
-            data = {
-                'id': n.pk, 'title': n.title[:100], 'body': (n.message or '')[:140],
-                'url': f'/notifications/{n.pk}/read/' if n.pk else '/notifications/',
-                'count': counts[n.user_id],
-            }
+            if isinstance(n, MessageAlert):
+                data = {'id': None, 'msg': n.message_id, 'tag': f'm{n.message_id}', 'title': n.title[:100],
+                        'body': n.message[:140], 'url': n.url, 'count': counts[n.user_id]}
+            else:
+                data = {'id': n.pk, 'tag': f'n{n.pk}', 'title': n.title[:100], 'body': (n.message or '')[:140],
+                        'url': f'/notifications/{n.pk}/read/' if n.pk else '/notifications/',
+                        'count': counts[n.user_id]}
             payload = json.dumps(data, ensure_ascii=False)
             for s in subs[n.user_id]:
                 if s.endpoint.startswith(fcm.PREFIX):
@@ -126,6 +141,14 @@ def _on_created(sender, instance, created, raw=False, **kwargs):
 
 
 post_save.connect(_on_created, sender=Notification, dispatch_uid='school_push_notification')
+
+
+def _on_message(sender, instance, created, raw=False, **kwargs):
+    if created and not raw and instance.recipient_id and not instance.is_read and configured():
+        enqueue(MessageAlert(instance))
+
+
+post_save.connect(_on_message, sender=Message, dispatch_uid='school_push_message')
 
 
 class PushBatchMiddleware:

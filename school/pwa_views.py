@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import fcm
 from .app_models import AppInstall
-from .models import Class, Notification, PushSubscription
+from .models import Class, Message, Notification, PushSubscription
 from .push import endpoint_allowed, enqueue, unread_total
 
 BROADCAST_PREFIX = '/notifications/?b='
@@ -107,11 +107,15 @@ user_logged_out.connect(_drop_subscription_on_logout, dispatch_uid='school_push_
 def notification_state(request):
     unread = Notification.objects.filter(user=request.user, is_read=False).exclude(link__startswith='/messages/')
     latest = unread.order_by('-id').first()
+    unread_messages = Message.objects.filter(recipient=request.user, is_read=False).order_by('-id')
+    message_ids = list(unread_messages.values_list('id', flat=True)[:200])
     return JsonResponse({
         'count': unread_total(request.user),
         'unread_ids': list(unread.values_list('id', flat=True)[:200]),
         'latest_id': latest.id if latest else 0,
         'latest_title': latest.title if latest else '',
+        'unread_message_ids': message_ids,
+        'latest_message_id': message_ids[0] if message_ids else 0,
     })
 
 

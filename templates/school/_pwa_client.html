@@ -99,7 +99,7 @@
         prompt.classList.add('d-none'); store('push_later', Date.now() + 3 * 86400000);
     });
 
-    var audio = null, latest = null;
+    var audio = null, latest = null, latestMessage = null;
     document.addEventListener('pointerdown', function () {
         var A = window.AudioContext || window.webkitAudioContext;
         if (!audio && A) audio = new A();
@@ -119,18 +119,23 @@
             .then(function (d) {
                 if (!d) return;
                 if (navigator.setAppBadge) (d.count ? navigator.setAppBadge(d.count) : navigator.clearAppBadge()).catch(function () {});
-                if (!native && latest !== null && d.latest_id > latest) chime();
+                if (!native && ((latest !== null && d.latest_id > latest) || (latestMessage !== null && d.latest_message_id > latestMessage))) chime();
+                latestMessage = Math.max(latestMessage || 0, d.latest_message_id);
                 latest = Math.max(latest || 0, d.latest_id);
                 // Remove phone notifications that have already been opened.
-                if (pushApp && d.unread_ids.length < 200) pushApp.getDeliveredNotifications().then(function (r) {
+                function opened(kind, id) {
+                    var list = kind === 'm' ? d.unread_message_ids : d.unread_ids;
+                    return list.length < 200 && list.indexOf(id) === -1;
+                }
+                if (pushApp) pushApp.getDeliveredNotifications().then(function (r) {
                     var done = r.notifications.filter(function (n) {
-                        var m = /^n(\d+)$/.exec(n.tag || '');
-                        return m && d.unread_ids.indexOf(Number(m[1])) === -1;
+                        var m = /^([nm])(\d+)$/.exec(n.tag || '');
+                        return m && opened(m[1], Number(m[2]));
                     });
                     if (done.length) return pushApp.removeDeliveredNotifications({notifications: done});
                 }).catch(function () {});
                 if (registration) registration.then(function (reg) { return reg.getNotifications(); }).then(function (list) {
-                    list.forEach(function (n) { if (n.data && n.data.id && d.unread_ids.indexOf(n.data.id) === -1 && d.unread_ids.length < 200) n.close(); });
+                    list.forEach(function (n) { if (n.data && ((n.data.id && opened('n', n.data.id)) || (n.data.msg && opened('m', n.data.msg)))) n.close(); });
                 }).catch(function () {});
             }).catch(function () {});
     }
@@ -139,7 +144,7 @@
         pushApp.addListener('pushNotificationReceived', function () { refresh(); });
         pushApp.addListener('pushNotificationActionPerformed', function (action) {
             var url = action.notification && action.notification.data && action.notification.data.url;
-            if (typeof url === 'string' && /^\/notifications\/(\d+\/read\/)?$/.test(url)) location.href = url;
+            if (typeof url === 'string' && /^\/(notifications\/(\d+\/read\/)?|messages\/\d+\/read\/|wardens\/messages\/)$/.test(url)) location.href = url;
         });
         pushApp.createChannel({id: 'school_alerts', name: 'إشعارات المدرسة', description: 'تنبيهات وإعلانات المدرسة', importance: 5, visibility: 0, sound: 'school_chime.wav', vibration: true})
             .catch(function () {})

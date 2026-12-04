@@ -55,9 +55,10 @@ self.addEventListener('push', (e) => {
         badge: '/static/pwa/icon-192.png',
         dir: 'rtl',
         lang: 'ar',
-        tag: 'school-' + (data.id || Date.now()),
+        tag: 'school-' + (data.tag || data.id || Date.now()),
+        renotify: true,
         vibrate: [200, 100, 200],
-        data: { id: data.id, url: data.url || '/notifications/' }
+        data: { id: data.id, msg: data.msg, url: data.url || '/notifications/' }
     })];
     if (self.navigator.setAppBadge && data.count) work.push(self.navigator.setAppBadge(data.count).catch(() => {}));
     e.waitUntil(Promise.all(work));

@@ -6,7 +6,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from . import fcm
-from .models import Notification, Profile, PushSubscription
+from .models import Message, Notification, Profile, PushSubscription
 
 TOKEN = 'abc123:APA91b' + 'x' * 60
 
@@ -48,6 +48,33 @@ class AndroidAppPushTests(TestCase):
         self.assertEqual(sent['token'], TOKEN)
         self.assertEqual(sent['android']['notification']['sound'], 'school_chime')
         self.assertFalse(PushSubscription.objects.exists())
+
+    @override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY='', FIREBASE_SERVICE_ACCOUNT=json.dumps(
+        {'project_id': 'p', 'client_email': 'a@b.c', 'private_key': 'k'}))
+    def test_new_message_alerts_only_the_recipient_without_the_text(self):
+        sender = User.objects.create_user('sender', password='Strong-pass-12345', first_name='أحمد')
+        PushSubscription.objects.create(user=self.user, endpoint='fcm:' + TOKEN, p256dh='', auth='')
+        PushSubscription.objects.create(user=sender, endpoint='fcm:' + TOKEN + 'other', p256dh='', auth='')
+
+        class Sent:
+            status_code = 200
+            text = ''
+
+        with patch.object(fcm, 'access_token', return_value='t'), patch.object(fcm.requests, 'post', return_value=Sent()) as post:
+            with self.captureOnCommitCallbacks(execute=True):
+                msg = Message.objects.create(sender=sender, recipient=self.user, subject='اجتماع', content='نص سري')
+            with self.captureOnCommitCallbacks(execute=True):
+                msg.is_read = True
+                msg.save()
+        self.assertEqual(post.call_count, 1)
+        sent = post.call_args.kwargs['json']['message']
+        self.assertEqual(sent['token'], TOKEN)
+        self.assertIn('أحمد', sent['notification']['title'])
+        self.assertEqual(sent['notification']['body'], 'اجتماع')
+        self.assertNotIn('نص سري', json.dumps(sent, ensure_ascii=False))
+        self.assertEqual(sent['android']['notification']['sound'], 'school_chime')
+        self.assertEqual(sent['android']['notification']['tag'], f'm{msg.pk}')
+        self.assertEqual(sent['data']['url'], f'/messages/{msg.pk}/read/')
 
     def test_access_token_signs_a_valid_assertion(self):
         from cryptography.hazmat.primitives import serialization
