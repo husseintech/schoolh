@@ -61,7 +61,7 @@ def message(token, data):
             'priority': 'HIGH',
             'notification': {
                 'channel_id': 'school_alerts', 'sound': 'school_chime',
-                'tag': f"n{data['id']}", 'notification_count': data['count'],
+                'tag': data['tag'], 'notification_count': data['count'],
             },
         },
     }}
