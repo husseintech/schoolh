@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 
 from django.conf import settings
@@ -14,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from . import fcm
 from .app_models import AppInstall
 from .models import Class, Notification, PushSubscription
 from .push import endpoint_allowed, enqueue, unread_total
@@ -72,6 +74,19 @@ def push_subscribe(request):
         return JsonResponse({'ok': False}, status=400)
     PushSubscription.objects.update_or_create(
         endpoint=endpoint, defaults={'user': request.user, 'p256dh': p256dh[:200], 'auth': auth[:100]})
+    request.session['push_endpoint'] = endpoint
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def push_subscribe_native(request):
+    token = _body(request).get('token')
+    if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_:\-]{20,4000}', token):
+        return JsonResponse({'ok': False}, status=400)
+    endpoint = fcm.PREFIX + token
+    PushSubscription.objects.update_or_create(
+        endpoint=endpoint, defaults={'user': request.user, 'p256dh': '', 'auth': ''})
     request.session['push_endpoint'] = endpoint
     return JsonResponse({'ok': True})
 
@@ -177,4 +192,5 @@ def app_stats(request):
         'stats': stats,
         'subscribers': PushSubscription.objects.values('user').distinct().count(),
         'push_ready': bool(settings.VAPID_PUBLIC_KEY and settings.VAPID_PRIVATE_KEY),
+        'app_push_ready': fcm.configured(),
     })

@@ -9,6 +9,7 @@ from django.conf import settings
 from django.db import DatabaseError, transaction
 from django.db.models.signals import post_save
 
+from . import fcm
 from .models import Message, Notification, PushSubscription
 
 logger = logging.getLogger(__name__)
@@ -18,8 +19,12 @@ _queue = ContextVar('push_queue', default=None)
 ALLOWED_HOSTS = ('fcm.googleapis.com', '.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com')
 
 
-def configured():
+def web_configured():
     return bool(settings.VAPID_PUBLIC_KEY and settings.VAPID_PRIVATE_KEY)
+
+
+def configured():
+    return web_configured() or fcm.configured()
 
 
 def endpoint_allowed(endpoint):
@@ -55,32 +60,50 @@ def _send_one(job):
     return None
 
 
+def _run(send, jobs):
+    if not jobs:
+        return []
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        return [e for e in pool.map(send, jobs) if e]
+
+
 def deliver(notifications):
     """Best effort: a delivery problem must never break the action that created the notification."""
     if not notifications or not configured():
         return
     try:
+        web, app = web_configured(), fcm.configured()
         subs = {}
         for sub in PushSubscription.objects.filter(user_id__in={n.user_id for n in notifications}):
-            if endpoint_allowed(sub.endpoint):
+            if sub.endpoint.startswith(fcm.PREFIX):
+                usable = app
+            else:
+                usable = web and endpoint_allowed(sub.endpoint)
+            if usable:
                 subs.setdefault(sub.user_id, []).append(sub)
-        jobs, counts = [], {}
+        web_jobs, app_jobs, counts = [], [], {}
         for n in notifications:
             if n.user_id not in subs:
                 continue
             if n.user_id not in counts:
                 counts[n.user_id] = unread_total(n.user)
-            payload = json.dumps({
+            data = {
                 'id': n.pk, 'title': n.title[:100], 'body': (n.message or '')[:140],
                 'url': f'/notifications/{n.pk}/read/' if n.pk else '/notifications/',
                 'count': counts[n.user_id],
-            }, ensure_ascii=False)
-            jobs += [({'endpoint': s.endpoint, 'keys': {'p256dh': s.p256dh, 'auth': s.auth}}, payload)
-                     for s in subs[n.user_id]]
-        if not jobs:
-            return
-        with ThreadPoolExecutor(max_workers=16) as pool:
-            dead = [e for e in pool.map(_send_one, jobs) if e]
+            }
+            payload = json.dumps(data, ensure_ascii=False)
+            for s in subs[n.user_id]:
+                if s.endpoint.startswith(fcm.PREFIX):
+                    app_jobs.append((s.endpoint, data))
+                else:
+                    web_jobs.append(({'endpoint': s.endpoint, 'keys': {'p256dh': s.p256dh, 'auth': s.auth}}, payload))
+        dead = _run(_send_one, web_jobs)
+        if app_jobs:
+            try:
+                dead += _run(fcm.sender(), app_jobs)
+            except Exception:
+                logger.warning('fcm delivery skipped', exc_info=True)
         if dead:
             PushSubscription.objects.filter(endpoint__in=dead).delete()
     except Exception:

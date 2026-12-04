@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">مدرسة المنصور</string>
+    <string name="title_activity_main">مدرسة المنصور</string>
+    <string name="package_name">ps.almansour.school</string>
+    <string name="custom_url_scheme">ps.almansour.school</string>
+</resources>
