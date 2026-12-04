@@ -1,0 +1,108 @@
+<div class="modal fade" id="appInstallModal" tabindex="-1" aria-labelledby="appInstallTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content" style="border-radius:18px">
+<div class="modal-header"><h5 class="modal-title fs-6 fw-bold" id="appInstallTitle">تثبيت تطبيق المدرسة</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
+<div class="modal-body" id="appInstallHelp"></div></div></div></div>
+{% if user.is_authenticated %}
+<div id="pushPrompt" class="alert alert-success shadow d-none" style="position:fixed;bottom:12px;left:12px;right:12px;max-width:440px;z-index:1080">
+<div class="fw-bold mb-2"><i class="bi bi-bell-fill ms-1"></i> فعّل إشعارات المدرسة على هذا الجهاز</div>
+<button type="button" class="btn btn-success btn-sm" id="pushEnable">تفعيل</button> <button type="button" class="btn btn-link btn-sm" id="pushLater">لاحقاً</button></div>
+{% endif %}
+<script>
+(function () {
+    var csrf = '{{ csrf_token }}';
+    var loggedIn = {% if user.is_authenticated %}true{% else %}false{% endif %};
+    var vapid = '{{ vapid_public_key|escapejs }}';
+    var ua = navigator.userAgent;
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var platform = ios ? 'ios' : /android/i.test(ua) ? 'android' : 'desktop';
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    var deferred = null;
+    function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+    function post(url, body) {
+        return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf}, body: JSON.stringify(body)});
+    }
+    function track(event) {
+        var id = store('school_device');
+        if (!id) {
+            if (!window.crypto || !crypto.randomUUID) return;
+            id = crypto.randomUUID(); store('school_device', id);
+        }
+        post('{% url "app_track" %}', {device: id, event: event, platform: platform}).catch(function () {});
+    }
+    var registration = null;
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+        registration = navigator.serviceWorker.ready;
+    }
+    if (standalone) track('installed');
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; });
+    window.addEventListener('appinstalled', function () { track('installed'); });
+    document.querySelectorAll('[data-app-install]').forEach(function (button) {
+        if (standalone) { button.classList.add('d-none'); return; }
+        button.addEventListener('click', function () {
+            track('click');
+            if (deferred) { deferred.prompt(); deferred = null; return; }
+            document.getElementById('appInstallHelp').textContent = ios
+                ? 'في آيفون: افتح الموقع في متصفح Safari، اضغط زر المشاركة، ثم اختر «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته.'
+                : 'افتح قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». إذا كان التطبيق مثبتاً فستجد أيقونته على جهازك.';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('appInstallModal')).show();
+        });
+    });
+    if (!loggedIn) { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); return; }
+
+    function key(s) {
+        var raw = atob((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+        return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+    }
+    function subscribe() {
+        return registration.then(function (reg) {
+            return reg.pushManager.getSubscription().then(function (s) {
+                return s || reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key(vapid)});
+            });
+        }).then(function (s) { return post('{% url "push_subscribe" %}', s.toJSON()); }).catch(function () {});
+    }
+    var prompt = document.getElementById('pushPrompt');
+    if (vapid && registration && 'PushManager' in window && 'Notification' in window) {
+        if (Notification.permission === 'granted') subscribe();
+        else if (Notification.permission === 'default' && !(Number(store('push_later')) > Date.now())) prompt.classList.remove('d-none');
+    }
+    document.getElementById('pushEnable').addEventListener('click', function () {
+        prompt.classList.add('d-none');
+        Notification.requestPermission().then(function (p) { if (p === 'granted') subscribe(); });
+    });
+    document.getElementById('pushLater').addEventListener('click', function () {
+        prompt.classList.add('d-none'); store('push_later', Date.now() + 3 * 86400000);
+    });
+
+    var audio = null, latest = null;
+    document.addEventListener('pointerdown', function () {
+        var A = window.AudioContext || window.webkitAudioContext;
+        if (!audio && A) audio = new A();
+    }, {once: true});
+    function chime() {
+        if (!audio) return;
+        [880, 1175].forEach(function (f, i) {
+            var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.18;
+            o.frequency.value = f; g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.36);
+        });
+    }
+    function refresh() {
+        if (document.hidden) return;
+        fetch('{% url "notification_state" %}', {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+            .then(function (r) { return r.ok && !r.redirected ? r.json() : null; })
+            .then(function (d) {
+                if (!d) return;
+                if (navigator.setAppBadge) (d.count ? navigator.setAppBadge(d.count) : navigator.clearAppBadge()).catch(function () {});
+                if (latest !== null && d.latest_id > latest) chime();
+                latest = Math.max(latest || 0, d.latest_id);
+                // Remove phone notifications that have already been opened.
+                if (registration) registration.then(function (reg) { return reg.getNotifications(); }).then(function (list) {
+                    list.forEach(function (n) { if (n.data && n.data.id && d.unread_ids.indexOf(n.data.id) === -1 && d.unread_ids.length < 200) n.close(); });
+                }).catch(function () {});
+            }).catch(function () {});
+    }
+    refresh();
+    setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+})();
+</script>

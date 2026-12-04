@@ -44,3 +44,28 @@ self.addEventListener('fetch', (e) => {
     );
 });
 
+
+// ─── Push notifications ───
+self.addEventListener('push', (e) => {
+    let data = {};
+    try { data = e.data.json(); } catch (err) {}
+    const work = [self.registration.showNotification(data.title || 'إشعار جديد من المدرسة', {
+        body: data.body || '',
+        icon: '/static/pwa/icon-192.png',
+        badge: '/static/pwa/icon-192.png',
+        dir: 'rtl',
+        lang: 'ar',
+        tag: 'school-' + (data.id || Date.now()),
+        vibrate: [200, 100, 200],
+        data: { id: data.id, url: data.url || '/notifications/' }
+    })];
+    if (self.navigator.setAppBadge && data.count) work.push(self.navigator.setAppBadge(data.count).catch(() => {}));
+    e.waitUntil(Promise.all(work));
+});
+
+self.addEventListener('notificationclick', (e) => {
+    e.notification.close();
+    let target = new URL((e.notification.data && e.notification.data.url) || '/notifications/', self.location.origin);
+    if (target.origin !== self.location.origin) target = new URL('/notifications/', self.location.origin);
+    e.waitUntil(self.clients.openWindow(target.href));
+});

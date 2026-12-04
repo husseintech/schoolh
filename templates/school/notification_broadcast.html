@@ -1,0 +1,15 @@
+{% extends 'school/base.html' %}
+{% block title %}إرسال إشعار{% endblock %}
+{% block page_heading %}إرسال إشعار{% endblock %}
+{% block content %}
+<div class="card mb-3"><div class="card-body"><form method="post">{% csrf_token %}
+<label class="form-label" for="aud">المرسل إليهم</label>
+<select class="form-select mb-3" id="aud" name="audience" required><option value="">اختر...</option><option value="all">الجميع</option><option value="students">كل الطلاب</option><option value="teachers">المعلمون</option><option value="management">الإدارة</option>{% for c in classes %}<option value="class:{{ c.id }}">طلاب {{ c }}</option>{% endfor %}</select>
+<label class="form-label" for="ttl">العنوان</label><input class="form-control mb-3" id="ttl" name="title" maxlength="200" required>
+<label class="form-label" for="msg">نص الإشعار</label><textarea class="form-control mb-3" id="msg" name="message" rows="4" maxlength="2000"></textarea>
+<button class="btn btn-success"><i class="bi bi-send"></i> إرسال</button></form></div></div>
+<h5>المرسلة سابقاً ومن قرأها</h5>
+<div class="table-responsive"><table class="table table-sm bg-white"><thead><tr><th>العنوان</th><th>التاريخ</th><th>المرسل إليهم</th><th>قرأ</th></tr></thead><tbody>
+{% for r in history %}<tr><td>{{ r.title }}</td><td>{{ r.sent|date:'Y-m-d H:i' }}</td><td>{{ r.total }}</td><td>{{ r.read }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted text-center">لا يوجد</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

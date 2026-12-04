@@ -43,6 +43,7 @@ MIDDLEWARE = [
     'school.middleware.StudentRecordAccessMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'school.middleware.WordExportMiddleware',
+    'school.push.PushBatchMiddleware',
 ]
 
 ROOT_URLCONF = 'school_management.urls'

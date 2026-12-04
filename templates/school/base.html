@@ -7,6 +7,7 @@
     <meta name="google-site-verification" content="0RE7hwQfnPL6M6BpWKBOifjiOLyL59eQ_lYbvJeShOs" />
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/static/pwa/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="/static/pwa/icon-192.png">
     <title>{% block title %}النظام المدرسي{% endblock %}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
@@ -1156,6 +1157,10 @@
             <span class="badge bg-danger rounded-pill">{{ unread_notifications_count }}</span>
             {% endif %}
         </a>
+        {% if user.profile.role == 'admin' %}
+        <a href="{% url 'notification_broadcast' %}" class="nav-link {% if request.resolver_match.url_name == 'notification_broadcast' %}active{% endif %}"><i class="bi bi-send"></i> إرسال إشعار</a>
+        <a href="{% url 'app_stats' %}" class="nav-link {% if request.resolver_match.url_name == 'app_stats' %}active{% endif %}"><i class="bi bi-phone"></i> إحصاءات التطبيق</a>
+        {% endif %}
         {% if 'messages_view' in user_perms or 'messages_send' in user_perms %}
         </div>
         {% endif %}
@@ -1588,6 +1593,7 @@
             window.addEventListener('pageshow', resetLoginButtons);
         })();
     </script>
+    {% include 'school/_pwa_client.html' %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>
