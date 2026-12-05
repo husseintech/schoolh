@@ -15,9 +15,10 @@ from django.contrib import messages
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Class, Student, StudentLevel, Subject, Teacher
+from .models import Class, SchoolInfo, Student, StudentLevel, Subject, Teacher
 from .arabic_sort import arabic_sort_key
 
 logger = logging.getLogger(__name__)
@@ -261,6 +262,62 @@ def student_levels_analytics(request):
         'insights': _auto_insights(data),
         'followup_total': len(data['followup']),
         'followup': data['followup'][:60],
+    })
+
+
+REPORT_SECTIONS = {
+    'pct': 'تقرير نسب المستويات لكل صف',
+    'counts': 'تقرير أعداد المستويات لكل صف',
+    'compare': 'تقرير مقارنة الصفوف وترتيبها',
+    'subjects': 'تقرير تحليل المواد',
+    'heat': 'تقرير خريطة الأداء: الصف × المادة',
+    'trend': 'تقرير التطور الشهري',
+    'followup': 'تقرير الطلاب المقترحين للمتابعة',
+    'insights': 'تقرير الملاحظات التحليلية والتوصيات',
+    'all': 'التقرير الشامل لتحليل مستويات الطلاب',
+}
+
+
+def _followup_groups(followup):
+    """Follow-up cases grouped by class, keeping the priority order inside each class."""
+    groups = defaultdict(list)
+    for entry in followup:
+        groups[entry['class_name']].append(entry)
+    return [{'name': n, 'students': groups[n]} for n in sorted(groups, key=arabic_sort_key)]
+
+
+@login_required
+def student_levels_analytics_report(request):
+    """تقرير رسمي قابل للطباعة لقسم واحد من التحليلات (أو لجميع الأقسام). قراءة فقط."""
+    ctx = _collect(request)
+    if ctx is None:
+        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
+        return redirect('dashboard')
+    section = request.GET.get('section', 'all')
+    if section not in REPORT_SECTIONS:
+        section = 'all'
+    data = ctx['data']
+    show = {key: section in (key, 'all') for key in REPORT_SECTIONS if key != 'all'}
+    by_class_pages = request.GET.get('group') == 'class'
+    teacher = None
+    if getattr(request.user.profile, 'role', None) == 'teacher':
+        teacher = request.user.teacher_profile
+    return render(request, 'school/student_levels_analytics_report.html', {
+        **ctx,
+        'section': section,
+        'title': REPORT_SECTIONS[section],
+        'show': show,
+        'selected_class': next((c for c in ctx['classes'] if c.id == ctx['class_id']), None),
+        'selected_subject': next((s for s in ctx['subjects'] if s.id == ctx['subject_id']), None),
+        'levels_meta': [{'key': k, 'label': LEVEL_LABELS[k], 'color': LEVEL_COLORS[k]} for k in LEVEL_KEYS],
+        'ranked': sorted(data['classes'], key=lambda c: -c['index']),
+        'by_class_pages': by_class_pages,
+        'followup_groups': _followup_groups(data['followup']) if by_class_pages else [],
+        'insights': _auto_insights(data),
+        'landscape': section == 'heat',
+        'info': SchoolInfo.objects.first(),
+        'teacher': teacher,
+        'today': timezone.localdate(),
     })
 
 

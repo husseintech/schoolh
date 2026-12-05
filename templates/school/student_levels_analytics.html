@@ -36,7 +36,7 @@
             <small class="text-muted fw-normal">— {{ selected_class.name|default:"كل الصفوف" }} | {{ selected_subject.name|default:"كل المواد" }} | {% if month %}{{ month|date:"Y/m" }}{% else %}كل الأشهر{% endif %}</small>
         </span>
         <div class="no-print d-flex gap-2">
-            <button type="button" onclick="window.print()" class="btn btn-success btn-sm"><i class="bi bi-printer"></i> طباعة التحليلات</button>
+            <a href="{% url 'student_levels_analytics_report' %}?section=all&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> التقرير الشامل</a>
             <a href="{% url 'student_level_list' %}?class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-right"></i> العودة للمستويات</a>
         </div>
     </div>
@@ -97,7 +97,7 @@
 
 {# 1) نسب المستويات لكل صف #}
 <div class="card la-section active" id="sec-pct">
-    <div class="card-header fw-bold"><i class="bi bi-pie-chart-fill"></i> نسب المستويات لكل صف</div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-pie-chart-fill"></i> نسب المستويات لكل صف</span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=pct&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة تقرير رسمي</a></span></div>
     <div class="card-body">
         <p class="text-muted small no-print mb-2">اختر الصف لعرض الرسم البياني لنسب مستوياته:</p>
         <div class="la-class-btns mb-3 no-print" id="pctClassBtns">
@@ -116,7 +116,7 @@
 
 {# 2) أعداد المستويات لكل صف #}
 <div class="card la-section" id="sec-counts">
-    <div class="card-header fw-bold"><i class="bi bi-123"></i> أعداد المستويات لكل صف</div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-123"></i> أعداد المستويات لكل صف</span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=counts&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة تقرير رسمي</a></span></div>
     <div class="card-body">
         <div class="la-class-btns mb-3 no-print" id="countClassBtns">
             {% for c in data.classes %}<button class="btn btn-sm {% if forloop.first %}btn-dark{% else %}btn-outline-dark{% endif %}" data-idx="{{ forloop.counter0 }}">{{ c.name }}</button>{% endfor %}
@@ -140,7 +140,7 @@
 
 {# 3) مقارنة الصفوف #}
 <div class="card la-section" id="sec-compare">
-    <div class="card-header fw-bold"><i class="bi bi-bar-chart-steps"></i> مقارنة الصفوف (توزيع النسب المئوية)</div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-bar-chart-steps"></i> مقارنة الصفوف (توزيع النسب المئوية)</span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=compare&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة تقرير رسمي</a></span></div>
     <div class="card-body">
         <div class="la-chart-box tall"><canvas id="compareChart"></canvas></div>
         <h6 class="fw-bold mt-4">ترتيب الصفوف حسب مؤشر الأداء</h6>
@@ -153,7 +153,7 @@
 
 {# 4) تحليل المواد #}
 <div class="card la-section" id="sec-subjects">
-    <div class="card-header fw-bold"><i class="bi bi-journal-bookmark-fill"></i> تحليل المواد</div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-journal-bookmark-fill"></i> تحليل المواد</span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=subjects&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة تقرير رسمي</a></span></div>
     <div class="card-body">
         <div class="la-chart-box tall"><canvas id="subjectChart"></canvas></div>
         <div class="table-responsive mt-3"><table class="table table-bordered table-sm text-center align-middle">
@@ -165,18 +165,18 @@
 
 {# 5) خريطة الصف × المادة #}
 <div class="card la-section" id="sec-heat">
-    <div class="card-header fw-bold"><i class="bi bi-grid-3x3-gap-fill"></i> خريطة الأداء: الصف × المادة <small class="text-muted fw-normal">(مؤشر الأداء من 100، والأحمر يعني الحاجة لتدخل)</small></div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-grid-3x3-gap-fill"></i> خريطة الأداء: الصف × المادة <small class="text-muted fw-normal">(مؤشر الأداء من 100، والأحمر يعني الحاجة لتدخل)</small></span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=heat&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة تقرير رسمي</a></span></div>
     <div class="card-body">
         <div class="table-responsive"><table class="table table-bordered la-heat align-middle">
             <thead class="table-light"><tr><th>الصف</th>{% for s in data.subject_names %}<th>{{ s }}</th>{% endfor %}</tr></thead>
-            <tbody>{% for row in data.heatmap %}<tr><th>{{ row.name }}</th>{% for cell in row.cells %}{% if cell %}<td class="heat-cell" data-v="{{ cell.index }}" title="عدد التقييمات: {{ cell.total }} — ضعيف: {{ cell.weak_pct }}%">{{ cell.index }}</td>{% else %}<td class="text-muted">—</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+            <tbody>{% for row in data.heatmap %}<tr><th>{{ row.name }}</th>{% for cell in row.cells %}{% if cell %}<td class="heat-cell" data-v="{{ cell.index|stringformat:'s' }}" title="عدد التقييمات: {{ cell.total }} — ضعيف: {{ cell.weak_pct }}%">{{ cell.index }}</td>{% else %}<td class="text-muted">—</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
         </table></div>
     </div>
 </div>
 
 {# 6) التطور الشهري #}
 <div class="card la-section" id="sec-trend">
-    <div class="card-header fw-bold"><i class="bi bi-graph-up-arrow"></i> التطور الشهري <small class="text-muted fw-normal">(لكل الأشهر ضمن الصف والمادة المختارين)</small></div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-graph-up-arrow"></i> التطور الشهري <small class="text-muted fw-normal">(لكل الأشهر ضمن الصف والمادة المختارين)</small></span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=trend&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة تقرير رسمي</a></span></div>
     <div class="card-body">
         {% if data.trend|length < 2 %}<div class="alert alert-info">يظهر الاتجاه بوضوح عند تسجيل المستويات لشهرين أو أكثر.</div>{% endif %}
         <div class="la-chart-box"><canvas id="trendChart"></canvas></div>
@@ -185,7 +185,7 @@
 
 {# 7) طلاب للمتابعة #}
 <div class="card la-section" id="sec-followup">
-    <div class="card-header fw-bold"><i class="bi bi-person-exclamation"></i> طلاب مقترحون للمتابعة ({{ followup_total }})</div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-person-exclamation"></i> طلاب مقترحون للمتابعة ({{ followup_total }})</span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=followup&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة القائمة كاملة</a> <a href="{% url 'student_levels_analytics_report' %}?section=followup&group=class&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة كل صف في صفحة</a></span></div>
     <div class="card-body">
         <p class="text-muted small">الطالب الذي لديه مستوى «ضعيف» في مادة واحدة على الأقل، أو «مقبول» في مادتين فأكثر، مرتبين حسب الأولوية.</p>
         {% if followup %}
@@ -197,14 +197,14 @@
                 <td>{% for x in s.acceptable %}<span class="badge bg-warning text-dark me-1">{{ x }}</span>{% empty %}-{% endfor %}</td>
             </tr>{% endfor %}</tbody>
         </table></div>
-        {% if followup_total > followup|length %}<p class="text-muted small">يُعرض أول {{ followup|length }} طالب حسب الأولوية.</p>{% endif %}
+        {% if followup_total > followup|length %}<p class="text-muted small">يُعرض على الشاشة أول {{ followup|length }} طالب حسب الأولوية، والتقرير المطبوع يتضمن القائمة كاملة.</p>{% endif %}
         {% else %}<div class="alert alert-success mb-0">لا يوجد طلاب بحاجة إلى متابعة ضمن الاختيار الحالي.</div>{% endif %}
     </div>
 </div>
 
 {# 8) الذكاء الاصطناعي + الملاحظات التلقائية #}
 <div class="card la-section" id="sec-ai">
-    <div class="card-header fw-bold"><i class="bi bi-stars"></i> تحليل الذكاء الاصطناعي</div>
+    <div class="card-header fw-bold d-flex flex-wrap gap-2 justify-content-between align-items-center"><span><i class="bi bi-stars"></i> تحليل الذكاء الاصطناعي</span><span class="d-flex flex-wrap gap-2"><a href="{% url 'student_levels_analytics_report' %}?section=insights&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> طباعة الملاحظات والتوصيات</a></span></div>
     <div class="card-body">
         {% if insights %}
         <h6 class="fw-bold"><i class="bi bi-lightbulb"></i> ملاحظات تلقائية سريعة</h6>

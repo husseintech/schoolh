@@ -168,6 +168,7 @@ urlpatterns = [
     path('levels/bulk-add/', views.bulk_add_student_level, name='bulk_add_student_level'),
     path('levels/teacher-report/', views.teacher_levels_report, name='teacher_levels_report'),
     path('levels/analytics/', level_analytics_views.student_levels_analytics, name='student_levels_analytics'),
+    path('levels/analytics/report/', level_analytics_views.student_levels_analytics_report, name='student_levels_analytics_report'),
     path('levels/analytics/ai/', level_analytics_views.student_levels_ai_analysis, name='student_levels_ai_analysis'),
 
     # Exam Analysis
