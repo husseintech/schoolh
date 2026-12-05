@@ -80,17 +80,35 @@
     root.append(search, results, home, panel);
 
     home.appendChild(list(top));
-    var favs = ['غياب الطلاب', 'دفتر العلامات', 'إرسال رسالة', 'الإعلانات', 'دفتر الحضور والغياب', 'دفتر المتابعة', 'كتابة الاختبارات', 'صندوق الوارد', 'جميع الطلاب']
+    // Personal shortcuts: chosen by the user, remembered per account on this device.
+    var MAX_FAVS = 8;
+    var favKey = 'schoolh_menu_favs_' + (sidebar.getAttribute('data-user') || '');
+    var defaults = ['غياب الطلاب', 'دفتر العلامات', 'إرسال رسالة', 'الإعلانات', 'دفتر الحضور والغياب', 'دفتر المتابعة', 'كتابة الاختبارات', 'صندوق الوارد', 'جميع الطلاب']
         .filter(function (n) { return all[n]; }).slice(0, 4);
-    if (favs.length) {
-        home.appendChild(el('div', 'sg-title', 'الأكثر استخداماً'));
-        var strip = el('div', 'sg-favs');
+    function loadFavs() {
+        try {
+            var saved = JSON.parse(localStorage.getItem(favKey));
+            if (Array.isArray(saved)) return saved.filter(function (n) { return Object.prototype.hasOwnProperty.call(all, n); }).slice(0, MAX_FAVS);
+        } catch (e) {}
+        return defaults.slice();
+    }
+    var favHead = el('div', 'sg-favhead');
+    var editBtn = el('button', 'sg-edit', 'تعديل');
+    editBtn.type = 'button';
+    editBtn.setAttribute('aria-label', 'تعديل قائمة الأكثر استخداماً');
+    favHead.append(el('div', 'sg-title', 'الأكثر استخداماً'), editBtn);
+    var strip = el('div', 'sg-favs');
+    home.append(favHead, strip);
+    function drawFavs() {
+        var favs = loadFavs();
+        strip.textContent = '';
+        strip.classList.toggle('sg-none', !favs.length);
+        if (!favs.length) strip.appendChild(el('div', 'sg-empty', 'اضغط «تعديل» لإضافة اختصاراتك'));
         favs.forEach(function (n) {
             var f = el('a', 'sg-fav'); f.href = all[n].getAttribute('href');
             f.append(icon(all[n], catOf(all[n])), el('span', '', n));
             strip.appendChild(f);
         });
-        home.appendChild(strip);
     }
     home.appendChild(el('div', 'sg-title', 'الأقسام'));
     var grid = el('div', 'sg-grid');
@@ -105,6 +123,68 @@
         home.hidden = !!search.value.trim();
         grid.querySelectorAll('.sg-sel').forEach(function (t) { t.classList.remove('sg-sel'); });
     }
+    function openEditor() {
+        closeCat();
+        var chosen = loadFavs();
+        var target = wide.matches ? fly : panel;
+        var head = el('div', 'sg-head');
+        var cancel = el('button', 'sg-back', 'إلغاء');
+        cancel.type = 'button';
+        cancel.addEventListener('click', function () { closeCat(); editBtn.focus(); });
+        head.append(el('h2', '', 'اختر اختصاراتك'), cancel);
+        var count = el('div', 'sg-count');
+        count.setAttribute('aria-live', 'polite');
+        var actions = el('div', 'sg-actions');
+        var save = el('button', 'sg-save', 'حفظ'); save.type = 'button';
+        var reset = el('button', 'sg-back', 'الافتراضي'); reset.type = 'button';
+        actions.append(save, reset);
+        var body = el('div', 'sg-list');
+        var boxes = [];
+        function refresh() {
+            count.textContent = 'المختار: ' + chosen.length + ' من ' + MAX_FAVS;
+            boxes.forEach(function (b) {
+                var at = chosen.indexOf(b.name);
+                b.row.setAttribute('aria-pressed', at > -1 ? 'true' : 'false');
+                b.mark.textContent = at > -1 ? String(at + 1) : '+';
+                b.row.disabled = at < 0 && chosen.length >= MAX_FAVS;
+            });
+        }
+        cats.forEach(function (c) {
+            body.appendChild(el('div', 'sg-group', c.name));
+            c.links.forEach(function (a) {
+                var name = label(a);
+                var r = el('button', 'sg-row sg-pick'); r.type = 'button';
+                var mark = el('span', 'sg-mark');
+                r.append(icon(a, c), el('span', '', name), mark);
+                r.addEventListener('click', function () {
+                    var at = chosen.indexOf(name);
+                    if (at > -1) chosen.splice(at, 1); else if (chosen.length < MAX_FAVS) chosen.push(name);
+                    refresh();
+                });
+                boxes.push({name: name, row: r, mark: mark});
+                body.appendChild(r);
+            });
+        });
+        function done() { drawFavs(); closeCat(); editBtn.focus(); }
+        save.addEventListener('click', function () {
+            try { localStorage.setItem(favKey, JSON.stringify(chosen)); }
+            catch (e) { count.textContent = 'تعذّر الحفظ على هذا المتصفح'; return; }
+            done();
+        });
+        reset.addEventListener('click', function () {
+            try { localStorage.removeItem(favKey); } catch (e) {}
+            done();
+        });
+        var top = el('div', 'sg-top');
+        top.append(head, count, actions);
+        target.append(top, body);
+        target.hidden = false;
+        if (!wide.matches) { home.hidden = true; nav.scrollTop = 0; }
+        cancel.focus();
+        refresh();
+    }
+    editBtn.addEventListener('click', function (e) { e.stopPropagation(); openEditor(); });
+    drawFavs();
     function openCat(c, tile) {
         closeCat();
         var target = wide.matches ? fly : panel;
