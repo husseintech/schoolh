@@ -1,0 +1,198 @@
+{% load school_tags l10n %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+    @page { size: A4 {% if landscape %}landscape{% else %}portrait{% endif %}; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif; color: #111; margin: 0; background: #e9edf2; font-size: 13px; line-height: 1.6; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px; }
+    .toolbar button, .toolbar a { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 9px 20px; cursor: pointer; text-decoration: none; background: #fff; color: #1e3a5f; }
+    .toolbar button { background: #157347; color: #fff; }
+    .sheet { background: #fff; width: {% if landscape %}297mm{% else %}210mm{% endif %}; max-width: 100%; margin: 0 auto 20px; padding: 12mm; box-shadow: 0 3px 16px rgba(0,0,0,.12); }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 3px double #1e3a5f; padding-bottom: 8px; }
+    .head .side { flex: 1; font-weight: 700; font-size: 12px; }
+    .head .side.left { text-align: left; }
+    .head img { max-height: 70px; max-width: 90px; }
+    h1 { text-align: center; font-size: 18px; margin: 12px 0 8px; color: #1e3a5f; }
+    h2 { font-size: 14.5px; margin: 16px 0 6px; padding: 4px 10px; background: #eef3f9; border-right: 4px solid #1e3a5f; break-after: avoid; }
+    .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; border: 1px solid #9aa7b8; padding: 6px 10px; }
+    .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+    .summary div { border: 1px solid #9aa7b8; text-align: center; padding: 4px; }
+    .summary b { display: block; font-size: 17px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+    th, td { border: 1px solid #555; padding: 4px 6px; text-align: center; vertical-align: middle; }
+    th { background: #e4ebf3; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    td.name { text-align: right; font-weight: 700; white-space: nowrap; }
+    tr.total td { background: #f2f4f7; font-weight: 700; }
+    .bar { display: flex; height: 12px; background: #eee; overflow: hidden; min-width: 120px; }
+    .bar span { display: block; height: 100%; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 4px 0; font-size: 12px; }
+    .legend i { display: inline-block; width: 12px; height: 12px; margin-left: 4px; vertical-align: middle; }
+    .note { font-size: 11.5px; color: #444; }
+    .lines { border: 1px solid #555; padding: 6px 10px; }
+    .lines div { border-bottom: 1px dotted #777; height: 28px; }
+    .signs { display: flex; justify-content: space-between; gap: 20px; margin-top: 28px; font-weight: 700; break-inside: avoid; }
+    .signs div { flex: 1; text-align: center; }
+    .signs span { display: block; margin-top: 26px; font-weight: 400; }
+    .page-break { break-before: page; }
+    #aiResult h3 { font-size: 13.5px; margin: 10px 0 2px; }
+    @media print {
+        body { background: #fff; }
+        .toolbar { display: none; }
+        .sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
+    }
+    @media screen and (max-width: 700px) { .sheet { padding: 10px; overflow-x: auto; } .summary { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="toolbar">
+    <button type="button" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+    {% if show.insights and data.overall.total %}<a href="#" id="aiBtn">✨ إضافة تحليل الذكاء الاصطناعي للتقرير</a>{% endif %}
+    <a href="{% url 'student_levels_analytics' %}?class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}">العودة للتحليلات</a>
+</div>
+<main class="sheet">
+    <header class="head">
+        <div class="side">دولة فلسطين<br>وزارة التربية والتعليم العالي<br>مديرية التربية والتعليم / يطا<br>{{ info.name_ar|default:'مدرسة ذكور المنصور الأساسية' }}</div>
+        {% if info.ministry_logo %}<img src="{{ info.ministry_logo }}" alt="">{% endif %}
+        {% if info.school_logo %}<img src="{{ info.school_logo }}" alt="">{% endif %}
+        <div class="side left">تاريخ الإصدار: {{ today|date:'Y/m/d' }}{% if info.national_number %}<br>الرقم الوطني: {{ info.national_number }}{% endif %}</div>
+    </header>
+    <h1>{{ title }}</h1>
+    <div class="meta">
+        <span><b>الصف:</b> {{ selected_class.name|default:"كل الصفوف" }}</span>
+        <span><b>المادة:</b> {{ selected_subject.name|default:"كل المواد" }}</span>
+        <span><b>الشهر:</b> {% if section == 'trend' %}كل الأشهر{% elif month %}{{ month|date:"Y/m" }}{% else %}كل الأشهر{% endif %}</span>
+        {% if teacher %}<span><b>المعلم:</b> {{ teacher.full_name }}</span>{% endif %}
+    </div>
+
+{% if not data.overall.total %}
+    <p style="text-align:center;margin:40px 0">لا توجد مستويات مسجلة ضمن الاختيار الحالي.</p>
+{% else %}
+    <div class="summary">
+        <div><b>{{ data.overall.total }}</b>عدد التقييمات</div>
+        <div><b>{{ data.overall.index }}</b>مؤشر الأداء من 100</div>
+        <div><b>{{ data.overall.strong_pct }}%</b>ممتاز + جيد جداً</div>
+        <div><b>{{ data.overall.weak_pct }}%</b>نسبة الضعيف</div>
+        <div><b>{{ data.followup|length }}</b>طلاب للمتابعة</div>
+    </div>
+    <div class="legend">{% for l in levels_meta %}<span><i style="background:{{ l.color }}"></i>{{ l.label }}</span>{% endfor %}</div>
+
+    {% if show.pct %}
+    <h2>نسب المستويات لكل صف</h2>
+    <table><thead><tr><th>الصف</th>{% for l in levels_meta %}<th>{{ l.label }}</th>{% endfor %}<th>التوزيع</th></tr></thead><tbody>
+    {% for c in data.classes %}<tr><td class="name">{{ c.name }}</td>{% for l in levels_meta %}<td>{{ c.pct|get_item:l.key }}%</td>{% endfor %}<td><div class="bar">{% for l in levels_meta %}<span style="width:{{ c.pct|get_item:l.key|unlocalize }}%;background:{{ l.color }}"></span>{% endfor %}</div></td></tr>{% endfor %}
+    <tr class="total"><td class="name">الإجمالي</td>{% for l in levels_meta %}<td>{{ data.overall.pct|get_item:l.key }}%</td>{% endfor %}<td><div class="bar">{% for l in levels_meta %}<span style="width:{{ data.overall.pct|get_item:l.key|unlocalize }}%;background:{{ l.color }}"></span>{% endfor %}</div></td></tr>
+    </tbody></table>
+    {% endif %}
+
+    {% if show.counts %}
+    <h2>أعداد المستويات لكل صف</h2>
+    <table><thead><tr><th>الصف</th>{% for l in levels_meta %}<th>{{ l.label }}</th>{% endfor %}<th>المجموع</th><th>المؤشر</th></tr></thead><tbody>
+    {% for c in data.classes %}<tr><td class="name">{{ c.name }}</td>{% for l in levels_meta %}<td>{{ c.counts|get_item:l.key }}</td>{% endfor %}<td>{{ c.total }}</td><td>{{ c.index }}</td></tr>{% endfor %}
+    <tr class="total"><td class="name">الإجمالي</td>{% for l in levels_meta %}<td>{{ data.overall.counts|get_item:l.key }}</td>{% endfor %}<td>{{ data.overall.total }}</td><td>{{ data.overall.index }}</td></tr>
+    </tbody></table>
+    {% endif %}
+
+    {% if show.compare %}
+    <h2>ترتيب الصفوف حسب مؤشر الأداء</h2>
+    <table><thead><tr><th>الترتيب</th><th>الصف</th><th>المؤشر</th><th>ممتاز + جيد جداً</th><th>مقبول + ضعيف</th><th style="width:35%">التوزيع</th></tr></thead><tbody>
+    {% for c in ranked %}<tr><td>{{ forloop.counter }}</td><td class="name">{{ c.name }}</td><td><b>{{ c.index }}</b></td><td>{{ c.strong_pct }}%</td><td>{{ c.low_pct }}%</td><td><div class="bar">{% for l in levels_meta %}<span style="width:{{ c.pct|get_item:l.key|unlocalize }}%;background:{{ l.color }}"></span>{% endfor %}</div></td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+
+    {% if show.subjects %}
+    <h2>تحليل المواد</h2>
+    <table><thead><tr><th>المادة</th>{% for l in levels_meta %}<th>{{ l.label }}</th>{% endfor %}<th>المجموع</th><th>المؤشر</th></tr></thead><tbody>
+    {% for s in data.subjects %}<tr><td class="name">{{ s.name }}</td>{% for l in levels_meta %}<td>{{ s.counts|get_item:l.key }}<br><span class="note">{{ s.pct|get_item:l.key }}%</span></td>{% endfor %}<td>{{ s.total }}</td><td><b>{{ s.index }}</b></td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+
+    {% if show.heat %}
+    <h2>خريطة الأداء: الصف × المادة (مؤشر الأداء من 100)</h2>
+    <table style="font-size:{% if data.subject_names|length > 9 %}10px{% else %}12px{% endif %}"><thead><tr><th>الصف</th>{% for s in data.subject_names %}<th>{{ s }}</th>{% endfor %}</tr></thead><tbody>
+    {% for row in data.heatmap %}<tr><td class="name">{{ row.name }}</td>{% for cell in row.cells %}{% if cell %}<td class="heat" data-v="{{ cell.index|unlocalize }}">{{ cell.index }}</td>{% else %}<td>—</td>{% endif %}{% endfor %}</tr>{% endfor %}
+    </tbody></table>
+    <div class="note">اللون المائل للأحمر يعني الحاجة إلى تدخل، والمائل للأخضر أداء أفضل. (—) لا توجد تقييمات.</div>
+    {% endif %}
+
+    {% if show.trend %}
+    <h2>التطور الشهري (لكل الأشهر ضمن الصف والمادة المختارين)</h2>
+    <table><thead><tr><th>الشهر</th><th>عدد التقييمات</th><th>المؤشر</th><th>ممتاز + جيد جداً</th><th>ضعيف</th><th style="width:35%">التوزيع</th></tr></thead><tbody>
+    {% for t in data.trend %}<tr><td class="name">{{ t.month }}</td><td>{{ t.total }}</td><td><b>{{ t.index }}</b></td><td>{{ t.strong_pct }}%</td><td>{{ t.weak_pct }}%</td><td><div class="bar">{% for l in levels_meta %}<span style="width:{{ t.pct|get_item:l.key|unlocalize }}%;background:{{ l.color }}"></span>{% endfor %}</div></td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+
+    {% if show.followup %}
+    <h2>الطلاب المقترحون للمتابعة ({{ data.followup|length }})</h2>
+    <div class="note">المعيار: «ضعيف» في مادة واحدة على الأقل، أو «مقبول» في مادتين فأكثر.</div>
+    {% if not data.followup %}<p>لا يوجد طلاب بحاجة إلى متابعة ضمن الاختيار الحالي.</p>
+    {% elif by_class_pages %}
+        {% for g in followup_groups %}
+        <section {% if not forloop.first %}class="page-break"{% endif %}>
+            <h2>الصف: {{ g.name }} — عدد الطلاب: {{ g.students|length }}</h2>
+            <table><thead><tr><th>#</th><th>اسم الطالب</th><th>مواد «ضعيف»</th><th>مواد «مقبول»</th><th style="width:24%">الإجراء المتخذ / ملاحظات</th></tr></thead><tbody>
+            {% for s in g.students %}<tr><td>{{ forloop.counter }}</td><td class="name">{{ s.name }}</td><td>{{ s.weak|join:"، "|default:"-" }}</td><td>{{ s.acceptable|join:"، "|default:"-" }}</td><td></td></tr>{% endfor %}
+            </tbody></table>
+            <div class="signs"><div>مربي الصف<span>....................</span></div><div>المرشد التربوي<span>....................</span></div><div>مدير المدرسة<span>{{ info.principal_name|default:"...................." }}</span></div></div>
+        </section>
+        {% endfor %}
+    {% else %}
+        <table><thead><tr><th>#</th><th>اسم الطالب</th><th>الصف</th><th>مواد «ضعيف»</th><th>مواد «مقبول»</th><th style="width:20%">الإجراء المتخذ / ملاحظات</th></tr></thead><tbody>
+        {% for s in data.followup %}<tr><td>{{ forloop.counter }}</td><td class="name">{{ s.name }}</td><td style="white-space:nowrap">{{ s.class_name }}</td><td>{{ s.weak|join:"، "|default:"-" }}</td><td>{{ s.acceptable|join:"، "|default:"-" }}</td><td></td></tr>{% endfor %}
+        </tbody></table>
+    {% endif %}
+    {% endif %}
+
+    {% if show.insights %}
+    <h2>الملاحظات التحليلية</h2>
+    <ul>{% for kind, text in insights %}<li>{{ text }}</li>{% endfor %}</ul>
+    <div id="aiResult"></div>
+    <h2>توصيات الإدارة وخطة المتابعة</h2>
+    <div class="lines"><div></div><div></div><div></div><div></div></div>
+    {% endif %}
+{% endif %}
+
+    {% if not by_class_pages or not data.followup %}
+    <div class="signs">
+        <div>{% if teacher %}المعلم<span>{{ teacher.full_name }}</span>{% else %}إعداد<span>....................</span>{% endif %}</div>
+        <div>التوقيع والختم<span>....................</span></div>
+        <div>مدير المدرسة<span>{{ info.principal_name|default:"...................." }}</span></div>
+    </div>
+    {% endif %}
+</main>
+<script>
+document.querySelectorAll('td.heat').forEach(td => {
+    const hue = Math.max(0, Math.min(120, parseFloat(td.dataset.v) * 1.2));
+    td.style.background = `hsl(${hue},70%,85%)`;
+});
+const aiBtn = document.getElementById('aiBtn');
+aiBtn && aiBtn.addEventListener('click', async e => {
+    e.preventDefault();
+    if (aiBtn.dataset.busy) return;
+    aiBtn.dataset.busy = '1';
+    const out = document.getElementById('aiResult');
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    out.textContent = 'جارٍ التحليل... انتظر قبل الطباعة.';
+    const fd = new FormData();
+    const params = new URLSearchParams(window.location.search);
+    ['class_id', 'subject_id', 'month'].forEach(k => fd.append(k, params.get(k) || ''));
+    fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    try {
+        const res = await fetch('{% url "student_levels_ai_analysis" %}', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+        const r = await res.json();
+        if (!r.ok) { out.textContent = r.error || 'تعذر التحليل'; delete aiBtn.dataset.busy; return; }
+        const list = (t, items) => items && items.length ? `<h3>${t}</h3><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
+        out.innerHTML = `<h2>تحليل الذكاء الاصطناعي (استرشادي)</h2><p>${esc(r.summary)}</p>` +
+            list('نقاط القوة', r.strengths) + list('نقاط تحتاج اهتماماً', r.concerns) +
+            list('التوصيات', r.recommendations) + list('صفوف ذات أولوية', r.priority_classes);
+        aiBtn.remove();
+    } catch (err) { out.textContent = 'تعذر الاتصال بالخادم. حاول مرة أخرى.'; delete aiBtn.dataset.busy; }
+});
+</script>
+</body>
+</html>
