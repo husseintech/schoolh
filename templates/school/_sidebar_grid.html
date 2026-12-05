@@ -39,6 +39,22 @@
 }
 body.sg-has-bar #pushPrompt{bottom:calc(72px + env(safe-area-inset-bottom))!important}
 @media (min-width:768px){body.sg-has-bar #pushPrompt{bottom:12px!important}}
+.sg-favhead{display:flex;justify-content:space-between;align-items:center}
+.sg-edit{min-height:34px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:inherit;font-size:.72rem;font-weight:700}
+.sg-favs.sg-none{display:block}
+.sg-count{font-size:.76rem;font-weight:700;color:#fff}
+.sg-actions{display:flex;gap:8px}
+.sg-save{flex:1;min-height:42px;border-radius:11px;border:0;background:#f2c44c;color:#14231c;font:inherit;font-weight:800}
+.sg-top{display:flex;flex-direction:column;gap:8px;position:sticky;top:0;z-index:2;background:#0b4a37;padding:8px;border-radius:12px;margin-bottom:8px}
+.sg-group{margin-top:6px;font-size:.74rem;font-weight:800;color:rgba(255,255,255,.75)}
+.sg-fly .sg-group{color:#56655d}
+.sg-fly .sg-top{background:#f4f6f3;padding:4px 0;top:-18px}
+.sg-fly .sg-count{color:#14231c}
+.sg-pick{width:100%;border:0;text-align:right;font-family:inherit}
+.sg-pick[aria-pressed=true]{outline:2px solid #0b4a37;background:#e3f6ee}
+.sg-pick:disabled{opacity:.5}
+.sg-mark{margin-right:auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid #0b4a37;color:#0b4a37;font-weight:800;flex:none}
+.sg-pick[aria-pressed=true] .sg-mark{background:#0b4a37;color:#fff}
 @media print{.sg-bar,.sg-fly{display:none!important}}
 </style>
-<script src="/static/school/js/sidebar_grid.js?v=1"></script>
+<script src="/static/school/js/sidebar_grid.js?v=2"></script>

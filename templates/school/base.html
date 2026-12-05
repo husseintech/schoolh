@@ -795,7 +795,7 @@
     </script>
     {% if user.is_authenticated %}
     <!-- Sidebar -->
-    <aside class="sidebar sidebar--{{ user.profile.role }}" id="sidebar" aria-label="القائمة الرئيسية">
+    <aside class="sidebar sidebar--{{ user.profile.role }}" id="sidebar" data-user="{{ user.pk }}" aria-label="القائمة الرئيسية">
         <div class="brand">
             <div class="brand-logo-shell">
             {% if school_info.school_logo %}
