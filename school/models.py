@@ -817,6 +817,31 @@ class ReciprocalVisit(models.Model):
         return f'{self.visitor.full_name} ← {self.host.full_name}'
 
 
+class ExternalSchoolVisit(models.Model):
+    """زيارة يقوم بها معلم من المدرسة إلى معلم في مدرسة أخرى."""
+    visitor = models.ForeignKey(Teacher, on_delete=models.CASCADE, verbose_name='المعلم الزائر', related_name='external_school_visits')
+    school_name = models.CharField('اسم المدرسة المزارة', max_length=200)
+    host_teacher_name = models.CharField('اسم المعلم المزار', max_length=200)
+    visit_date = models.DateField('تاريخ الزيارة', default=date.today)
+    period = models.PositiveIntegerField('رقم الحصة', default=1)
+    subject_topic = models.CharField('المادة أو موضوع الحصة', max_length=200, blank=True)
+
+    positive_points = models.TextField('أبرز النقاط الإيجابية', blank=True)
+    development_points = models.TextField('أبرز النقاط التي تحتاج إلى تطوير', blank=True)
+    agreement = models.TextField('ما تم الاتفاق عليه بين المعلم الزائر والمعلم المزار', blank=True)
+
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', verbose_name='أدخل بواسطة')
+    created_at = models.DateTimeField('تاريخ التسجيل', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'زيارة إلى مدرسة أخرى'
+        verbose_name_plural = 'الزيارات إلى مدارس أخرى'
+        ordering = ['-visit_date', '-created_at']
+
+    def __str__(self):
+        return f'{self.visitor.full_name} ← {self.host_teacher_name} ({self.school_name})'
+
+
 class NoObjection(models.Model):
     student_name = models.CharField('اسم الطالب', max_length=200)
     student_class = models.CharField('الصف', max_length=100)

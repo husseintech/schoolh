@@ -17,7 +17,7 @@ from django.core.paginator import Paginator
 from django.utils import timezone
 from django.conf import settings
 from dotenv import set_key
-from .models import Profile, Student, Note, Teacher, TeacherNote, Announcement, Agenda, StudentLeave, StudentLevel, ExamAnalysis, Message, Class, Subject, UserPermission, DEFAULT_PERMISSIONS, has_perm, can_view, LessonLink, StudentLateness, SchoolInfo, Meeting, SupervisorVisit, Notification, InspectionVisit, VisitProgram, Nomination, Certificate, StudentAbsence, TeacherScheduleEntry, LoginCounter, LoginEvent, StudentSurvey, SurveyFieldFollowUp, WhatsAppGroup, IncomingLetter, OutgoingLetter, TeacherFollowup, ReciprocalVisit, NoObjection, AuditLog, StudentWarning, GuardianSummons, StudentAssistantLog, SocialCommitteePayment, SocialCommitteeExpense, Warden, WardenFollowup, VisitProgramDriveFile, ExamPaper
+from .models import Profile, Student, Note, Teacher, TeacherNote, Announcement, Agenda, StudentLeave, StudentLevel, ExamAnalysis, Message, Class, Subject, UserPermission, DEFAULT_PERMISSIONS, has_perm, can_view, LessonLink, StudentLateness, SchoolInfo, Meeting, SupervisorVisit, Notification, InspectionVisit, VisitProgram, Nomination, Certificate, StudentAbsence, TeacherScheduleEntry, LoginCounter, LoginEvent, StudentSurvey, SurveyFieldFollowUp, WhatsAppGroup, IncomingLetter, OutgoingLetter, TeacherFollowup, ReciprocalVisit, ExternalSchoolVisit, NoObjection, AuditLog, StudentWarning, GuardianSummons, StudentAssistantLog, SocialCommitteePayment, SocialCommitteeExpense, Warden, WardenFollowup, VisitProgramDriveFile, ExamPaper
 from .models import CurriculumConversation
 from .forms import (StudentForm, NoteForm, StudentEditForm, TeacherForm, TeacherEditForm,
     TeacherNoteForm, AnnouncementForm, AgendaForm, AgendaCompleteForm,
@@ -5658,6 +5658,7 @@ CLEARABLE_TABLES = [
     ('outgoing', 'سجل الصادر', OutgoingLetter, ['created_by']),
     ('teacher_followups', 'متابعة المعلمين', TeacherFollowup, ['teacher']),
     ('reciprocal_visits', 'الزيارات التبادلية', ReciprocalVisit, ['teacher']),
+    ('external_school_visits', 'الزيارات إلى مدارس أخرى', ExternalSchoolVisit, ['teacher']),
     ('no_objections', 'لا مانع', NoObjection, ['created_by']),
     ('warnings', 'إنذارات الطلاب', StudentWarning, ['student']),
     ('summons', 'استدعاءات أولياء الأمور', GuardianSummons, ['student']),
@@ -5681,7 +5682,7 @@ def get_clearable_tables():
 
 DEPENDENT_MODELS = {
     'students': [Note, StudentLeave, StudentLateness, StudentAbsence, StudentLevel, StudentSurvey, LoginCounter, StudentWarning, GuardianSummons, StudentAssistantLog, CurriculumConversation],
-    'teachers': [TeacherNote, Meeting, SupervisorVisit, InspectionVisit, VisitProgram, TeacherScheduleEntry, TeacherFollowup, ReciprocalVisit],
+    'teachers': [TeacherNote, Meeting, SupervisorVisit, InspectionVisit, VisitProgram, TeacherScheduleEntry, TeacherFollowup, ReciprocalVisit, ExternalSchoolVisit],
     'classes': [Student, TeacherScheduleEntry, WhatsAppGroup],
     'subjects': [TeacherScheduleEntry],
 }
@@ -6127,8 +6128,13 @@ def reciprocal_visit_list(request):
         visits = visits.filter(Q(visitor=scoped_teacher) | Q(host=scoped_teacher))
     classes = Class.objects.all().order_by('name')
     info = SchoolInfo.objects.first()
+    external_visits = ExternalSchoolVisit.objects.select_related('visitor').order_by('-visit_date', '-created_at')
+    if scoped_teacher:
+        external_visits = external_visits.filter(visitor=scoped_teacher)
     return render(request, 'school/reciprocal_visits.html', {
         'visits': visits,
+        'external_visits': external_visits,
+        'can_add_external': _can_manage_external_visit(request.user),
         'teachers': teachers,
         'classes': classes,
         'today': date.today(),
@@ -6269,6 +6275,139 @@ def reciprocal_visit_delete(request, visit_id):
     return redirect('reciprocal_visit_list')
 
 
+def _can_manage_external_visit(user, visit=None):
+    """المدير/صاحب صلاحية الإضافة يدير الكل، والمعلم يدير زياراته الخارجية فقط."""
+    if has_perm(user, 'reciprocal_visits', 'add'):
+        return True
+    scoped_teacher = current_teacher_scope(user)
+    if not scoped_teacher or not has_perm(user, 'reciprocal_visits', 'view'):
+        return False
+    return visit is None or visit.visitor_id == scoped_teacher.id
+
+
+@login_required
+def external_visit_form(request, visit_id=None):
+    """تسجيل أو تعديل زيارة معلم لمدرسة أخرى."""
+    from django.utils.dateparse import parse_date
+
+    if not has_perm(request.user, 'reciprocal_visits', 'view'):
+        messages.error(request, 'ليس لديك صلاحية')
+        return redirect('dashboard')
+    visit = get_object_or_404(ExternalSchoolVisit.objects.select_related('visitor'), id=visit_id) if visit_id else None
+    if not _can_manage_external_visit(request.user, visit):
+        messages.error(request, 'ليس لديك صلاحية لتسجيل أو تعديل هذه الزيارة')
+        return redirect('reciprocal_visit_list')
+    scoped_teacher = current_teacher_scope(request.user)
+    teachers = Teacher.objects.all().order_by('full_name')
+    back_url = 'teacher_visits' if scoped_teacher else 'reciprocal_visit_list'
+    form = {
+        'visitor_id': str(visit.visitor_id) if visit else (str(scoped_teacher.id) if scoped_teacher else ''),
+        'school_name': visit.school_name if visit else '',
+        'host_teacher_name': visit.host_teacher_name if visit else '',
+        'visit_date': visit.visit_date.strftime('%Y-%m-%d') if visit else date.today().strftime('%Y-%m-%d'),
+        'period': str(visit.period) if visit else '1',
+        'subject_topic': visit.subject_topic if visit else '',
+        'positive_points': visit.positive_points if visit else '',
+        'development_points': visit.development_points if visit else '',
+        'agreement': visit.agreement if visit else '',
+    }
+    if request.method == 'POST':
+        for key in form:
+            if key != 'visitor_id':
+                form[key] = request.POST.get(key, '').strip()
+        if scoped_teacher:
+            visitor = scoped_teacher
+        elif visit and not has_perm(request.user, 'reciprocal_visits', 'add'):
+            visitor = visit.visitor
+        else:
+            form['visitor_id'] = request.POST.get('visitor_id', '').strip()
+            visitor = Teacher.objects.filter(pk=form['visitor_id']).first() if form['visitor_id'].isdigit() else None
+        visit_date = parse_date(form['visit_date'])
+        try:
+            period = int(form['period'])
+        except (TypeError, ValueError):
+            period = 0
+        error = None
+        if not visitor:
+            error = 'اختر المعلم الزائر'
+        elif not form['school_name']:
+            error = 'يرجى إدخال اسم المدرسة المزارة'
+        elif not form['host_teacher_name']:
+            error = 'يرجى إدخال اسم المعلم المزار'
+        elif not visit_date:
+            error = 'يرجى إدخال تاريخ زيارة صحيح'
+        elif period < 1:
+            error = 'رقم الحصة يجب أن يكون 1 أو أكثر'
+        if error:
+            messages.error(request, error)
+        else:
+            values = dict(
+                visitor=visitor,
+                school_name=form['school_name'][:200],
+                host_teacher_name=form['host_teacher_name'][:200],
+                visit_date=visit_date,
+                period=period,
+                subject_topic=form['subject_topic'][:200],
+                positive_points=form['positive_points'],
+                development_points=form['development_points'],
+                agreement=form['agreement'],
+            )
+            if visit:
+                for field, value in values.items():
+                    setattr(visit, field, value)
+                visit.save()
+                messages.success(request, 'تم تحديث بيانات الزيارة إلى المدرسة الأخرى')
+            else:
+                visit = ExternalSchoolVisit.objects.create(created_by=request.user, **values)
+                messages.success(request, 'تم تسجيل الزيارة إلى المدرسة الأخرى بنجاح')
+            if request.POST.get('after') == 'report':
+                return redirect('reciprocal_visit_external_report', visit_id=visit.id)
+            return redirect(back_url)
+    return render(request, 'school/external_visit_form.html', {
+        'visit': visit,
+        'form': form,
+        'teachers': teachers,
+        'scoped_teacher': scoped_teacher,
+        'periods': range(1, 9),
+        'back_url': back_url,
+    })
+
+
+@login_required
+def external_visit_report(request, visit_id):
+    if not has_perm(request.user, 'reciprocal_visits', 'view'):
+        messages.error(request, 'ليس لديك صلاحية')
+        return redirect('dashboard')
+    visit = get_object_or_404(ExternalSchoolVisit.objects.select_related('visitor'), id=visit_id)
+    scoped_teacher = current_teacher_scope(request.user)
+    if scoped_teacher and scoped_teacher != visit.visitor:
+        messages.error(request, 'هذه الزيارة لا تخص حسابك')
+        return redirect('dashboard')
+    return render(request, 'school/external_visit_report.html', {
+        'visit': visit,
+        'info': SchoolInfo.objects.first(),
+        'today': date.today(),
+        'can_edit': _can_manage_external_visit(request.user, visit),
+        'back_url': 'teacher_visits' if scoped_teacher else 'reciprocal_visit_list',
+    })
+
+
+@login_required
+def external_visit_delete(request, visit_id):
+    if not has_perm(request.user, 'reciprocal_visits', 'delete'):
+        messages.error(request, 'ليس لديك صلاحية')
+        return redirect('dashboard')
+    visit = get_object_or_404(ExternalSchoolVisit, id=visit_id)
+    scoped_teacher = current_teacher_scope(request.user)
+    if scoped_teacher and scoped_teacher != visit.visitor:
+        messages.error(request, 'هذه الزيارة لا تخص حسابك')
+        return redirect('dashboard')
+    log_action(request.user, 'حذف زيارة إلى مدرسة أخرى', f'{visit.visitor.full_name} ← {visit.host_teacher_name} ({visit.school_name})')
+    visit.delete()
+    messages.success(request, 'تم حذف الزيارة إلى المدرسة الأخرى')
+    return redirect('teacher_visits' if scoped_teacher else 'reciprocal_visit_list')
+
+
 @login_required
 def teacher_visits(request):
     teacher = getattr(request.user, 'teacher_profile', None)
@@ -6290,6 +6429,7 @@ def teacher_visits(request):
     # including overdue visits that are still pending.
     assigned = ReciprocalVisit.objects.filter(visitor=teacher).select_related('host', 'student_class').order_by('-visit_date', '-created_at')
     guest = ReciprocalVisit.objects.filter(host=teacher).select_related('visitor', 'student_class').order_by('-visit_date', '-created_at')
+    external_visits = ExternalSchoolVisit.objects.filter(visitor=teacher).order_by('-visit_date', '-created_at')
     from .models import VisitProgramDriveFile
     assigned_files = VisitProgramDriveFile.objects.filter(teacher=teacher).order_by('-created_at')
     info = SchoolInfo.objects.first()
@@ -6302,6 +6442,7 @@ def teacher_visits(request):
         'visit_rows': visit_rows,
         'assigned': assigned,
         'guest': guest,
+        'external_visits': external_visits,
         'info': info,
         'today': today,
     })

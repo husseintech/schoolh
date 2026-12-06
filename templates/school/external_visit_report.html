@@ -1,0 +1,49 @@
+{% extends 'school/base.html' %}
+{% load static %}
+{% block title %}تقرير زيارة مدرسة أخرى{% endblock %}
+{% block page_heading %}تقرير زيارة إلى مدرسة أخرى{% endblock %}
+{% block content %}
+{% include 'school/includes/report_premium_styles.html' %}
+<style>
+.xr{--t:#0f766e;--t2:#14b8a6;--gold:#c9a227}
+.xr-banner{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-radius:16px;padding:16px 20px;text-align:center;margin-bottom:18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.xr-banner h5{margin:0 0 4px;font-weight:900;font-size:1.25rem}
+.xr-banner p{margin:0;font-size:.82rem;opacity:.92}
+.xr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.xr-cell{border:1px solid #d7e6e3;border-radius:12px;padding:10px 12px;background:#f6fbfa;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.xr-cell small{display:block;color:#5f7a76;font-weight:700;font-size:.72rem;margin-bottom:3px}
+.xr-cell strong{color:#173a36;font-size:.95rem}
+.xr-sec{border-radius:14px;padding:14px 16px;margin-bottom:12px;border:1px solid;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.xr-sec h6{font-weight:900;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.xr-sec .body{min-height:46px;line-height:1.9}
+.xr-pos{background:#f1faf3;border-color:#cde8d3}.xr-pos h6{color:#2b7a3c}
+.xr-dev{background:#fff9ea;border-color:#f0e1b6}.xr-dev h6{color:#a87a00}
+.xr-agr{background:#f1f6ff;border-color:#d0ddf5}.xr-agr h6{color:#2f5fb8}
+@media(max-width:767px){.xr-grid{grid-template-columns:1fr}}
+@media print{.xr-grid{grid-template-columns:repeat(3,1fr)}@page{size:A4 portrait}}
+</style>
+<div class="report-page xr">
+<div class="card"><div class="card-body" id="reportArea">
+  {% if info %}<div class="row mb-3 align-items-center"><div class="col-5 text-start"><h6 style="font-size:12px;line-height:1.55">دولة فلسطين<br>وزارة التربية والتعليم العالي<br>مديرية التربية والتعليم / يطا<br>{{ info.name_ar|default:'اسم المدرسة' }}</h6></div><div class="col-2 text-center">{% if info.ministry_logo %}<img src="{{ info.ministry_logo }}" alt="شعار الوزارة" style="height:58px;width:auto">{% else %}<img src="{% static 'images/palestine_logo.png' %}" alt="شعار فلسطين" style="height:58px;width:auto">{% endif %}</div><div class="col-5 text-end" dir="ltr"><h6 style="font-size:12px;line-height:1.55">State of Palestine<br>Ministry Of Education &amp; Higher Education<br>Yatta Directorate<br>{{ info.name_en|default:'School Name' }}</h6></div></div><hr>{% endif %}
+
+  <div class="xr-banner"><h5>تقرير زيارة تبادلية إلى مدرسة أخرى</h5><p>زيارة صفية قام بها المعلم الزائر لزميله في مدرسة أخرى</p></div>
+
+  <div class="xr-grid">
+    <div class="xr-cell"><small>المعلم الزائر</small><strong>{{ visit.visitor.full_name }}</strong></div>
+    <div class="xr-cell"><small>المدرسة المزارة</small><strong>{{ visit.school_name }}</strong></div>
+    <div class="xr-cell"><small>المعلم المزار</small><strong>{{ visit.host_teacher_name }}</strong></div>
+    <div class="xr-cell"><small>تاريخ الزيارة</small><strong>{{ visit.visit_date|date:'Y/m/d' }}</strong></div>
+    <div class="xr-cell"><small>رقم الحصة</small><strong>الحصة {{ visit.period }}</strong></div>
+    <div class="xr-cell"><small>المادة / موضوع الحصة</small><strong>{{ visit.subject_topic|default:'---' }}</strong></div>
+  </div>
+
+  <div class="xr-sec xr-pos"><h6><i class="bi bi-hand-thumbs-up-fill"></i> أبرز النقاط الإيجابية</h6><div class="body">{% if visit.positive_points %}{{ visit.positive_points|linebreaks }}{% else %}---{% endif %}</div></div>
+  <div class="xr-sec xr-dev"><h6><i class="bi bi-lightbulb-fill"></i> أبرز النقاط التي تحتاج إلى تطوير</h6><div class="body">{% if visit.development_points %}{{ visit.development_points|linebreaks }}{% else %}---{% endif %}</div></div>
+  <div class="xr-sec xr-agr"><h6><i class="bi bi-chat-square-heart-fill"></i> أبرز النقاط التي تم الاتفاق عليها بين المعلم الزائر والمعلم المزار</h6><div class="body">{% if visit.agreement %}{{ visit.agreement|linebreaks }}{% else %}---{% endif %}</div></div>
+
+  <div class="row mt-5 pt-4"><div class="col-4 text-center"><p class="border-top border-2 pt-2 mb-0">توقيع المعلم الزائر</p></div><div class="col-4 text-center"><p class="border-top border-2 pt-2 mb-0">توقيع المعلم المزار</p></div><div class="col-4 text-center"><p class="border-top border-2 pt-2 mb-0">مدير المدرسة</p></div></div>
+  <p class="text-muted text-center mt-4 small">طُبع بتاريخ {{ today|date:'Y-m-d' }}</p>
+</div>
+<div class="card-footer no-print text-center"><button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button> {% if can_edit %}<a href="{% url 'reciprocal_visit_external_edit' visit.id %}" class="btn btn-outline-success"><i class="bi bi-pencil"></i> تعديل</a> {% endif %}<a href="{% url back_url %}" class="btn btn-outline-secondary">العودة</a></div></div>
+</div>
+{% endblock %}

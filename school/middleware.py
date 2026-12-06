@@ -33,7 +33,7 @@ class StudentRecordAccessMiddleware:
     _secretary_delete_re = re.compile(r'^/secretary/(?:incoming|outgoing)/\d+/delete/$')
     _followup_delete_re = re.compile(r'^/followups/\d+/delete/$')
     _no_objection_delete_re = re.compile(r'^/secretary/no-objection/\d+/delete/$')
-    _reciprocal_visit_delete_re = re.compile(r'^/reciprocal-visits/\d+/delete/$')
+    _reciprocal_visit_delete_re = re.compile(r'^/reciprocal-visits/(?:external/)?\d+/delete/$')
     _agenda_mutation_re = re.compile(r'^/agenda/\d+/(?:complete|uncomplete|delete)/$')
 
     _open_learning_confirm_re = re.compile(

@@ -1,0 +1,84 @@
+from datetime import date
+
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from school.models import ExternalSchoolVisit, Profile, Teacher, UserPermission
+from school.views import get_clearable_tables
+
+
+class ExternalSchoolVisitTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('xv-admin', password='pw-12345')
+        Profile.objects.create(user=self.admin, role='admin')
+        self.t1_user = User.objects.create_user('xv-t1', password='pw-12345')
+        Profile.objects.create(user=self.t1_user, role='teacher')
+        self.t1 = Teacher.objects.create(user=self.t1_user, full_name='معلم أول')
+        self.t2_user = User.objects.create_user('xv-t2', password='pw-12345')
+        Profile.objects.create(user=self.t2_user, role='teacher')
+        self.t2 = Teacher.objects.create(user=self.t2_user, full_name='معلم ثان')
+        for u in (self.t1_user, self.t2_user):
+            UserPermission.objects.create(user=u, permissions={'reciprocal_visits': ['view']})
+        self.data = {
+            'school_name': 'مدرسة الأمل', 'host_teacher_name': 'أحمد', 'visit_date': '2026-12-01',
+            'period': '3', 'subject_topic': 'رياضيات', 'positive_points': 'جيد',
+            'development_points': 'تطوير', 'agreement': 'اتفاق',
+        }
+
+    def test_teacher_creates_own_visit(self):
+        self.client.force_login(self.t1_user)
+        r = self.client.post(reverse('reciprocal_visit_external_new'), self.data)
+        self.assertRedirects(r, reverse('teacher_visits'))
+        v = ExternalSchoolVisit.objects.get()
+        self.assertEqual(v.visitor, self.t1)
+        self.assertEqual(v.period, 3)
+        self.assertEqual(v.agreement, 'اتفاق')
+
+    def test_teacher_cannot_view_or_edit_other_teachers_visit(self):
+        v = ExternalSchoolVisit.objects.create(visitor=self.t2, visit_date=date(2026, 12, 1), school_name='س', host_teacher_name='م')
+        self.client.force_login(self.t1_user)
+        self.assertRedirects(self.client.get(reverse('reciprocal_visit_external_report', args=[v.id])), reverse('dashboard'))
+        self.client.post(reverse('reciprocal_visit_external_edit', args=[v.id]), self.data)
+        v.refresh_from_db()
+        self.assertEqual(v.school_name, 'س')
+
+    def test_admin_picks_visitor_and_sees_report_and_list(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('reciprocal_visit_external_new')).status_code, 200)
+        r = self.client.post(reverse('reciprocal_visit_external_new'), {**self.data, 'visitor_id': self.t2.id, 'after': 'report'})
+        v = ExternalSchoolVisit.objects.get()
+        self.assertRedirects(r, reverse('reciprocal_visit_external_report', args=[v.id]))
+        page = self.client.get(reverse('reciprocal_visit_external_report', args=[v.id]))
+        self.assertContains(page, 'مدرسة الأمل')
+        lst = self.client.get(reverse('reciprocal_visit_list'))
+        self.assertContains(lst, 'الزيارات إلى مدارس أخرى')
+        self.assertEqual(self.client.get(reverse('reciprocal_visit_external_edit', args=[v.id])).status_code, 200)
+
+    def test_validation_rejects_missing_school(self):
+        self.client.force_login(self.t1_user)
+        self.client.post(reverse('reciprocal_visit_external_new'), {**self.data, 'school_name': ''})
+        self.assertEqual(ExternalSchoolVisit.objects.count(), 0)
+
+    def test_teacher_page_lists_own_visits_only(self):
+        ExternalSchoolVisit.objects.create(visitor=self.t1, visit_date=date(2026, 12, 1), school_name='مدرسة ظاهرة', host_teacher_name='م')
+        ExternalSchoolVisit.objects.create(visitor=self.t2, visit_date=date(2026, 12, 1), school_name='مدرسة مخفية', host_teacher_name='م')
+        self.client.force_login(self.t1_user)
+        page = self.client.get(reverse('teacher_visits'))
+        self.assertContains(page, 'مدرسة ظاهرة')
+        self.assertNotContains(page, 'مدرسة مخفية')
+
+    def test_delete_requires_post_and_permission(self):
+        v = ExternalSchoolVisit.objects.create(visitor=self.t1, visit_date=date(2026, 12, 1), school_name='س', host_teacher_name='م')
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('reciprocal_visit_external_delete', args=[v.id])).status_code, 405)
+        self.assertTrue(ExternalSchoolVisit.objects.exists())
+        self.client.post(reverse('reciprocal_visit_external_delete', args=[v.id]))
+        self.assertFalse(ExternalSchoolVisit.objects.exists())
+        v2 = ExternalSchoolVisit.objects.create(visitor=self.t1, visit_date=date(2026, 12, 1), school_name='س', host_teacher_name='م')
+        self.client.force_login(self.t1_user)
+        self.client.post(reverse('reciprocal_visit_external_delete', args=[v2.id]))
+        self.assertTrue(ExternalSchoolVisit.objects.exists())
+
+    def test_registered_in_reset_registry(self):
+        self.assertIn('external_school_visits', {row[0] for row in get_clearable_tables()})
