@@ -82,3 +82,28 @@ class ExternalSchoolVisitTests(TestCase):
 
     def test_registered_in_reset_registry(self):
         self.assertIn('external_school_visits', {row[0] for row in get_clearable_tables()})
+
+
+class HostSeesVisitorReportTests(TestCase):
+    def setUp(self):
+        from school.models import ReciprocalVisit
+        self.v_user = User.objects.create_user('hv-v', password='pw-12345')
+        Profile.objects.create(user=self.v_user, role='teacher')
+        self.visitor = Teacher.objects.create(user=self.v_user, full_name='الزائر')
+        self.h_user = User.objects.create_user('hv-h', password='pw-12345')
+        Profile.objects.create(user=self.h_user, role='teacher')
+        self.host = Teacher.objects.create(user=self.h_user, full_name='المزار')
+        for u in (self.v_user, self.h_user):
+            UserPermission.objects.create(user=u, permissions={'reciprocal_visits': ['view']})
+        self.done = ReciprocalVisit.objects.create(visitor=self.visitor, host=self.host, positive_points='نقطة إيجابية', completed=True)
+        self.pending = ReciprocalVisit.objects.create(visitor=self.visitor, host=self.host, completed=False)
+
+    def test_host_gets_report_link_only_when_completed(self):
+        self.client.force_login(self.h_user)
+        page = self.client.get(reverse('teacher_visits'))
+        self.assertContains(page, reverse('reciprocal_visit_report', args=[self.done.id]))
+        self.assertNotContains(page, reverse('reciprocal_visit_report', args=[self.pending.id]))
+
+    def test_host_can_open_visitor_report(self):
+        self.client.force_login(self.h_user)
+        self.assertContains(self.client.get(reverse('reciprocal_visit_report', args=[self.done.id])), 'نقطة إيجابية')

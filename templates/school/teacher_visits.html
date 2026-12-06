@@ -168,6 +168,7 @@
                         <th>الصف</th>
                         <th>رقم الحصة</th>
                         <th class="text-center">الحالة</th>
+                        <th class="text-center">التقرير</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -185,10 +186,17 @@
                             <span class="badge bg-warning text-dark">بانتظار المتابعة</span>
                             {% endif %}
                         </td>
+                        <td class="text-center">
+                            {% if v.completed %}
+                            <a href="{% url 'reciprocal_visit_report' v.id %}" class="btn btn-sm btn-outline-success" target="_blank"><i class="bi bi-file-earmark-text"></i> عرض تقرير الزائر</a>
+                            {% else %}
+                            <span class="text-muted small">---</span>
+                            {% endif %}
+                        </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">لا يوجد زيارات مسجلة عندك</td>
+                        <td colspan="7" class="text-center text-muted py-4">لا يوجد زيارات مسجلة عندك</td>
                     </tr>
                     {% endfor %}
                 </tbody>
