@@ -345,5 +345,9 @@ urlpatterns = [
     path('reciprocal-visits/report/room/', views.reciprocal_visits_room_report, name='reciprocal_visits_room_report'),
     path('reciprocal-visits/<int:visit_id>/feedback/', views.reciprocal_visit_feedback, name='reciprocal_visit_feedback'),
     path('reciprocal-visits/<int:visit_id>/delete/', views.reciprocal_visit_delete, name='reciprocal_visit_delete'),
+    path('reciprocal-visits/external/new/', views.external_visit_form, name='reciprocal_visit_external_new'),
+    path('reciprocal-visits/external/<int:visit_id>/edit/', views.external_visit_form, name='reciprocal_visit_external_edit'),
+    path('reciprocal-visits/external/<int:visit_id>/report/', views.external_visit_report, name='reciprocal_visit_external_report'),
+    path('reciprocal-visits/external/<int:visit_id>/delete/', views.external_visit_delete, name='reciprocal_visit_external_delete'),
     path('teacher/visits/', views.teacher_visits, name='teacher_visits'),
 ]

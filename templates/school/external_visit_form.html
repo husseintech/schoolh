@@ -1,0 +1,74 @@
+{% extends 'school/base.html' %}
+{% block title %}{% if visit %}تعديل زيارة مدرسة أخرى{% else %}زيارة معلم في مدرسة أخرى{% endif %}{% endblock %}
+{% block page_heading %}{% if visit %}تعديل زيارة إلى مدرسة أخرى{% else %}تسجيل زيارة إلى مدرسة أخرى{% endif %}{% endblock %}
+{% block content %}
+<style>
+.xv{--xv-teal:#0f766e;--xv-teal-dark:#115e59;--xv-gold:#c9a227;--xv-ink:#1f2f3d;--xv-border:#dfe8e6}
+.xv-hero{background:linear-gradient(135deg,#0f766e 0%,#14b8a6 60%,#5eead4 100%);color:#fff;border-radius:20px;padding:22px 26px;margin-bottom:20px;position:relative;overflow:hidden;box-shadow:0 10px 28px rgba(15,118,110,.22)}
+.xv-hero::after{content:"";position:absolute;inset-inline-start:-40px;top:-40px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.12)}
+.xv-hero h4{font-weight:900;margin:0 0 6px;position:relative}
+.xv-hero p{margin:0;opacity:.92;font-size:.9rem;position:relative}
+.xv-hero .xv-icon{position:absolute;inset-inline-end:24px;top:50%;transform:translateY(-50%);font-size:3.6rem;opacity:.25}
+.xv-card{background:#fff;border:1px solid var(--xv-border);border-radius:18px;box-shadow:0 6px 20px rgba(15,23,42,.05);margin-bottom:18px;overflow:hidden}
+.xv-card-head{display:flex;align-items:center;gap:10px;padding:14px 18px;font-weight:800;color:var(--xv-ink);border-bottom:1px solid var(--xv-border)}
+.xv-card-head .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:1.05rem}
+.xv-card-body{padding:18px}
+.xv-info .xv-card-head{background:#f0faf8}.xv-info .ic{background:var(--xv-teal)}
+.xv-pos .xv-card-head{background:#effaf1}.xv-pos .ic{background:#2f9e44}.xv-pos{border-color:#cfe9d5}
+.xv-dev .xv-card-head{background:#fff8e8}.xv-dev .ic{background:#e0a100}.xv-dev{border-color:#f0e0b4}
+.xv-agr .xv-card-head{background:#eef4ff}.xv-agr .ic{background:#3b6fd4}.xv-agr{border-color:#cfdcf5}
+.xv .form-label{font-weight:700;font-size:.85rem;color:#3d4f5e}
+.xv .form-control,.xv .form-select{border-radius:12px;border:1px solid #d3dedb;min-height:44px}
+.xv textarea.form-control{min-height:130px;line-height:1.8}
+.xv .form-control:focus,.xv .form-select:focus{border-color:var(--xv-teal);box-shadow:0 0 0 .2rem rgba(15,118,110,.12)}
+.xv .req{color:#d9480f}
+.xv .btn-xv{background:linear-gradient(135deg,#0f766e,#14b8a6);border:0;color:#fff;font-weight:800;border-radius:12px;padding:10px 22px}
+.xv .btn-xv:hover{filter:brightness(.95);color:#fff}
+.xv .btn-xv-outline{border:1px solid var(--xv-teal);color:var(--xv-teal);font-weight:800;border-radius:12px;padding:10px 22px;background:#fff}
+</style>
+<div class="xv">
+  <div class="xv-hero">
+    <h4>{% if visit %}تعديل بيانات الزيارة{% else %}زيارة معلم في مدرسة أخرى{% endif %}</h4>
+    <p>سجّل زيارة تبادلية خارج المدرسة مع أبرز ما لاحظته وما تم الاتفاق عليه مع المعلم المزار.</p>
+    <i class="bi bi-buildings xv-icon"></i>
+  </div>
+  <form method="post">{% csrf_token %}
+    <div class="xv-card xv-info">
+      <div class="xv-card-head"><span class="ic"><i class="bi bi-geo-alt-fill"></i></span> بيانات الزيارة</div>
+      <div class="xv-card-body"><div class="row g-3">
+        {% if scoped_teacher %}
+        <div class="col-md-6"><label class="form-label">المعلم الزائر</label><input type="text" class="form-control" value="{{ scoped_teacher.full_name }}" disabled></div>
+        {% else %}
+        <div class="col-md-6"><label class="form-label">المعلم الزائر <span class="req">*</span></label>
+          <select name="visitor_id" class="form-select" required><option value="">اختر المعلم الزائر...</option>{% for t in teachers %}<option value="{{ t.id }}" {% if form.visitor_id == t.id|stringformat:'s' %}selected{% endif %}>{{ t.full_name }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="col-md-6"><label class="form-label">اسم المدرسة المزارة <span class="req">*</span></label><input type="text" name="school_name" class="form-control" maxlength="200" value="{{ form.school_name }}" placeholder="مثال: مدرسة ذكور ... الأساسية" required></div>
+        <div class="col-md-6"><label class="form-label">اسم المعلم المزار <span class="req">*</span></label><input type="text" name="host_teacher_name" class="form-control" maxlength="200" value="{{ form.host_teacher_name }}" placeholder="اسم المعلم في المدرسة الأخرى" required></div>
+        <div class="col-md-6"><label class="form-label">المادة أو موضوع الحصة</label><input type="text" name="subject_topic" class="form-control" maxlength="200" value="{{ form.subject_topic }}" placeholder="اختياري"></div>
+        <div class="col-md-6"><label class="form-label">تاريخ الزيارة <span class="req">*</span></label><input type="date" name="visit_date" class="form-control" value="{{ form.visit_date }}" required></div>
+        <div class="col-md-6"><label class="form-label">رقم الحصة <span class="req">*</span></label>
+          <select name="period" class="form-select" required>{% for p in periods %}<option value="{{ p }}" {% if form.period == p|stringformat:'s' %}selected{% endif %}>الحصة {{ p }}</option>{% endfor %}</select></div>
+      </div></div>
+    </div>
+
+    <div class="xv-card xv-pos">
+      <div class="xv-card-head"><span class="ic"><i class="bi bi-hand-thumbs-up-fill"></i></span> أبرز النقاط الإيجابية</div>
+      <div class="xv-card-body"><textarea name="positive_points" class="form-control" placeholder="اكتب أبرز النقاط الإيجابية التي لاحظتها في الحصة...">{{ form.positive_points }}</textarea></div>
+    </div>
+    <div class="xv-card xv-dev">
+      <div class="xv-card-head"><span class="ic"><i class="bi bi-lightbulb-fill"></i></span> أبرز النقاط التي تحتاج إلى تطوير</div>
+      <div class="xv-card-body"><textarea name="development_points" class="form-control" placeholder="اكتب أبرز النقاط التي ترى أنها بحاجة إلى تطوير...">{{ form.development_points }}</textarea></div>
+    </div>
+    <div class="xv-card xv-agr">
+      <div class="xv-card-head"><span class="ic"><i class="bi bi-chat-square-heart-fill"></i></span> أبرز النقاط التي تم الاتفاق عليها بين المعلم الزائر والمعلم المزار</div>
+      <div class="xv-card-body"><textarea name="agreement" class="form-control" placeholder="اكتب ما تم الاتفاق عليه بينكما...">{{ form.agreement }}</textarea></div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" class="btn btn-xv"><i class="bi bi-save"></i> حفظ الزيارة</button>
+      <button type="submit" name="after" value="report" class="btn btn-xv-outline"><i class="bi bi-printer"></i> حفظ وعرض التقرير</button>
+      <a href="{% url back_url %}" class="btn btn-outline-secondary" style="border-radius:12px">إلغاء</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

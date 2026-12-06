@@ -33,4 +33,19 @@
         </tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-4">لا توجد زيارات تبادلية مسجلة</td></tr>{% endfor %}</tbody>
     </table></div></div>
 </div>
+
+<div class="card mb-4" id="external-visits">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2" style="background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff"><span><i class="bi bi-buildings"></i> الزيارات إلى مدارس أخرى</span><div class="d-flex gap-2 no-print">{% if can_add_external %}<a href="{% url 'reciprocal_visit_external_new' %}" class="btn btn-sm btn-light fw-bold"><i class="bi bi-plus-circle"></i> تسجيل زيارة إلى مدرسة أخرى</a>{% endif %}<span class="badge bg-light text-dark">{{ external_visits|length }} زيارة</span></div></div>
+    <div class="card-body"><div class="table-responsive"><table class="table table-bordered table-hover table-sm align-middle">
+        <thead class="table-light"><tr><th>#</th><th>المعلم الزائر</th><th>المدرسة المزارة</th><th>المعلم المزار</th><th>التاريخ</th><th>رقم الحصة</th><th class="text-center no-print">إجراءات</th></tr></thead>
+        <tbody>{% for x in external_visits %}<tr>
+            <td>{{ forloop.counter }}</td><td><strong>{{ x.visitor.full_name }}</strong></td><td>{{ x.school_name }}</td><td><strong>{{ x.host_teacher_name }}</strong></td><td>{{ x.visit_date|date:'Y-m-d' }}</td><td class="text-center">الحصة {{ x.period }}</td>
+            <td class="text-center no-print">
+                <a href="{% url 'reciprocal_visit_external_report' x.id %}" class="btn btn-sm btn-outline-success" target="_blank" title="تقرير الزيارة"><i class="bi bi-file-earmark-text"></i></a>
+                {% if can_add_external %}<a href="{% url 'reciprocal_visit_external_edit' x.id %}" class="btn btn-sm btn-outline-secondary" title="تعديل"><i class="bi bi-pencil"></i></a>{% endif %}
+                {% if can_delete %}<form method="post" action="{% url 'reciprocal_visit_external_delete' x.id %}" class="d-inline" onsubmit="return confirm('هل أنت متأكد من حذف هذه الزيارة؟')">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger" title="حذف"><i class="bi bi-trash"></i></button></form>{% endif %}
+            </td>
+        </tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-4">لا توجد زيارات إلى مدارس أخرى مسجلة</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+</div>
 {% endblock %}
