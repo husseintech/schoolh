@@ -372,6 +372,11 @@ def certificates_manage(request):
         elif action == 'delete' and can_delete:
             Nomination.objects.filter(id__in=ids).delete()  # الشهادة الصادرة تبقى في الأرشيف (SET_NULL)
             messages.success(request, 'تم حذف الترشيح (الشهادات الصادرة محفوظة في الأرشيف)')
+        elif action == 'delete_all' and can_delete:
+            # حذف جميع الترشيحات المعروضة ضمن التصفية الحالية (الشهادات الصادرة تبقى في الأرشيف)
+            ids_all = [n.id for n in _filtered_nominations(f)]
+            Nomination.objects.filter(id__in=ids_all).delete()
+            messages.success(request, f'تم حذف {len(ids_all)} ترشيح (الشهادات الصادرة محفوظة في الأرشيف)')
         elif action == 'issue' and can_review:
             count = issue_certificates([n for n in _filtered_nominations(f) if n.status == 'approved'], request.user)
             messages.success(request, f'تم إصدار {count} شهادة')

@@ -95,6 +95,32 @@ class CertificateWorkflowTests(TestCase):
         self.assertFalse(Nomination.objects.filter(id=n.id).exists())
         self.assertEqual(Certificate.objects.count(), 1)
 
+    def test_delete_all_nominations_keeps_issued_certificates(self):
+        self._teacher_post({f'nom_{self.s1.id}': ['excellence'], f'nom_{self.s2.id}': ['behavior']})
+        n = Nomination.objects.get(student=self.s1)
+        Nomination.objects.filter(id=n.id).update(status='approved')
+        self.client.login(username='cert_admin', password='pass1234')
+        self.client.get(reverse('certificate_print', args=[n.id]))
+        self.assertEqual(Certificate.objects.count(), 1)
+        self.client.post(reverse('certificates_manage'), {'action': 'delete_all', 'year': self.year, 'term': self.term})
+        self.assertEqual(Nomination.objects.count(), 0)
+        self.assertEqual(Certificate.objects.count(), 1)
+
+    def test_delete_all_requires_delete_permission(self):
+        self._teacher_post({f'nom_{self.s1.id}': ['excellence']})
+        self.client.login(username='cert_teacher', password='pass1234')
+        self.client.post(reverse('certificates_manage'), {'action': 'delete_all', 'year': self.year, 'term': self.term})
+        self.assertEqual(Nomination.objects.count(), 1)
+
+    def test_render_page_has_save_images_button(self):
+        self._teacher_post({f'nom_{self.s1.id}': ['excellence']})
+        n = Nomination.objects.get(student=self.s1)
+        Nomination.objects.filter(id=n.id).update(status='approved')
+        self.client.login(username='cert_admin', password='pass1234')
+        resp = self.client.get(reverse('certificate_print', args=[n.id]))
+        self.assertContains(resp, 'id="saveImages"')
+        self.assertContains(resp, 'data-filename=')
+
     def test_teacher_can_withdraw_pending_only(self):
         self._teacher_post({f'nom_{self.s1.id}': ['excellence'], f'nom_{self.s2.id}': ['behavior']})
         Nomination.objects.filter(student=self.s2).update(status='approved')
