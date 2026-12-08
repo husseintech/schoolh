@@ -139,6 +139,15 @@
 <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5 class="mb-0">جميع الترشيحات ({{ nominations|length }})</h5>
+        <div class="d-flex gap-2 flex-wrap">
+        {% if nominations and can_delete %}
+        <form method="post" onsubmit="return confirm('تحذير: سيتم حذف جميع الترشيحات المعروضة ({{ nominations|length }} ترشيح) نهائياً.\nالشهادات الصادرة تبقى محفوظة في الأرشيف.\nهل أنت متأكد؟')">
+            {% csrf_token %}
+            {% for k, v in f.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <input type="hidden" name="action" value="delete_all">
+            <button class="btn btn-danger btn-sm"><i class="bi bi-trash3"></i> حذف جميع الترشيحات المعروضة</button>
+        </form>
+        {% endif %}
         {% if stats.approved and can_review %}
         <form method="post" onsubmit="return confirm('إصدار شهادات لجميع الترشيحات المعتمدة المعروضة؟')">
             {% csrf_token %}
@@ -147,6 +156,7 @@
             <button class="btn btn-primary btn-sm"><i class="bi bi-award"></i> إصدار شهادات المعتمدين المعروضين</button>
         </form>
         {% endif %}
+        </div>
     </div>
     <div class="card-body">
         <div class="table-responsive">
