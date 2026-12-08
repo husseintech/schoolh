@@ -75,6 +75,7 @@
             <div class="col-12 d-flex gap-2 flex-wrap mt-2">
                 <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> عرض</button>
                 <a href="{% url 'certificates_print_all' %}?{{ qs }}" class="btn btn-success" target="_blank"><i class="bi bi-printer"></i> طباعة المعتمدين المعروضين</a>
+                <a href="{% url 'certificates_print_all' %}?{{ qs }}&autosave=1" class="btn btn-outline-success" target="_blank"><i class="bi bi-images"></i> حفظ المعتمدين كصور JPG</a>
                 <a href="{% url 'certificates_export' %}?{{ qs }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel"></i> تصدير Excel</a>
                 {% if can_review %}<button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#addStudentModal"><i class="bi bi-person-plus"></i> إضافة طالب</button>{% endif %}
                 {% if classes_without %}
