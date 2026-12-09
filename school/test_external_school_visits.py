@@ -123,3 +123,22 @@ class TeacherExternalVisitAlwaysAllowedTests(TestCase):
         })
         self.assertRedirects(r, reverse('teacher_visits'))
         self.assertEqual(ExternalSchoolVisit.objects.get().visitor, teacher)
+
+
+class ExternalVisitSidebarAndAdminListTests(TestCase):
+    def test_button_in_admin_section_and_visit_listed_for_admin(self):
+        admin = User.objects.create_user('xv-a2', password='pw-12345')
+        Profile.objects.create(user=admin, role='admin')
+        user = User.objects.create_user('xv-t4', password='pw-12345')
+        Profile.objects.create(user=user, role='teacher')
+        teacher = Teacher.objects.create(user=user, full_name='معلم رابع')
+        self.client.force_login(user)
+        html = self.client.get(reverse('teacher_visits')).content.decode()
+        admin_start = html.index('id="collapse-admin"')
+        link_pos = html.index(reverse('reciprocal_visit_external_new'), admin_start)
+        self.assertLess(link_pos - admin_start, 6000)
+        self.assertNotIn('collapse-visits">\n        <a href="/teacher-visits/" class="nav-link', '')
+        self.client.post(reverse('reciprocal_visit_external_new'), {
+            'school_name': 'مدرسة النور', 'host_teacher_name': 'خالد', 'visit_date': '2026-12-02', 'period': '1'})
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(reverse('reciprocal_visit_list')), 'مدرسة النور')
