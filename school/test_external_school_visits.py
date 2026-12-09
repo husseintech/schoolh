@@ -22,7 +22,7 @@ class ExternalSchoolVisitTests(TestCase):
             UserPermission.objects.create(user=u, permissions={'reciprocal_visits': ['view']})
         self.data = {
             'school_name': 'مدرسة الأمل', 'host_teacher_name': 'أحمد', 'visit_date': '2026-12-01',
-            'period': '3', 'subject_topic': 'رياضيات', 'positive_points': 'جيد',
+            'periods': ['3'], 'subject_topic': 'رياضيات', 'positive_points': 'جيد',
             'development_points': 'تطوير', 'agreement': 'اتفاق',
         }
 
@@ -119,7 +119,7 @@ class TeacherExternalVisitAlwaysAllowedTests(TestCase):
         page = self.client.get(reverse('teacher_visits'))
         self.assertContains(page, 'تسجيل زيارة إلى مدرسة أخرى')
         r = self.client.post(reverse('reciprocal_visit_external_new'), {
-            'school_name': 'مدرسة الأمل', 'host_teacher_name': 'أحمد', 'visit_date': '2026-12-01', 'period': '2',
+            'school_name': 'مدرسة الأمل', 'host_teacher_name': 'أحمد', 'visit_date': '2026-12-01', 'periods': ['2'],
         })
         self.assertRedirects(r, reverse('teacher_visits'))
         self.assertEqual(ExternalSchoolVisit.objects.get().visitor, teacher)
@@ -139,6 +139,39 @@ class ExternalVisitSidebarAndAdminListTests(TestCase):
         self.assertLess(link_pos - admin_start, 6000)
         self.assertNotIn('collapse-visits">\n        <a href="/teacher-visits/" class="nav-link', '')
         self.client.post(reverse('reciprocal_visit_external_new'), {
-            'school_name': 'مدرسة النور', 'host_teacher_name': 'خالد', 'visit_date': '2026-12-02', 'period': '1'})
+            'school_name': 'مدرسة النور', 'host_teacher_name': 'خالد', 'visit_date': '2026-12-02', 'periods': ['1']})
         self.client.force_login(admin)
         self.assertContains(self.client.get(reverse('reciprocal_visit_list')), 'مدرسة النور')
+
+
+class ExternalVisitMultiPeriodTests(TestCase):
+    def test_teacher_registers_two_periods(self):
+        user = User.objects.create_user('xv-t5', password='pw-12345')
+        Profile.objects.create(user=user, role='teacher')
+        Teacher.objects.create(user=user, full_name='معلم خامس')
+        self.client.force_login(user)
+        self.client.post(reverse('reciprocal_visit_external_new'), {
+            'school_name': 'مدرسة الأمل', 'host_teacher_name': 'أحمد', 'visit_date': '2026-12-01',
+            'periods': ['2', '1']})
+        v = ExternalSchoolVisit.objects.get()
+        self.assertEqual(v.periods_list, [1, 2])
+        self.assertEqual(v.periods_label, 'الحصص 1، 2')
+        form = self.client.get(reverse('reciprocal_visit_external_edit', args=[v.id])).content.decode()
+        self.assertIn('id="period-1"', form)
+        self.assertRegex(form, r'value="2"[^>]*checked')
+        self.assertContains(self.client.get(reverse('reciprocal_visit_external_report', args=[v.id])), 'الحصص 1، 2')
+
+    def test_requires_at_least_one_period(self):
+        user = User.objects.create_user('xv-t6', password='pw-12345')
+        Profile.objects.create(user=user, role='teacher')
+        Teacher.objects.create(user=user, full_name='معلم سادس')
+        self.client.force_login(user)
+        self.client.post(reverse('reciprocal_visit_external_new'), {
+            'school_name': 'م', 'host_teacher_name': 'أ', 'visit_date': '2026-12-01'})
+        self.assertEqual(ExternalSchoolVisit.objects.count(), 0)
+
+    def test_legacy_single_period_label(self):
+        u = User.objects.create_user('xv-old', password='pw-12345')
+        t = Teacher.objects.create(user=u, full_name='قديم')
+        v = ExternalSchoolVisit.objects.create(visitor=t, school_name='س', host_teacher_name='م', period=3)
+        self.assertEqual(v.periods_label, 'الحصة 3')

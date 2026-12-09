@@ -33,7 +33,7 @@
     <div class="xr-cell"><small>المدرسة المزارة</small><strong>{{ visit.school_name }}</strong></div>
     <div class="xr-cell"><small>المعلم المزار</small><strong>{{ visit.host_teacher_name }}</strong></div>
     <div class="xr-cell"><small>تاريخ الزيارة</small><strong>{{ visit.visit_date|date:'Y/m/d' }}</strong></div>
-    <div class="xr-cell"><small>رقم الحصة</small><strong>الحصة {{ visit.period }}</strong></div>
+    <div class="xr-cell"><small>رقم الحصة</small><strong>{{ visit.periods_label }}</strong></div>
     <div class="xr-cell"><small>المادة / موضوع الحصة</small><strong>{{ visit.subject_topic|default:'---' }}</strong></div>
   </div>
 
