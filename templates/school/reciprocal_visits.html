@@ -39,7 +39,7 @@
     <div class="card-body"><div class="table-responsive"><table class="table table-bordered table-hover table-sm align-middle">
         <thead class="table-light"><tr><th>#</th><th>المعلم الزائر</th><th>المدرسة المزارة</th><th>المعلم المزار</th><th>التاريخ</th><th>رقم الحصة</th><th class="text-center no-print">إجراءات</th></tr></thead>
         <tbody>{% for x in external_visits %}<tr>
-            <td>{{ forloop.counter }}</td><td><strong>{{ x.visitor.full_name }}</strong></td><td>{{ x.school_name }}</td><td><strong>{{ x.host_teacher_name }}</strong></td><td>{{ x.visit_date|date:'Y-m-d' }}</td><td class="text-center">الحصة {{ x.period }}</td>
+            <td>{{ forloop.counter }}</td><td><strong>{{ x.visitor.full_name }}</strong></td><td>{{ x.school_name }}</td><td><strong>{{ x.host_teacher_name }}</strong></td><td>{{ x.visit_date|date:'Y-m-d' }}</td><td class="text-center">{{ x.periods_label }}</td>
             <td class="text-center no-print">
                 <a href="{% url 'reciprocal_visit_external_report' x.id %}" class="btn btn-sm btn-outline-success" target="_blank" title="تقرير الزيارة"><i class="bi bi-file-earmark-text"></i></a>
                 {% if can_add_external %}<a href="{% url 'reciprocal_visit_external_edit' x.id %}" class="btn btn-sm btn-outline-secondary" title="تعديل"><i class="bi bi-pencil"></i></a>{% endif %}

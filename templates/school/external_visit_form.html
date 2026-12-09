@@ -46,8 +46,8 @@
         <div class="col-md-6"><label class="form-label">اسم المعلم المزار <span class="req">*</span></label><input type="text" name="host_teacher_name" class="form-control" maxlength="200" value="{{ form.host_teacher_name }}" placeholder="اسم المعلم في المدرسة الأخرى" required></div>
         <div class="col-md-6"><label class="form-label">المادة أو موضوع الحصة</label><input type="text" name="subject_topic" class="form-control" maxlength="200" value="{{ form.subject_topic }}" placeholder="اختياري"></div>
         <div class="col-md-6"><label class="form-label">تاريخ الزيارة <span class="req">*</span></label><input type="date" name="visit_date" class="form-control" value="{{ form.visit_date }}" required></div>
-        <div class="col-md-6"><label class="form-label">رقم الحصة <span class="req">*</span></label>
-          <select name="period" class="form-select" required>{% for p in periods %}<option value="{{ p }}" {% if form.period == p|stringformat:'s' %}selected{% endif %}>الحصة {{ p }}</option>{% endfor %}</select></div>
+        <div class="col-md-6"><label class="form-label">رقم الحصة (يمكن اختيار أكثر من حصة) <span class="req">*</span></label>
+          <div class="d-flex flex-wrap gap-2">{% for p in periods %}<input type="checkbox" class="btn-check" name="periods" value="{{ p }}" id="period-{{ p }}" autocomplete="off" {% if p|stringformat:'s' in form.periods %}checked{% endif %}><label class="btn btn-outline-success" for="period-{{ p }}">الحصة {{ p }}</label>{% endfor %}</div></div>
       </div></div>
     </div>
 

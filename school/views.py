@@ -6313,7 +6313,7 @@ def external_visit_form(request, visit_id=None):
         'school_name': visit.school_name if visit else '',
         'host_teacher_name': visit.host_teacher_name if visit else '',
         'visit_date': visit.visit_date.strftime('%Y-%m-%d') if visit else date.today().strftime('%Y-%m-%d'),
-        'period': str(visit.period) if visit else '1',
+        'periods': [str(x) for x in visit.periods_list] if visit else ['1'],
         'subject_topic': visit.subject_topic if visit else '',
         'positive_points': visit.positive_points if visit else '',
         'development_points': visit.development_points if visit else '',
@@ -6321,8 +6321,9 @@ def external_visit_form(request, visit_id=None):
     }
     if request.method == 'POST':
         for key in form:
-            if key != 'visitor_id':
+            if key not in ('visitor_id', 'periods'):
                 form[key] = request.POST.get(key, '').strip()
+        form['periods'] = [x for x in request.POST.getlist('periods') if x.isdigit() and 1 <= int(x) <= 9]
         if scoped_teacher:
             visitor = scoped_teacher
         elif visit and not has_perm(request.user, 'reciprocal_visits', 'add'):
@@ -6331,10 +6332,7 @@ def external_visit_form(request, visit_id=None):
             form['visitor_id'] = request.POST.get('visitor_id', '').strip()
             visitor = Teacher.objects.filter(pk=form['visitor_id']).first() if form['visitor_id'].isdigit() else None
         visit_date = parse_date(form['visit_date'])
-        try:
-            period = int(form['period'])
-        except (TypeError, ValueError):
-            period = 0
+        period = ExternalSchoolVisit.encode_periods(form['periods'])
         error = None
         if not visitor:
             error = 'اختر المعلم الزائر'
@@ -6345,7 +6343,7 @@ def external_visit_form(request, visit_id=None):
         elif not visit_date:
             error = 'يرجى إدخال تاريخ زيارة صحيح'
         elif period < 1:
-            error = 'رقم الحصة يجب أن يكون 1 أو أكثر'
+            error = 'اختر حصة واحدة على الأقل'
         if error:
             messages.error(request, error)
         else:

@@ -838,6 +838,23 @@ class ExternalSchoolVisit(models.Model):
         verbose_name_plural = 'الزيارات إلى مدارس أخرى'
         ordering = ['-visit_date', '-created_at']
 
+    @staticmethod
+    def encode_periods(periods):
+        """يحفظ عدة حصص (1-9) في الحقل الرقمي نفسه كأرقام مرتبة: [1, 2] ← 12، فلا حاجة لتعديل قاعدة البيانات."""
+        digits = sorted({int(p) for p in periods if 1 <= int(p) <= 9})
+        return int(''.join(str(d) for d in digits)) if digits else 0
+
+    @property
+    def periods_list(self):
+        return [int(ch) for ch in str(self.period) if ch.isdigit() and ch != '0']
+
+    @property
+    def periods_label(self):
+        items = self.periods_list
+        if len(items) <= 1:
+            return f'الحصة {items[0] if items else self.period}'
+        return 'الحصص ' + '، '.join(str(i) for i in items)
+
     def __str__(self):
         return f'{self.visitor.full_name} ← {self.host_teacher_name} ({self.school_name})'
 
