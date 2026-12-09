@@ -6275,12 +6275,20 @@ def reciprocal_visit_delete(request, visit_id):
     return redirect('reciprocal_visit_list')
 
 
+def _can_use_external_visits(user):
+    """يسمح بالوصول للزيارات الخارجية لمن يملك صلاحية العرض، ولكل معلم حتى لو كانت صلاحياته المخزنة مخصصة."""
+    if has_perm(user, 'reciprocal_visits', 'view'):
+        return True
+    role = getattr(getattr(user, 'profile', None), 'role', None)
+    return role == 'teacher' and getattr(user, 'teacher_profile', None) is not None
+
+
 def _can_manage_external_visit(user, visit=None):
     """المدير/صاحب صلاحية الإضافة يدير الكل، والمعلم يدير زياراته الخارجية فقط."""
     if has_perm(user, 'reciprocal_visits', 'add'):
         return True
     scoped_teacher = current_teacher_scope(user)
-    if not scoped_teacher or not has_perm(user, 'reciprocal_visits', 'view'):
+    if not scoped_teacher or not _can_use_external_visits(user):
         return False
     return visit is None or visit.visitor_id == scoped_teacher.id
 
@@ -6290,7 +6298,7 @@ def external_visit_form(request, visit_id=None):
     """تسجيل أو تعديل زيارة معلم لمدرسة أخرى."""
     from django.utils.dateparse import parse_date
 
-    if not has_perm(request.user, 'reciprocal_visits', 'view'):
+    if not _can_use_external_visits(request.user):
         messages.error(request, 'ليس لديك صلاحية')
         return redirect('dashboard')
     visit = get_object_or_404(ExternalSchoolVisit.objects.select_related('visitor'), id=visit_id) if visit_id else None
@@ -6375,7 +6383,7 @@ def external_visit_form(request, visit_id=None):
 
 @login_required
 def external_visit_report(request, visit_id):
-    if not has_perm(request.user, 'reciprocal_visits', 'view'):
+    if not _can_use_external_visits(request.user):
         messages.error(request, 'ليس لديك صلاحية')
         return redirect('dashboard')
     visit = get_object_or_404(ExternalSchoolVisit.objects.select_related('visitor'), id=visit_id)
@@ -6411,7 +6419,7 @@ def external_visit_delete(request, visit_id):
 @login_required
 def teacher_visits(request):
     teacher = getattr(request.user, 'teacher_profile', None)
-    if not teacher or not has_perm(request.user, 'reciprocal_visits', 'view'):
+    if not teacher or not _can_use_external_visits(request.user):
         messages.error(request, 'ليس لديك صلاحية')
         return redirect('dashboard')
     inspection = teacher.inspection_visits.order_by('-visit_date').first()

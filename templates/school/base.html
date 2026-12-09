@@ -1184,6 +1184,9 @@
         <a href="{% url 'teacher_visits' %}" class="nav-link {% if request.resolver_match.url_name == 'teacher_visits' or 'reciprocal_visit' in request.resolver_match.url_name %}active{% endif %}">
             <i class="bi bi-calendar-event-fill"></i> مواعيد الزيارات
         </a>
+        <a href="{% url 'reciprocal_visit_external_new' %}" class="nav-link {% if request.resolver_match.url_name == 'reciprocal_visit_external_new' %}active{% endif %}">
+            <i class="bi bi-buildings"></i> تسجيل زيارة إلى مدرسة أخرى
+        </a>
         </div>
         {% endif %}
 
