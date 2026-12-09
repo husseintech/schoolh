@@ -175,3 +175,18 @@ class ExternalVisitMultiPeriodTests(TestCase):
         t = Teacher.objects.create(user=u, full_name='قديم')
         v = ExternalSchoolVisit.objects.create(visitor=t, school_name='س', host_teacher_name='م', period=3)
         self.assertEqual(v.periods_label, 'الحصة 3')
+
+
+class TeacherSeesOwnExternalReportTests(TestCase):
+    def test_report_text_and_edit_on_teacher_page_without_delete(self):
+        user = User.objects.create_user('xv-t7', password='pw-12345')
+        Profile.objects.create(user=user, role='teacher')
+        t = Teacher.objects.create(user=user, full_name='معلم سابع')
+        v = ExternalSchoolVisit.objects.create(visitor=t, school_name='مدرسة الأمل', host_teacher_name='أحمد',
+                                               positive_points='إدارة صفية ممتازة', development_points='تنويع الأنشطة', agreement='تبادل خطط')
+        self.client.force_login(user)
+        page = self.client.get(reverse('teacher_visits'))
+        for text in ('إدارة صفية ممتازة', 'تنويع الأنشطة', 'تبادل خطط', 'تعديل التقرير'):
+            self.assertContains(page, text)
+        self.assertContains(page, reverse('reciprocal_visit_external_edit', args=[v.id]))
+        self.assertNotContains(page, reverse('reciprocal_visit_external_delete', args=[v.id]))
