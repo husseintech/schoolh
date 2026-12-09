@@ -190,3 +190,16 @@ class TeacherSeesOwnExternalReportTests(TestCase):
             self.assertContains(page, text)
         self.assertContains(page, reverse('reciprocal_visit_external_edit', args=[v.id]))
         self.assertNotContains(page, reverse('reciprocal_visit_external_delete', args=[v.id]))
+
+
+class ShareReportPdfButtonTests(TestCase):
+    def test_share_pdf_button_on_teacher_report(self):
+        user = User.objects.create_user('xv-t8', password='pw-12345')
+        Profile.objects.create(user=user, role='teacher')
+        t = Teacher.objects.create(user=user, full_name='معلم ثامن')
+        v = ExternalSchoolVisit.objects.create(visitor=t, school_name='س', host_teacher_name='م')
+        self.client.force_login(user)
+        page = self.client.get(reverse('reciprocal_visit_external_report', args=[v.id]))
+        self.assertContains(page, 'data-share-pdf="#reportArea"')
+        self.assertContains(page, 'share_pdf')
+        self.assertContains(page, 'تقرير زيارة إلى مدرسة أخرى')
