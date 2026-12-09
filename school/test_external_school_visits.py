@@ -107,3 +107,19 @@ class HostSeesVisitorReportTests(TestCase):
     def test_host_can_open_visitor_report(self):
         self.client.force_login(self.h_user)
         self.assertContains(self.client.get(reverse('reciprocal_visit_report', args=[self.done.id])), 'نقطة إيجابية')
+
+
+class TeacherExternalVisitAlwaysAllowedTests(TestCase):
+    def test_teacher_with_custom_empty_permissions_can_register(self):
+        user = User.objects.create_user('xv-t3', password='pw-12345')
+        Profile.objects.create(user=user, role='teacher')
+        teacher = Teacher.objects.create(user=user, full_name='معلم ثالث')
+        UserPermission.objects.create(user=user, permissions={'reciprocal_visits': []})
+        self.client.force_login(user)
+        page = self.client.get(reverse('teacher_visits'))
+        self.assertContains(page, 'تسجيل زيارة إلى مدرسة أخرى')
+        r = self.client.post(reverse('reciprocal_visit_external_new'), {
+            'school_name': 'مدرسة الأمل', 'host_teacher_name': 'أحمد', 'visit_date': '2026-12-01', 'period': '2',
+        })
+        self.assertRedirects(r, reverse('teacher_visits'))
+        self.assertEqual(ExternalSchoolVisit.objects.get().visitor, teacher)
