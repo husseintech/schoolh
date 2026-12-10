@@ -1,0 +1,348 @@
+{% load home_public %}
+{% school_home_extras as home_extras %}
+<style>
+.ph{--g9:#06301F;--g8:#0A4733;--g6:#0F7A52;--g1:#E8F3EE;--gold:#E7B84B;--gold2:#F6D88A;--red:#C0262F;--blue:#1767A8;--violet:#6A3FB5;--orange:#E07A1F;--teal:#0E8C8C;--ink:#12261E;--muted:#52665C;--line:#E2EAE5;--bg:#F4F8F5;font-family:Tajawal,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.8;overflow-x:hidden}
+body{overflow-x:hidden}.ph{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}.ph *{box-sizing:border-box}.ph a{text-decoration:none}
+.ph :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* header */
+.ph-head{position:sticky;top:0;z-index:1030;background:rgba(255,255,255,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.ph-head .container{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:72px}
+.ph-brand{display:flex;align-items:center;gap:11px;color:var(--g8)}
+.ph-logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(140deg,var(--g8),var(--g6));color:var(--gold);display:grid;place-items:center;font-size:1.45rem;box-shadow:0 8px 18px rgba(10,71,51,.25)}
+.ph-brand strong{display:block;font-size:1.08rem;font-weight:800;line-height:1.3}.ph-brand small{display:block;font-size:.78rem;color:var(--muted)}
+.ph-nav{display:flex;gap:4px}.ph-nav a{color:#2E4A3D;font-weight:700;font-size:.92rem;padding:8px 13px;border-radius:11px}.ph-nav a:hover{background:var(--g1);color:var(--g8)}
+.ph-head-actions{display:flex;gap:8px;align-items:center}
+.ph-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:14px;font-weight:800;font-family:inherit;min-height:46px;padding:0 20px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.ph-btn:hover{transform:translateY(-2px)}
+.ph-btn-red{background:var(--red);color:#fff;box-shadow:0 8px 18px rgba(192,38,47,.28)}.ph-btn-red:hover{color:#fff;background:#a51f27}
+.ph-btn-gold{background:var(--gold);color:var(--g9);box-shadow:0 8px 18px rgba(231,184,75,.35)}
+.ph-btn-ghost{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.4)}.ph-btn-ghost:hover{color:#fff;background:rgba(255,255,255,.2)}
+.ph-btn-line{background:#fff;color:var(--g8);border:1.5px solid #CFE0D6}
+.ph-fb{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:#EEF3FB;color:#1767A8;font-size:1.15rem}
+/* app strip + ticker */
+.ph-app{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;border:0;background:linear-gradient(90deg,#E7B84B,#F3CF77,#E7B84B);color:var(--g9);padding:11px 16px;font-family:inherit;text-align:right}
+.ph-app>i{font-size:1.7rem}.ph-app strong{display:block;font-size:1.05rem;font-weight:900}.ph-app span span{display:block;font-size:.82rem}
+.ph-ticker{background:#fff;border-bottom:1px solid var(--line)}.ph-ticker .container{display:flex;align-items:center;gap:14px;min-height:46px;overflow:hidden}
+.ph-ticker-label{flex:none;background:var(--red);color:#fff;font-weight:800;font-size:.82rem;padding:5px 12px;border-radius:10px;display:flex;gap:6px;align-items:center}
+.ph-ticker-src{flex:none;font-size:.75rem;color:var(--muted)}
+.ph-ticker-track{display:flex;gap:22px;white-space:nowrap;overflow:hidden;min-width:0;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.ph-ticker-move{flex:none;display:flex;gap:22px;animation:phTicker 40s linear infinite}.ph-ticker-track:hover .ph-ticker-move{animation-play-state:paused}
+.ph-ticker a{color:#2E4A3D;font-size:.9rem;font-weight:600}.ph-ticker a:hover{color:var(--red)}.ph-ticker .dot{color:var(--gold)}
+@keyframes phTicker{from{transform:translateX(0)}to{transform:translateX(50%)}}
+/* hero */
+.ph-hero{position:relative;background:radial-gradient(900px 420px at 85% -10%,#15845A 0%,transparent 60%),radial-gradient(700px 380px at 0% 110%,#0C5A3F 0%,transparent 60%),linear-gradient(135deg,#06301F,#0A4733 55%,#0B5238);color:#fff;padding:64px 0 120px;overflow:hidden}
+.ph-hero:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1.2px,transparent 1.2px);background-size:22px 22px;pointer-events:none}
+.ph-hero:after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;border:60px solid rgba(231,184,75,.08);left:-140px;top:-160px}
+.ph-hero .container{position:relative;z-index:1}
+.ph-chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:30px;padding:6px 14px;font-size:.88rem;font-weight:700;color:var(--gold2)}
+.ph-hero h1{font-weight:900;font-size:clamp(1.9rem,4vw,3rem);line-height:1.45;margin:18px 0 14px}.ph-hero h1 em{font-style:normal;color:var(--gold);background:linear-gradient(transparent 62%,rgba(231,184,75,.25) 62%)}
+.ph-hero p.lead{font-size:1.1rem;color:#D4E8DD;max-width:580px;line-height:1.95}
+.ph-date{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}.ph-date span{background:rgba(0,0,0,.18);border-radius:10px;padding:5px 12px;font-size:.85rem;color:#E9F4EE}
+.ph-hero-actions{display:flex;flex-wrap:wrap;gap:10px}
+.ph-login{background:#fff;color:var(--ink);border-radius:26px;padding:28px;box-shadow:0 30px 60px rgba(0,0,0,.28);position:relative;max-width:410px;margin-inline-start:auto}
+.ph-login:before{content:"";position:absolute;inset-inline:28px;top:0;height:6px;border-radius:0 0 8px 8px;background:linear-gradient(90deg,var(--gold),var(--red))}
+.ph-login-icon{width:62px;height:62px;border-radius:19px;margin:6px auto 12px;background:var(--g1);color:var(--g8);display:grid;place-items:center;font-size:1.7rem}
+.ph-login h2{text-align:center;font-weight:900;font-size:1.35rem;color:var(--g8);margin:0}.ph-login>p{text-align:center;font-size:.92rem;color:var(--muted);margin:4px 0 18px}
+.ph-roles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.ph-roles span{background:#F5F8F6;border:1px solid var(--line);border-radius:13px;text-align:center;padding:9px 4px;font-size:.8rem;font-weight:700;color:#36503F}.ph-roles i{display:block;font-size:1.2rem;color:var(--g6)}
+.ph-login .ph-btn{width:100%}
+.ph-login-app{border-top:1px dashed #D6E2DB;margin-top:16px;padding-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph-login-app .ph-btn{min-height:44px;font-size:.9rem;padding:0 10px}
+.ph-login-app small{grid-column:1/-1;text-align:center;color:var(--muted);font-size:.82rem}
+/* stats */
+.ph-stats{margin-top:-70px;position:relative;z-index:2}
+.ph-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ph-stat{background:#fff;border-radius:22px;padding:20px;display:flex;align-items:center;gap:14px;box-shadow:0 16px 36px rgba(10,71,51,.12);border-bottom:5px solid var(--c)}
+.ph-stat i{width:56px;height:56px;border-radius:17px;display:grid;place-items:center;font-size:1.5rem;color:#fff;background:var(--c);flex:none}
+.ph-stat b{display:block;font-size:1.7rem;font-weight:900;line-height:1.1;color:var(--ink)}.ph-stat span{font-size:.88rem;color:var(--muted);font-weight:600}
+/* sections */
+.ph-sec{padding:64px 0 0}
+.ph-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.ph-kicker{display:inline-flex;align-items:center;gap:6px;color:var(--red);font-weight:800;font-size:.9rem}
+.ph-sec-head h2{font-size:clamp(1.5rem,2.6vw,2.05rem);font-weight:900;color:var(--g8);margin:2px 0 0}.ph-sec-head p{color:var(--muted);margin:4px 0 0;font-size:1rem}
+/* student corner */
+.ph-corner{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.ph-tile{position:relative;overflow:hidden;border-radius:24px;padding:24px;color:#fff;background:var(--c);min-height:168px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 14px 30px -10px var(--c);transition:transform .2s}
+.ph-tile:hover{transform:translateY(-5px);color:#fff}
+.ph-tile:after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.1);left:-50px;bottom:-80px}
+.ph-tile>i{font-size:2.1rem;width:60px;height:60px;border-radius:18px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.ph-tile strong{display:block;font-size:1.25rem;font-weight:900;margin-top:14px}.ph-tile small{display:block;font-size:.9rem;opacity:.9}
+.ph-tile .lock{position:absolute;top:18px;left:18px;font-size:.72rem;background:rgba(0,0,0,.2);border-radius:20px;padding:3px 10px}
+/* tools */
+.ph-tools{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px}
+.ph-card{background:#fff;border-radius:24px;padding:24px;border:1px solid var(--line);box-shadow:0 10px 26px rgba(10,71,51,.06);height:100%}
+.ph-card-title{display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:900;color:var(--ink);margin-bottom:14px}
+.ph-card-title i{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--c,var(--g6));font-size:1.15rem}
+.ph-timer-face{font-size:3.4rem;font-weight:900;text-align:center;color:var(--g8);letter-spacing:2px;font-variant-numeric:tabular-nums;direction:ltr;line-height:1.2}
+.ph-timer-mode{text-align:center;font-weight:700;color:var(--muted);font-size:.92rem;margin-bottom:6px}
+.ph-progress{height:10px;background:#EAF1ED;border-radius:10px;overflow:hidden;margin:14px 0}.ph-progress div{height:100%;width:0;background:linear-gradient(90deg,var(--g6),var(--gold));transition:width .4s}
+.ph-seg{display:flex;gap:6px;justify-content:center;margin-bottom:12px}.ph-seg button{border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:5px 12px;font-family:inherit;font-weight:700;font-size:.85rem;color:#36503F}.ph-seg button.on{background:var(--g8);color:#fff;border-color:var(--g8)}
+.ph-row{display:flex;gap:8px}.ph-row .ph-btn{flex:1;min-height:44px;padding:0 10px}
+.ph-q{font-size:2.4rem;font-weight:900;text-align:center;color:var(--violet);direction:ltr;margin:4px 0 12px}
+.ph-input{width:100%;height:52px;border:2px solid var(--line);border-radius:14px;text-align:center;font-size:1.4rem;font-weight:800;font-family:inherit}.ph-input:focus{border-color:var(--violet);outline:0}
+.ph-feedback{min-height:28px;text-align:center;font-weight:800;margin-top:8px}.ph-ok{color:var(--g6)}.ph-no{color:var(--red)}
+.ph-score{display:flex;justify-content:space-around;margin-top:10px;background:#F6F3FC;border-radius:14px;padding:8px;font-size:.88rem;font-weight:700;color:#4B3384}.ph-score b{font-size:1.2rem}
+.ph-tip{font-size:1.12rem;font-weight:700;color:#2E4A3D;line-height:1.95;min-height:118px;background:#FFF8E6;border-radius:18px;padding:16px 18px;border-inline-start:5px solid var(--gold)}
+.ph-quote{margin-top:14px;font-size:.95rem;color:var(--muted);text-align:center}
+/* habits */
+.ph-habits{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ph-habit{background:#fff;border-radius:22px;padding:22px;border:1px solid var(--line);position:relative}
+.ph-habit .n{position:absolute;top:16px;left:18px;font-size:2.4rem;font-weight:900;color:#EEF3F0;line-height:1}
+.ph-habit i{font-size:1.7rem;color:var(--c)}.ph-habit strong{display:block;font-size:1.1rem;font-weight:900;margin:8px 0 4px}.ph-habit p{font-size:.92rem;color:var(--muted);margin:0;line-height:1.85}
+/* principal */
+.ph .principal-letter{position:relative;background:#fff;border-radius:26px;padding:34px 36px 28px;box-shadow:0 16px 40px rgba(10,71,51,.09);border:0;overflow:hidden}
+.ph .principal-letter:before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:7px;background:linear-gradient(var(--gold),var(--g6))}
+.ph .principal-mark{position:absolute;left:28px;top:18px;color:#EEF4F0;font-size:4.5rem;line-height:1}
+.ph .principal-heading{display:flex;align-items:center;gap:14px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #EDF2EF}
+.ph .principal-badge{width:56px;height:56px;border-radius:17px;background:var(--g8);color:var(--gold);display:grid;place-items:center;font-size:1.45rem}
+.ph .principal-heading small{display:block;color:#8A5A0B;font-size:.88rem;font-weight:700}.ph .principal-heading h2{font-size:1.5rem;font-weight:900;color:var(--g8);margin:0}.ph .principal-heading h2 span{color:var(--g6)}
+.ph .principal-copy{position:relative;z-index:1}.ph .principal-copy p{font-size:1.06rem;line-height:2.05;color:#33473D;margin:0}.ph .principal-copy p+p{margin-top:12px}
+.ph .principal-signature{display:flex;align-items:center;gap:10px;margin-top:18px;color:var(--g8);font-weight:800}.ph .principal-signature:before{content:"";width:40px;height:2px;background:var(--gold)}
+/* news & lessons */
+.ph-box-title{display:flex;align-items:center;justify-content:space-between;font-size:1.2rem;font-weight:900;padding-bottom:12px;border-bottom:2px solid #F0F4F1;margin-bottom:4px}
+.ph-box-title span{display:flex;gap:9px;align-items:center}.ph-box-title i{color:var(--c)}
+.ph-count{background:var(--g1);color:var(--g8);border-radius:20px;padding:2px 11px;font-size:.8rem}
+.ph-news{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #F0F4F1}.ph-news:last-child{border:0}
+.ph-news-date{flex:none;width:58px;border-radius:14px;background:#FDECEC;color:var(--red);text-align:center;padding:6px 0;font-weight:900;line-height:1.2}.ph-news-date b{display:block;font-size:1.35rem}.ph-news-date small{font-size:.7rem}
+.ph-news strong{display:block;font-size:1.02rem;color:var(--ink)}.ph-news p{font-size:.92rem;color:var(--muted);margin:3px 0 0;line-height:1.8}
+.ph-lesson{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #F0F4F1;color:inherit}.ph-lesson:last-child{border:0}
+.ph-lesson-ico{width:44px;height:44px;border-radius:14px;background:#E8F1FA;color:var(--blue);display:grid;place-items:center;font-size:1.2rem;flex:none}
+.ph-lesson strong{display:block;font-size:1rem;color:var(--ink)}.ph-lesson small{color:var(--muted);font-size:.84rem}
+.ph-live{margin-inline-start:auto;background:var(--red);color:#fff;font-size:.75rem;font-weight:800;border-radius:9px;padding:3px 9px;animation:phPulse 1.6s infinite}
+@keyframes phPulse{50%{opacity:.55}}
+.ph-empty{text-align:center;padding:30px 10px;color:var(--muted)}.ph-empty i{display:block;font-size:2.2rem;color:#C9D8CF;margin-bottom:6px}
+/* contact */
+.ph .contact-zone{padding:64px 0}.ph .contact-panel{background:linear-gradient(120deg,var(--g8),#0D5E42);color:#fff;border-radius:26px;padding:30px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.ph .contact-copy h4{font-size:1.45rem;font-weight:900;margin:0 0 4px;color:#fff}.ph .contact-copy p,.ph .principal-name{color:#CFE4D8;font-size:.95rem;margin:0}.ph .principal-name{display:block;margin-top:6px}
+.ph .contact-links{display:flex;gap:8px;flex-wrap:wrap}.ph .contact-link{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--g8);border:0;border-radius:14px;padding:12px 18px;font-weight:800;font-size:.95rem;font-family:inherit}
+.ph .contact-link.whatsapp{background:#25D366;color:#fff}
+/* footer */
+.ph-foot{background:var(--g9);color:#CFE0D6;padding:40px 0 22px}
+.ph-foot h6{color:var(--gold);font-weight:900;font-size:1rem;margin-bottom:12px}.ph-foot a{display:block;color:#CFE0D6;font-size:.92rem;padding:3px 0}.ph-foot a:hover{color:#fff}
+.ph-foot-bottom{border-top:1px solid rgba(255,255,255,.1);margin-top:26px;padding-top:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:.86rem}
+.ph-top{position:fixed;bottom:18px;left:18px;width:48px;height:48px;border-radius:15px;border:0;background:var(--g8);color:var(--gold);font-size:1.3rem;box-shadow:0 10px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;z-index:1040}.ph-top.show{opacity:1;pointer-events:auto}
+/* login modal */
+.ph-modal .modal-content{border:0;border-radius:24px;overflow:hidden;font-family:Tajawal,sans-serif}.ph-modal .modal-header{background:var(--g8,#0A4733);color:#fff;border:0}.ph-modal .btn-close{filter:invert(1)}
+.ph-modal label{font-weight:700;font-size:.92rem;color:#36503F}.ph-modal .login-input{height:50px;border-radius:13px;border:1.5px solid #DCE6E0;font-size:1rem}.ph-modal .login-input:focus{border-color:#0F7A52;box-shadow:0 0 0 4px #E8F3EE}
+.ph-modal .login-button{height:52px;width:100%;border:0;border-radius:14px;background:#C0262F;color:#fff;font-weight:900;font-size:1.05rem}.ph-modal .login-button:hover{background:#a51f27}.ph-modal .secure-note{text-align:center;color:#7B8C83;font-size:.85rem;margin-top:12px}
+/* responsive */
+@media(max-width:1199px){.ph-nav{display:none}}
+@media(max-width:991px){.ph-hero{padding:44px 0 110px}.ph-login{margin:30px auto 0}.ph-stat-grid{grid-template-columns:repeat(2,1fr)}.ph-corner{grid-template-columns:repeat(2,1fr)}.ph-tools{grid-template-columns:1fr 1fr}.ph-tools>:first-child{grid-column:1/-1}.ph-habits{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:576px){.ph{font-size:15px}.ph-head .container{min-height:64px}.ph-brand small,.ph-head .ph-btn span{display:none}.ph-logo{width:42px;height:42px}.ph-head .ph-btn{padding:0 14px}.ph-ticker-src{display:none}.ph-hero{padding:34px 0 100px}.ph-hero-actions .ph-btn{flex:1}.ph-login{padding:22px}.ph-stat{padding:14px;gap:10px;border-radius:18px}.ph-stat i{width:44px;height:44px;font-size:1.2rem}.ph-stat b{font-size:1.35rem}.ph-corner{grid-template-columns:1fr 1fr;gap:10px}.ph-tile{min-height:140px;padding:16px;border-radius:20px}.ph-tile>i{width:48px;height:48px;font-size:1.6rem}.ph-tile strong{font-size:1.02rem}.ph-tile small{font-size:.8rem}.ph-tile .lock{display:none}.ph-tools,.ph-habits{grid-template-columns:1fr}.ph-sec{padding-top:46px}.ph .principal-letter{padding:26px 22px}.ph .principal-heading h2{font-size:1.18rem}.ph .principal-copy p{font-size:.98rem}.ph .contact-panel{padding:22px}}
+@media(prefers-reduced-motion:reduce){.ph *{animation:none!important;transition:none!important}}
+</style>
+
+<div class="ph" id="top">
+<header class="ph-head">
+  <div class="container">
+    <a class="ph-brand" href="#top">
+      <span class="ph-logo"><i class="bi bi-mortarboard-fill"></i></span>
+      <span><strong>{% if school_info and school_info.name_ar %}{{ school_info.name_ar }}{% else %}مدرسة ذكور المنصور الأساسية{% endif %}</strong><small>النظام المدرسي الإلكتروني</small></span>
+    </a>
+    <nav class="ph-nav" aria-label="أقسام الصفحة">
+      <a href="#student-corner">ركن الطالب</a>
+      <a href="#student-tools">أدوات الطالب</a>
+      <a href="#school-news">الإعلانات</a>
+      <a href="#principal-message">كلمة المدير</a>
+      <a href="#school-contact">تواصل</a>
+    </nav>
+    <div class="ph-head-actions">
+      <a class="ph-fb" href="https://www.facebook.com/ALMANSOUR.SCHOOL.YATTA" target="_blank" rel="noopener" aria-label="صفحة المدرسة على فيسبوك"><i class="bi bi-facebook"></i></a>
+      <button type="button" class="ph-btn ph-btn-red" data-bs-toggle="modal" data-bs-target="#loginModal"><i class="bi bi-box-arrow-in-left"></i><span>تسجيل الدخول</span></button>
+    </div>
+  </div>
+</header>
+
+<button type="button" class="ph-app" data-app-install><i class="bi bi-phone" aria-hidden="true"></i><span><strong>حمّل تطبيق المدرسة</strong><span>لأجهزة أندرويد وآيفون — إشعارات فورية بكل جديد</span></span><i class="bi bi-download" aria-hidden="true"></i></button>
+
+{% if home_extras.news %}
+<section class="ph-ticker" aria-label="آخر الأخبار">
+  <div class="container">
+    <span class="ph-ticker-label"><i class="bi bi-lightning-charge-fill"></i> عاجل</span>
+    {% if home_extras.settings.news_source_name %}<span class="ph-ticker-src">{{ home_extras.settings.news_source_name }}</span>{% endif %}
+    <div class="ph-ticker-track"><div class="ph-ticker-move">{% for item in home_extras.news %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a><span class="dot">◆</span>{% endfor %}</div></div>
+  </div>
+</section>
+{% endif %}
+
+<main>
+<section class="ph-hero">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="ph-chip"><i class="bi bi-stars"></i> <span data-greeting>أهلاً بك</span>، يا بطل المستقبل</span>
+        <h1>هنا تبدأ خطواتكم نحو <em>المعرفة والتميّز</em>،<br class="d-none d-md-block"> وكل يوم فرصة جديدة لتصنعوا مستقبلكم.</h1>
+        <p class="lead">مدرستكم معكم في كل خطوة؛ نتعلم معاً، نتابع إنجازاتكم، ونفتح أمامكم أبواباً جديدة للمعرفة والإبداع.</p>
+        <div class="ph-date"><span><i class="bi bi-calendar3 ms-1"></i> <span data-date-greg>{{ now|date:"Y-m-d" }}</span></span><span data-date-hijri-wrap hidden><i class="bi bi-moon-stars ms-1"></i> <span data-date-hijri></span></span></div>
+        <div class="ph-hero-actions">
+          <a class="ph-btn ph-btn-gold" href="#student-corner"><i class="bi bi-backpack2"></i> ركن الطالب</a>
+          <a class="ph-btn ph-btn-ghost" href="#student-tools"><i class="bi bi-controller"></i> أدوات وتحديات</a>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="ph-login">
+          <div class="ph-login-icon"><i class="bi bi-shield-lock-fill"></i></div>
+          <h2>بوابة النظام المدرسي</h2>
+          <p>ادخل إلى حسابك لمتابعة دروسك وإنجازاتك</p>
+          <div class="ph-roles"><span><i class="bi bi-person-fill"></i>طالب</span><span><i class="bi bi-easel2-fill"></i>معلم</span><span><i class="bi bi-building-fill"></i>إدارة</span></div>
+          <button type="button" class="ph-btn ph-btn-red" data-bs-toggle="modal" data-bs-target="#loginModal"><i class="bi bi-box-arrow-in-left"></i> تسجيل الدخول</button>
+          <div class="ph-login-app">
+            <button type="button" class="ph-btn ph-btn-gold" data-app-install><i class="bi bi-download"></i> حمّل التطبيق</button>
+            <button type="button" class="ph-btn ph-btn-line" data-app-share><i class="bi bi-share"></i> شارك التطبيق</button>
+            {% if app_installed_count %}<small>عدد الأجهزة المثبِّتة: <b data-app-count>{{ app_installed_count }}</b></small>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ph-stats" aria-label="أرقام من المدرسة">
+  <div class="container">
+    <div class="ph-stat-grid">
+      <div class="ph-stat" style="--c:var(--red)"><i class="bi bi-megaphone-fill"></i><div><b>{{ announcements|length }}</b><span>إعلانات حديثة</span></div></div>
+      <div class="ph-stat" style="--c:var(--blue)"><i class="bi bi-camera-video-fill"></i><div><b>{{ lesson_links|length }}</b><span>حصص إلكترونية</span></div></div>
+      <div class="ph-stat" style="--c:var(--orange)"><i class="bi bi-phone-fill"></i><div><b>{{ app_installed_count|default:0 }}</b><span>جهاز يستخدم التطبيق</span></div></div>
+      <div class="ph-stat" style="--c:var(--g6)"><i class="bi bi-trophy-fill"></i><div><b data-today-day>—</b><span>يوم جديد للتفوّق</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="ph-sec" id="student-corner">
+  <div class="container">
+    <div class="ph-sec-head"><div><span class="ph-kicker"><i class="bi bi-backpack2-fill"></i> للطلاب</span><h2>ركن الطالب</h2><p>كل ما تحتاجه للدراسة والمتابعة في مكان واحد</p></div></div>
+    <div class="ph-corner">
+      <a class="ph-tile" style="--c:#1767A8" href="{% url 'open_learning_list' %}"><span class="lock"><i class="bi bi-lock-fill"></i> بعد الدخول</span><i class="bi bi-journal-bookmark-fill"></i><span><strong>دروسي الإلكترونية</strong><small>دروس وأنشطة واختبارات صفّك</small></span></a>
+      <a class="ph-tile" style="--c:#0F7A52" href="{% url 'ol_student_progress' %}"><span class="lock"><i class="bi bi-lock-fill"></i> بعد الدخول</span><i class="bi bi-graph-up-arrow"></i><span><strong>تقدّمي الدراسي</strong><small>تابع ما أنجزته من دروس</small></span></a>
+      <a class="ph-tile" style="--c:#E07A1F" href="{% url 'ol_my_achievements' %}"><span class="lock"><i class="bi bi-lock-fill"></i> بعد الدخول</span><i class="bi bi-award-fill"></i><span><strong>إنجازاتي وشهاداتي</strong><small>أوسمتك وشهادات التقدير</small></span></a>
+      <a class="ph-tile" style="--c:#6A3FB5" href="{% url 'ol_school_radio_list' %}"><span class="lock"><i class="bi bi-lock-fill"></i> بعد الدخول</span><i class="bi bi-broadcast-pin"></i><span><strong>الإذاعة المدرسية</strong><small>فقرات الإذاعة ومشاركات الطلاب</small></span></a>
+      <a class="ph-tile" style="--c:#C0262F" href="#school-lessons"><i class="bi bi-play-btn-fill"></i><span><strong>الحصص المباشرة</strong><small>روابط الحصص الإلكترونية</small></span></a>
+      <a class="ph-tile" style="--c:#0E8C8C" href="#school-news"><i class="bi bi-bell-fill"></i><span><strong>إعلانات المدرسة</strong><small>آخر التعاميم والأخبار</small></span></a>
+    </div>
+  </div>
+</section>
+
+<section class="ph-sec" id="student-tools">
+  <div class="container">
+    <div class="ph-sec-head"><div><span class="ph-kicker"><i class="bi bi-tools"></i> تعلّم واستمتع</span><h2>أدوات الطالب</h2><p>أدوات صغيرة تساعدك على التركيز والتدرّب كل يوم</p></div></div>
+    <div class="ph-tools">
+      <div class="ph-card" style="--c:var(--g6)">
+        <div class="ph-card-title"><i class="bi bi-stopwatch-fill"></i> مؤقّت المذاكرة</div>
+        <div class="ph-seg" role="group" aria-label="مدة الجلسة"><button type="button" class="on" data-min="25">25 د مذاكرة</button><button type="button" data-min="5">5 د راحة</button><button type="button" data-min="45">45 د</button></div>
+        <div class="ph-timer-mode" data-timer-mode>جلسة مذاكرة مركّزة</div>
+        <div class="ph-timer-face" data-timer-face aria-live="polite">25:00</div>
+        <div class="ph-progress"><div data-timer-bar></div></div>
+        <div class="ph-row"><button type="button" class="ph-btn ph-btn-red" data-timer-start><i class="bi bi-play-fill"></i> ابدأ</button><button type="button" class="ph-btn ph-btn-line" data-timer-reset><i class="bi bi-arrow-counterclockwise"></i> إعادة</button></div>
+      </div>
+      <div class="ph-card" style="--c:var(--violet)">
+        <div class="ph-card-title"><i class="bi bi-calculator-fill"></i> تحدّي جدول الضرب</div>
+        <div class="ph-q" data-quiz-q>7 × 8</div>
+        <input class="ph-input" type="number" inputmode="numeric" data-quiz-input aria-label="اكتب الجواب" placeholder="؟">
+        <div class="ph-feedback" data-quiz-fb aria-live="polite"></div>
+        <div class="ph-row"><button type="button" class="ph-btn ph-btn-gold" data-quiz-check><i class="bi bi-check2-circle"></i> تحقّق</button><button type="button" class="ph-btn ph-btn-line" data-quiz-next><i class="bi bi-shuffle"></i> سؤال آخر</button></div>
+        <div class="ph-score"><span>صحيح <b data-quiz-ok>0</b></span><span>محاولات <b data-quiz-total>0</b></span><span>أفضل سلسلة <b data-quiz-best>0</b></span></div>
+      </div>
+      <div class="ph-card" style="--c:var(--orange)">
+        <div class="ph-card-title"><i class="bi bi-lightbulb-fill"></i> نصيحة اليوم</div>
+        <div class="ph-tip" data-tip aria-live="polite"></div>
+        <div class="ph-row mt-3"><button type="button" class="ph-btn ph-btn-line" data-tip-next><i class="bi bi-arrow-repeat"></i> نصيحة أخرى</button></div>
+        <div class="ph-quote">«من جدّ وجد، ومن زرع حصد»</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ph-sec" aria-labelledby="habits-title">
+  <div class="container">
+    <div class="ph-sec-head"><div><span class="ph-kicker"><i class="bi bi-rocket-takeoff-fill"></i> طريقك للتفوّق</span><h2 id="habits-title">أربع عادات للطالب المتميّز</h2></div></div>
+    <div class="ph-habits">
+      <div class="ph-habit" style="--c:var(--blue)"><span class="n">1</span><i class="bi bi-alarm-fill"></i><strong>نظّم وقتك</strong><p>ضع جدولاً يومياً للمذاكرة والراحة والتزم به.</p></div>
+      <div class="ph-habit" style="--c:var(--g6)"><span class="n">2</span><i class="bi bi-pencil-square"></i><strong>راجع أولاً بأول</strong><p>راجع درس اليوم في نفس اليوم قبل أن يتراكم.</p></div>
+      <div class="ph-habit" style="--c:var(--orange)"><span class="n">3</span><i class="bi bi-chat-dots-fill"></i><strong>اسأل وشارك</strong><p>لا تتردد في سؤال معلمك؛ السؤال نصف العلم.</p></div>
+      <div class="ph-habit" style="--c:var(--red)"><span class="n">4</span><i class="bi bi-moon-stars-fill"></i><strong>نم جيداً</strong><p>النوم الكافي والفطور الصحي يقوّيان التركيز.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="ph-sec" id="principal-message"><div class="container">{% include 'school/_principal_message.html' %}</div></section>
+
+<section class="ph-sec" id="school-news">
+  <div class="container">
+    <div class="ph-sec-head"><div><span class="ph-kicker"><i class="bi bi-broadcast"></i> من داخل المدرسة</span><h2>الإعلانات والحصص</h2><p>محتوى منشور من النظام المدرسي</p></div></div>
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="ph-card" style="--c:var(--red)">
+          <div class="ph-box-title"><span><i class="bi bi-megaphone-fill"></i> الإعلانات</span><span class="ph-count">{{ announcements|length }}</span></div>
+          {% if announcements %}{% for a in announcements %}
+          <div class="ph-news"><div class="ph-news-date"><b>{{ a.created_at|date:"d" }}</b><small>{{ a.created_at|date:"m/Y" }}</small></div><div><strong>{{ a.title }}</strong><p>{{ a.content|truncatewords:22 }}</p></div></div>
+          {% endfor %}{% else %}<div class="ph-empty"><i class="bi bi-inbox"></i>لا توجد إعلانات حالياً</div>{% endif %}
+        </div>
+      </div>
+      <div class="col-lg-6" id="school-lessons">
+        <div class="ph-card" style="--c:var(--blue)">
+          <div class="ph-box-title"><span><i class="bi bi-camera-video-fill"></i> الحصص الإلكترونية</span><span class="ph-count">{{ lesson_links|length }}</span></div>
+          {% if lesson_links %}{% for link in lesson_links %}
+          <a class="ph-lesson" href="{{ link.url }}" target="_blank" rel="noopener"><span class="ph-lesson-ico"><i class="bi bi-play-fill"></i></span><span><strong>{{ link.title }}</strong>{% if link.lesson_datetime %}<small>{{ link.lesson_datetime|date:"Y-m-d H:i" }}</small>{% endif %}</span>{% if link.lesson_datetime and link.lesson_datetime <= now and link.lesson_datetime >= now_ago %}<span class="ph-live">● مباشر</span>{% endif %}</a>
+          {% endfor %}{% else %}<div class="ph-empty"><i class="bi bi-camera-video-off"></i>لا توجد حصص إلكترونية حالياً</div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% include 'school/_school_contact_panel.html' with contact_settings=home_extras.settings whatsapp_number=home_extras.whatsapp_number %}
+</main>
+
+<footer class="ph-foot">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-5"><h6>{% if school_info and school_info.name_ar %}{{ school_info.name_ar }}{% else %}مدرسة ذكور المنصور الأساسية{% endif %}</h6><p class="mb-0" style="font-size:.92rem">مدرسة تؤمن بأن كل طالب قادر على التميّز. معاً نحو تعليم يليق بطموحات أبنائنا.</p></div>
+      <div class="col-6 col-md-3"><h6>روابط سريعة</h6><a href="#student-corner">ركن الطالب</a><a href="#student-tools">أدوات الطالب</a><a href="#school-news">الإعلانات</a><a href="#principal-message">كلمة المدير</a></div>
+      <div class="col-6 col-md-4"><h6>تابعنا</h6><a href="https://www.facebook.com/ALMANSOUR.SCHOOL.YATTA" target="_blank" rel="noopener"><i class="bi bi-facebook ms-1"></i> صفحة المدرسة</a><a href="#school-contact"><i class="bi bi-telephone ms-1"></i> تواصل مع الإدارة</a><a href="#" data-app-install><i class="bi bi-phone ms-1"></i> تطبيق المدرسة</a></div>
+    </div>
+    <div class="ph-foot-bottom"><span>بكم نرتقي، ولكم نصنع الأفضل</span><span>معاً نحو تعليم أفضل</span></div>
+  </div>
+</footer>
+<button type="button" class="ph-top" data-top aria-label="العودة للأعلى"><i class="bi bi-arrow-up"></i></button>
+</div>
+
+<div class="modal fade login-modal ph-modal" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title fs-6 fw-bold" id="loginModalLabel"><i class="bi bi-shield-lock ms-1"></i>تسجيل الدخول</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button></div><div class="modal-body p-4"><form method="post" action="{% url 'login' %}">{% csrf_token %}<div class="mb-3"><label class="form-label" for="ph-username">اسم المستخدم</label><input id="ph-username" class="form-control login-input" type="text" name="username" required autocomplete="username" placeholder="اسم المستخدم"></div><div class="mb-3"><label class="form-label" for="ph-password">كلمة المرور</label><input id="ph-password" class="form-control login-input" type="password" name="password" required autocomplete="current-password" placeholder="كلمة المرور"></div><button class="login-button" type="submit">دخول <i class="bi bi-arrow-left me-1"></i></button></form><div class="secure-note"><i class="bi bi-shield-check"></i> بوابة الدخول الرسمية للنظام المدرسي</div></div></div></div></div>
+
+<script>
+(function(){
+  var root=document.querySelector('.ph');if(!root)return;
+  function $(s){return root.querySelector(s)}
+  // greeting + dates
+  var d=new Date(),h=d.getHours(),g=h<12?'صباح الخير':(h<18?'نهارك سعيد':'مساء الخير');
+  var gr=$('[data-greeting]');if(gr)gr.textContent=g;
+  try{$('[data-date-greg]').textContent=new Intl.DateTimeFormat('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d);}catch(e){}
+  try{var hj=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d);$('[data-date-hijri]').textContent=hj;$('[data-date-hijri-wrap]').hidden=false;}catch(e){}
+  try{$('[data-today-day]').textContent=new Intl.DateTimeFormat('ar',{weekday:'long'}).format(d);}catch(e){}
+  // timer
+  var total=25*60,left=total,tick=null,face=$('[data-timer-face]'),bar=$('[data-timer-bar]'),startBtn=$('[data-timer-start]'),mode=$('[data-timer-mode]');
+  function fmt(s){var m=Math.floor(s/60),x=s%60;return (m<10?'0':'')+m+':'+(x<10?'0':'')+x}
+  function draw(){face.textContent=fmt(left);bar.style.width=((total-left)/total*100)+'%'}
+  function stop(){clearInterval(tick);tick=null;startBtn.innerHTML='<i class="bi bi-play-fill"></i> ابدأ'}
+  function beep(){try{var c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),v=c.createGain();o.connect(v);v.connect(c.destination);o.frequency.value=880;v.gain.value=.15;o.start();setTimeout(function(){o.stop();c.close()},700)}catch(e){}}
+  startBtn.addEventListener('click',function(){if(tick){stop();return}if(left<=0)left=total;startBtn.innerHTML='<i class="bi bi-pause-fill"></i> إيقاف';tick=setInterval(function(){left--;draw();if(left<=0){stop();beep();mode.textContent='أحسنت! انتهت الجلسة 🎉'}},1000)});
+  $('[data-timer-reset]').addEventListener('click',function(){stop();left=total;draw()});
+  root.querySelectorAll('.ph-seg button').forEach(function(b){b.addEventListener('click',function(){root.querySelectorAll('.ph-seg button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');stop();total=left=parseInt(b.dataset.min,10)*60;mode.textContent=b.dataset.min==='5'?'استراحة قصيرة':'جلسة مذاكرة مركّزة';draw()})});
+  draw();
+  // multiplication challenge
+  var qa=0,qb=0,ok=0,tot=0,streak=0,best=0,qEl=$('[data-quiz-q]'),inp=$('[data-quiz-input]'),fb=$('[data-quiz-fb]');
+  try{best=parseInt(localStorage.getItem('ph_best')||'0',10)||0}catch(e){}
+  $('[data-quiz-best]').textContent=best;
+  function nq(){qa=2+Math.floor(Math.random()*9);qb=2+Math.floor(Math.random()*9);qEl.textContent=qa+' × '+qb;inp.value='';fb.textContent='';fb.className='ph-feedback'}
+  function check(){if(inp.value==='')return;tot++;if(parseInt(inp.value,10)===qa*qb){ok++;streak++;fb.textContent='إجابة صحيحة، أحسنت! ✔';fb.className='ph-feedback ph-ok';if(streak>best){best=streak;try{localStorage.setItem('ph_best',best)}catch(e){}}setTimeout(nq,900)}else{streak=0;fb.textContent='حاول مرة أخرى — الجواب: '+(qa*qb);fb.className='ph-feedback ph-no'}$('[data-quiz-ok]').textContent=ok;$('[data-quiz-total]').textContent=tot;$('[data-quiz-best]').textContent=best}
+  $('[data-quiz-check]').addEventListener('click',check);$('[data-quiz-next]').addEventListener('click',nq);inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();check()}});nq();
+  // tips
+  var tips=['ابدأ يومك بقراءة سريعة لدروس اليوم، فهذا يجعل فهمك في الحصة أسهل.','اكتب ملخّصاً قصيراً بكلماتك بعد كل درس؛ ما تكتبه بيدك يبقى في ذاكرتك.','قسّم المذاكرة إلى جلسات قصيرة مع استراحات، فالتركيز أقوى من طول الوقت.','حلّ أسئلة إضافية في الرياضيات كل يوم، فالتمرين هو سر الإتقان.','اقرأ عشر صفحات من كتاب تحبّه كل يوم لتنمّي لغتك وخيالك.','جهّز حقيبتك وملابسك من الليلة السابقة لتبدأ صباحك بهدوء.','اشرح ما تعلّمته لصديقك أو لأحد أفراد أسرتك؛ الشرح يثبّت المعلومة.','ابتعد عن الهاتف أثناء المذاكرة، وكافئ نفسك بعد إنهاء المهمة.','اشرب الماء وتناول فطوراً صحياً، فعقلك يحتاج إلى طاقة ليتعلّم.','لا تخجل من الخطأ؛ كل خطأ تتعلّم منه يقرّبك من النجاح.','راجع دروس الأسبوع يوم الجمعة لمدة نصف ساعة لتبقى مستعداً دائماً.','حدّد هدفاً صغيراً كل يوم، واحتفل عندما تحقّقه.'];
+  var ti=Math.floor(Date.now()/864e5)%tips.length,tipEl=$('[data-tip]');
+  function showTip(){tipEl.textContent=tips[ti]}showTip();
+  $('[data-tip-next]').addEventListener('click',function(){ti=(ti+1)%tips.length;showTip()});
+  // ticker duplicate for loop
+  var mv=$('.ph-ticker-move');if(mv){mv.innerHTML+=mv.innerHTML}
+  // back to top
+  var tp=$('[data-top]');window.addEventListener('scroll',function(){tp.classList.toggle('show',window.scrollY>600)},{passive:true});tp.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});
+  root.querySelectorAll('a[href="#"][data-app-install]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+})();
+</script>
+{% include 'school/_school_map_modal.html' %}
