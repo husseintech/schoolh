@@ -7,7 +7,6 @@ import random
 from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
-from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
@@ -64,7 +63,10 @@ class Command(BaseCommand):
     def _seed(self, rnd):
         today = timezone.localdate()
         # One hash reused for every account keeps seeding fast; nobody signs in with it.
-        pw = make_password(None)
+        # Fixed *unusable* password marker ('!' prefix = no password can ever match).
+        # It must be identical on every server instance, because the signed-cookie
+        # session is tied to it; a random one would sign visitors out between servers.
+        pw = '!demo-accounts-have-no-password'
 
         SchoolInfo.objects.create(
             name_ar='مدرسة النموذج الأساسية (نسخة تجريبية)', name_en='Demo Model Basic School',
