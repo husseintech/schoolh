@@ -123,6 +123,8 @@ def user_permissions(request):
                     'quick_prompts': quick_prompts(person),
                 }
     return {
+        'demo_mode': getattr(settings, 'DEMO_MODE', False),
+        'demo_site_url': getattr(settings, 'DEMO_SITE_URL', ''),
         'account_display_name': account_display_name,
         'show_attendance_register': show_attendance_register,
         'show_grade_register': show_grade_register,

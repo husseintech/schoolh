@@ -11,6 +11,22 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
+# Public demo site: a separate deployment with its own database of fake data.
+# When on, every outside service (Facebook, WhatsApp, push, Google, AI) is switched off
+# here, before anything reads it, so the demo can never send anything real.
+DEMO_MODE = os.getenv('DEMO_MODE', '') == '1'
+if DEMO_MODE:
+    for _key in (
+        'META_APP_ID', 'META_APP_SECRET', 'META_OAUTH_REDIRECT_URI', 'FIREBASE_SERVICE_ACCOUNT',
+        'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'ULTRAMSG_TOKEN', 'ULTRAMSG_INSTANCE_ID',
+        'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'GOOGLE_DRIVE_ROOT_FOLDER_ID',
+        'GOOGLE_CSE_API_KEY', 'GOOGLE_CSE_ID', 'AI_API_KEY',
+    ):
+        os.environ.pop(_key, None)
+    os.environ['WHATSAPP_PROVIDER'] = 'log'
+# Address of the demo site, linked from the real home page as "try it as a visitor".
+DEMO_SITE_URL = os.getenv('DEMO_SITE_URL', 'https://schoolhh-demo.vercel.app')
+
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-)ti@p9qago*$54_z%qwp5%wcv(js9z1mfp%8le($*!0jweq_yn')
 DEBUG = os.getenv('DJANGO_DEBUG', 'False') == 'True'
 
@@ -44,6 +60,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'school.middleware.WordExportMiddleware',
     'school.push.PushBatchMiddleware',
+    'school.demo.DemoGuardMiddleware',
 ]
 
 ROOT_URLCONF = 'school_management.urls'

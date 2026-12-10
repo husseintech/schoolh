@@ -754,6 +754,7 @@
     <link rel="stylesheet" href="/static/school/css/theme.css?v=2">
 </head>
 <body{% if word_export %} class="word-export"{% endif %}>
+{% if demo_mode %}<div class="no-print" style="position:relative;z-index:2000;background:linear-gradient(90deg,#E07A1F,#E7B84B);color:#2a1600;text-align:center;font:700 .9rem/1.6 Tajawal,sans-serif;padding:7px 12px"><i class="bi bi-info-circle-fill ms-1"></i> نسخة تجريبية للعرض — كل البيانات وهمية، وتعود لحالتها الأصلية كل ليلة. لا يُرسل منها أي إشعار أو رسالة حقيقية.</div>{% endif %}
     {% if request.GET.csrf_refreshed == '1' %}
     <div class="alert alert-warning shadow position-fixed start-50 translate-middle-x mt-3 no-print" role="alert" style="z-index:2200;width:min(92vw,680px);">
         <div class="d-flex align-items-center gap-2">
