@@ -47,6 +47,8 @@ body{overflow-x:hidden}.ph{margin-left:calc(50% - 50vw);margin-right:calc(50% - 
 .ph-login .ph-btn{width:100%}
 .ph-login-app{border-top:1px dashed #D6E2DB;margin-top:16px;padding-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.ph-login-app .ph-btn{min-height:44px;font-size:.9rem;padding:0 10px}
 .ph-login-app small{grid-column:1/-1;text-align:center;color:var(--muted);font-size:.82rem}
+.ph-demo{display:grid;gap:9px;background:#FFF8E6;border:1px dashed #E7B84B;border-radius:18px;padding:14px}.ph-demo strong{text-align:center;color:var(--g8);font-weight:900}.ph-demo form{margin:0}.ph-demo small{text-align:center;color:var(--muted);font-size:.82rem}
+.ph-try{width:100%;margin-top:9px}
 /* stats */
 .ph-stats{margin-top:-70px;position:relative;z-index:2}
 .ph-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
@@ -183,7 +185,17 @@ body{overflow-x:hidden}.ph{margin-left:calc(50% - 50vw);margin-right:calc(50% - 
           <h2>بوابة النظام المدرسي</h2>
           <p>ادخل إلى حسابك لمتابعة دروسك وإنجازاتك</p>
           <div class="ph-roles"><span><i class="bi bi-person-fill"></i>طالب</span><span><i class="bi bi-easel2-fill"></i>معلم</span><span><i class="bi bi-building-fill"></i>إدارة</span></div>
+          {% if demo_mode %}
+          <div class="ph-demo">
+            <strong><i class="bi bi-stars"></i> جرّب النظام بضغطة زر</strong>
+            <form method="post" action="{% url 'demo_enter' 'admin' %}">{% csrf_token %}<button type="submit" class="ph-btn ph-btn-red"><i class="bi bi-building-fill"></i> ادخل كمدير مدرسة</button></form>
+            <form method="post" action="{% url 'demo_enter' 'teacher' %}">{% csrf_token %}<button type="submit" class="ph-btn ph-btn-gold"><i class="bi bi-easel2-fill"></i> ادخل كمعلم</button></form>
+            <small>بيانات وهمية بالكامل — جرّب وأضف وعدّل بحرية</small>
+          </div>
+          {% else %}
           <button type="button" class="ph-btn ph-btn-red" data-bs-toggle="modal" data-bs-target="#loginModal"><i class="bi bi-box-arrow-in-left"></i> تسجيل الدخول</button>
+          {% if demo_site_url %}<a class="ph-btn ph-btn-line ph-try" href="{{ demo_site_url }}" target="_blank" rel="noopener"><i class="bi bi-eye-fill"></i> جرّب النظام كزائر</a>{% endif %}
+          {% endif %}
           <div class="ph-login-app">
             <button type="button" class="ph-btn ph-btn-gold" data-app-install><i class="bi bi-download"></i> حمّل التطبيق</button>
             <button type="button" class="ph-btn ph-btn-line" data-app-share><i class="bi bi-share"></i> شارك التطبيق</button>
