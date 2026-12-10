@@ -84,6 +84,7 @@
         <p>{% if role == 'student' %}يومٌ جديد للتعلّم والتفوّق — بالتوفيق يا بطل!{% else %}يومٌ موفق مليء بالإنجاز{% endif %}</p>
         <div class="mh-dates"><span><i class="bi bi-calendar3 ms-1"></i> <span data-mh-greg>{{ now|date:"Y-m-d" }}</span></span><span data-mh-hijri-wrap hidden><i class="bi bi-moon-stars ms-1"></i> <span data-mh-hijri></span></span></div>
       </div>
+      {% include 'school/_role_scene.html' %}
       <div class="mh-app no-print">
         <button type="button" class="mh-btn mh-btn-gold" data-app-install><i class="bi bi-download"></i> حمّل التطبيق</button>
         <button type="button" class="mh-btn mh-btn-ghost" data-app-share><i class="bi bi-share"></i> شارك التطبيق</button>

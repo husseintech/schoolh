@@ -1,0 +1,152 @@
+<style>
+.mh-scene{flex:1 1 280px;max-width:340px;align-self:center;margin-inline:auto}
+.mh-scene svg{display:block;width:100%;height:auto;overflow:visible}
+.rs-blink{animation:rsBlink 4.5s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes rsBlink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.rs-sign-arm{transform-box:view-box;transform-origin:194px 108px;animation:rsSign 2.4s ease-in-out infinite}
+@keyframes rsSign{0%,100%{transform:rotate(14deg)}50%{transform:rotate(-12deg)}}
+.rs-sig{stroke-dasharray:60;stroke-dashoffset:60;animation:rsDraw 4.8s ease-in-out infinite}
+@keyframes rsDraw{0%{stroke-dashoffset:60}55%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}
+.rs-steam{animation:rsSteam 2.6s ease-in-out infinite;opacity:0}
+.rs-steam.s2{animation-delay:1.3s}
+@keyframes rsSteam{0%{opacity:0;transform:translateY(4px)}40%{opacity:.8}100%{opacity:0;transform:translateY(-10px)}}
+.rs-head-nod{transform-box:fill-box;transform-origin:50% 100%;animation:rsNod 3s ease-in-out infinite}
+@keyframes rsNod{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+.rs-write-arm{transform-box:view-box;transform-origin:var(--ox) var(--oy);animation:rsWrite 1.6s ease-in-out infinite}
+@keyframes rsWrite{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+.rs-l1,.rs-l2,.rs-l3{opacity:0;animation:rsShow 7.5s infinite}
+.rs-l2{animation-delay:1.6s}.rs-l3{animation-delay:3.2s}
+@keyframes rsShow{0%{opacity:0;transform:translateY(3px)}6%,70%{opacity:1;transform:none}82%,100%{opacity:0}}
+.rs-bob{animation:rsBob 2.8s ease-in-out infinite}.rs-bob.b2{animation-delay:.5s}.rs-bob.b3{animation-delay:1s}
+@keyframes rsBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+.rs-hand-up{transform-box:view-box;transform-origin:238px 118px;animation:rsRaise 5s ease-in-out infinite}
+@keyframes rsRaise{0%,35%,100%{transform:rotate(0)}48%,80%{transform:rotate(-150deg)}}
+.rs-point{transform-box:view-box;transform-origin:152px 98px;animation:rsPoint 3.2s ease-in-out infinite}
+@keyframes rsPoint{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(-28deg)}}
+.rs-float{animation:rsFloat 6s ease-in-out infinite}
+@keyframes rsFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(max-width:576px){.mh-scene{flex-basis:100%;max-width:240px;margin:-10px auto -8px}}
+@media(prefers-reduced-motion:reduce){.mh-scene *{animation:none!important}.rs-sig,.rs-l1,.rs-l2,.rs-l3{opacity:1;stroke-dashoffset:0}}
+</style>
+<div class="mh-scene" aria-hidden="true">
+{% if role == 'student' %}
+<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="165" cy="186" rx="150" ry="10" fill="rgba(0,0,0,.18)"/>
+  <circle cx="160" cy="100" r="92" fill="rgba(231,184,75,.10)"/>
+  <!-- board -->
+  <rect x="18" y="26" width="118" height="80" rx="6" fill="#F7FBF8" stroke="#B27A3E" stroke-width="5"/>
+  <rect x="40" y="108" width="74" height="4" rx="2" fill="#B27A3E"/>
+  <text class="rs-l1" x="77" y="52" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="800" font-size="15" fill="#0F7A52">أ ب ت</text>
+  <text class="rs-l2" x="77" y="76" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="800" font-size="15" fill="#1767A8">٢ + ٣ = ٥</text>
+  <path class="rs-l3" d="M64 90 l7 7 l14 -14" stroke="#C0262F" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- teacher (small) -->
+  <g>
+    <rect x="143" y="146" width="8" height="34" rx="3" fill="#2E3A46"/><rect x="155" y="146" width="8" height="34" rx="3" fill="#2E3A46"/>
+    <rect x="139" y="98" width="28" height="52" rx="11" fill="#0F7A52"/>
+    <g class="rs-point"><path d="M152 102 L126 86" stroke="#0F7A52" stroke-width="8" stroke-linecap="round"/><circle cx="125" cy="85" r="4.5" fill="#F2C9A0"/></g>
+    <path d="M162 104 L168 130" stroke="#0F7A52" stroke-width="8" stroke-linecap="round"/><circle cx="168" cy="132" r="4.5" fill="#F2C9A0"/>
+    <rect x="149" y="90" width="8" height="10" fill="#E8B48A"/>
+    <circle cx="153" cy="78" r="15" fill="#F2C9A0"/>
+    <path d="M138 77 q1 -17 16 -17 q15 0 15 15 q-5 -8 -15 -8 q-10 0 -16 10z" fill="#2B2B2B"/>
+    <circle class="rs-blink" cx="148" cy="79" r="1.7" fill="#2B2B2B"/><circle class="rs-blink" cx="158" cy="79" r="1.7" fill="#2B2B2B"/>
+    <path d="M148 86 q5 4 10 0" stroke="#9A5B3C" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  </g>
+  <!-- student at desk -->
+  <g class="rs-float">
+    <rect x="226" y="112" width="44" height="8" rx="3" fill="#6E4520"/>
+    <rect x="262" y="120" width="5" height="62" fill="#6E4520"/><rect x="230" y="150" width="40" height="5" rx="2" fill="#6E4520"/>
+    <!-- desk in front -->
+    <rect x="190" y="136" width="54" height="7" rx="3" fill="#C48A4A"/>
+    <rect x="194" y="143" width="5" height="40" fill="#9A6A35"/><rect x="236" y="143" width="5" height="40" fill="#9A6A35"/>
+    <path d="M200 136 l14 -6 l18 3 l-14 6z" fill="#fff"/>
+    <!-- body -->
+    <rect x="228" y="110" width="30" height="40" rx="11" fill="#1767A8"/>
+    <rect x="223" y="146" width="32" height="8" rx="4" fill="#2E3A46"/>
+    <path d="M228 150 L224 182" stroke="#2E3A46" stroke-width="8" stroke-linecap="round"/>
+    <path d="M232 118 L214 134" stroke="#1767A8" stroke-width="8" stroke-linecap="round"/><circle cx="213" cy="135" r="4.5" fill="#F2C9A0"/>
+    <g class="rs-hand-up"><path d="M238 118 L222 128" stroke="#1767A8" stroke-width="8" stroke-linecap="round"/><circle cx="220" cy="129" r="4.8" fill="#F2C9A0"/></g>
+    <rect x="239" y="100" width="8" height="12" fill="#E8B48A"/>
+    <g class="rs-head-nod"><circle cx="243" cy="88" r="15" fill="#F2C9A0"/>
+    <path d="M228 86 q1 -16 15 -16 q14 0 15 14 q-6 -7 -15 -7 q-9 0 -15 9z" fill="#5A3A22"/>
+    <circle class="rs-blink" cx="237" cy="89" r="1.7" fill="#2B2B2B"/><circle class="rs-blink" cx="247" cy="89" r="1.7" fill="#2B2B2B"/>
+    <path d="M238 95 q5 4 10 0" stroke="#9A5B3C" stroke-width="1.8" fill="none" stroke-linecap="round"/></g>
+    <!-- backpack -->
+    <rect x="272" y="160" width="20" height="24" rx="6" fill="#E7B84B"/><rect x="276" y="168" width="12" height="7" rx="2" fill="#C99A2E"/>
+  </g>
+  <path d="M296 40 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2z" fill="#F6D88A" class="rs-steam"/>
+</svg>
+{% elif role == 'teacher' or role == 'support_teacher' %}
+<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="160" cy="188" rx="150" ry="9" fill="rgba(0,0,0,.18)"/>
+  <circle cx="150" cy="96" r="92" fill="rgba(231,184,75,.10)"/>
+  <rect x="24" y="22" width="196" height="112" rx="7" fill="#F7FBF8" stroke="#B27A3E" stroke-width="5"/>
+  <rect x="60" y="136" width="120" height="5" rx="2" fill="#B27A3E"/>
+  <rect x="70" y="131" width="12" height="5" rx="1" fill="#C0262F"/><rect x="88" y="131" width="12" height="5" rx="1" fill="#1767A8"/>
+  <text class="rs-l1" x="122" y="54" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="800" font-size="18" fill="#0F7A52">درس اليوم</text>
+  <text class="rs-l2" x="122" y="86" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="800" font-size="18" fill="#1767A8">٦ × ٧ = ٤٢</text>
+  <path class="rs-l3" d="M104 108 h40 M112 118 h24" stroke="#C0262F" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <!-- teacher -->
+  <g>
+    <rect x="246" y="140" width="10" height="44" rx="4" fill="#2E3A46"/><rect x="262" y="140" width="10" height="44" rx="4" fill="#2E3A46"/>
+    <ellipse cx="250" cy="185" rx="9" ry="4" fill="#1B1B1B"/><ellipse cx="268" cy="185" rx="9" ry="4" fill="#1B1B1B"/>
+    <rect x="240" y="88" width="38" height="58" rx="14" fill="#0F7A52"/>
+    <path d="M253 88 l6 12 l6 -12z" fill="#fff"/>
+    <g class="rs-write-arm" style="--ox:246px;--oy:96px"><path d="M246 96 L214 74" stroke="#0F7A52" stroke-width="10" stroke-linecap="round"/><circle cx="212" cy="73" r="5.5" fill="#F2C9A0"/><rect x="204" y="66" width="4" height="12" rx="1.5" fill="#C0262F" transform="rotate(40 206 72)"/></g>
+    <path d="M273 98 L280 128" stroke="#0F7A52" stroke-width="10" stroke-linecap="round"/>
+    <rect x="272" y="124" width="18" height="22" rx="2" fill="#E7B84B"/><circle cx="280" cy="131" r="5" fill="#F2C9A0"/>
+    <rect x="254" y="78" width="10" height="12" fill="#E8B48A"/>
+    <circle cx="259" cy="64" r="18" fill="#F2C9A0"/>
+    <path d="M241 63 q1 -21 19 -21 q18 0 18 18 q-6 -10 -18 -10 q-12 0 -19 13z" fill="#2B2B2B"/>
+    <circle class="rs-blink" cx="253" cy="66" r="2" fill="#2B2B2B"/><circle class="rs-blink" cx="265" cy="66" r="2" fill="#2B2B2B"/>
+    <path d="M253 74 q6 5 12 0" stroke="#9A5B3C" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </g>
+  <!-- students (back view) -->
+  <g class="rs-bob"><circle cx="62" cy="172" r="13" fill="#5A3A22"/><rect x="47" y="182" width="30" height="16" rx="8" fill="#1767A8"/></g>
+  <g class="rs-bob b2"><circle cx="122" cy="170" r="13" fill="#2B2B2B"/><rect x="107" y="180" width="30" height="18" rx="8" fill="#C0262F"/></g>
+  <g class="rs-bob b3"><circle cx="182" cy="172" r="13" fill="#7A4A2A"/><rect x="167" y="182" width="30" height="16" rx="8" fill="#E07A1F"/></g>
+</svg>
+{% else %}
+<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="170" cy="190" rx="148" ry="8" fill="rgba(0,0,0,.18)"/>
+  <circle cx="170" cy="100" r="92" fill="rgba(231,184,75,.10)"/>
+  <!-- bookshelf -->
+  <rect x="18" y="38" width="66" height="104" rx="5" fill="#0C5A3F" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+  <rect x="22" y="72" width="58" height="3" fill="rgba(255,255,255,.2)"/><rect x="22" y="106" width="58" height="3" fill="rgba(255,255,255,.2)"/>
+  <rect x="26" y="50" width="7" height="22" fill="#E7B84B"/><rect x="35" y="46" width="7" height="26" fill="#C0262F"/><rect x="44" y="52" width="7" height="20" fill="#F7FBF8"/><rect x="55" y="48" width="8" height="24" fill="#1767A8"/>
+  <rect x="26" y="84" width="8" height="22" fill="#1767A8"/><rect x="36" y="88" width="7" height="18" fill="#E07A1F"/><rect x="48" y="80" width="7" height="26" fill="#E7B84B"/>
+  <circle cx="68" cy="94" r="8" fill="#E7B84B"/><rect x="64" y="100" width="8" height="6" fill="#B27A3E"/>
+  <!-- chair -->
+  <rect x="136" y="64" width="72" height="84" rx="16" fill="#3B2A20"/>
+  <!-- principal -->
+  <rect x="140" y="96" width="64" height="58" rx="22" fill="#1E3A5F"/>
+  <path d="M162 96 h20 l-10 20z" fill="#fff"/>
+  <path d="M170 102 h4 l2 18 l-4 6 l-4 -6z" fill="#E7B84B"/>
+  <path d="M148 106 L140 134" stroke="#1E3A5F" stroke-width="11" stroke-linecap="round"/><circle cx="140" cy="137" r="5.5" fill="#F2C9A0"/>
+  <rect x="167" y="86" width="10" height="12" fill="#E8B48A"/>
+  <circle cx="172" cy="70" r="19" fill="#F2C9A0"/>
+  <path d="M153 69 q2 -22 20 -22 q19 0 19 20 q-6 -10 -19 -10 q-13 0 -20 12z" fill="#2B2B2B"/>
+  <circle cx="165" cy="72" r="5.5" fill="none" stroke="#2B2B2B" stroke-width="1.6"/><circle cx="179" cy="72" r="5.5" fill="none" stroke="#2B2B2B" stroke-width="1.6"/><path d="M170.5 72 h3" stroke="#2B2B2B" stroke-width="1.6"/>
+  <circle class="rs-blink" cx="165" cy="72" r="1.8" fill="#2B2B2B"/><circle class="rs-blink" cx="179" cy="72" r="1.8" fill="#2B2B2B"/>
+  <path d="M166 80 q6 -2 12 0" stroke="#2B2B2B" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M167 84 q5 3 10 0" stroke="#9A5B3C" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <!-- desk -->
+  <rect x="78" y="140" width="214" height="13" rx="4" fill="#9A6A35"/>
+  <rect x="88" y="153" width="194" height="36" rx="3" fill="#6E4520"/>
+  <rect x="150" y="162" width="70" height="17" rx="3" fill="#E7B84B"/>
+  <text x="185" y="175" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="800" font-size="11" fill="#06301F">{% if role == 'secretary' %}السكرتير{% elif role == 'vice_principal' %}نائب المدير{% else %}مدير المدرسة{% endif %}</text>
+  <!-- files + mug -->
+  <rect x="96" y="128" width="34" height="5" rx="1" fill="#F7FBF8"/><rect x="98" y="123" width="34" height="5" rx="1" fill="#E7B84B"/><rect x="95" y="133" width="34" height="7" rx="1" fill="#1767A8"/>
+  <rect x="262" y="124" width="16" height="16" rx="3" fill="#F7FBF8"/><path d="M278 128 q7 0 7 5 q0 5 -7 5" stroke="#F7FBF8" stroke-width="3" fill="none"/>
+  <path class="rs-steam" d="M266 118 q-3 -5 0 -9" stroke="#F7FBF8" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path class="rs-steam s2" d="M273 118 q-3 -5 0 -9" stroke="#F7FBF8" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- paper + signature -->
+  <path d="M184 140 h58 l-7 -11 h-46z" fill="#fff"/>
+  <path class="rs-sig" d="M194 137 q4 -7 8 0 t8 0 t8 -2 t8 1" stroke="#1767A8" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <!-- signing arm -->
+  <g class="rs-sign-arm"><path d="M194 108 L208 130" stroke="#1E3A5F" stroke-width="11" stroke-linecap="round"/><circle cx="209" cy="133" r="5.5" fill="#F2C9A0"/><path d="M210 132 L204 141" stroke="#C0262F" stroke-width="3" stroke-linecap="round"/></g>
+  <!-- stamp -->
+  <circle cx="300" cy="60" r="14" fill="none" stroke="rgba(231,184,75,.55)" stroke-width="2.5" class="rs-float"/>
+  <path d="M294 60 l4 4 l8 -8" stroke="rgba(231,184,75,.75)" stroke-width="2.5" fill="none" stroke-linecap="round" class="rs-float"/>
+</svg>
+{% endif %}
+</div>
