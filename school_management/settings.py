@@ -95,7 +95,19 @@ META_GRAPH_API_VERSION = os.getenv('META_GRAPH_API_VERSION', 'v23.0')
 # DATABASE_URL is the only supported application database connection.
 # Production and Preview must both point to the Neon project; never fall back to Supabase.
 database_url = os.getenv('DATABASE_URL')
-if database_url:
+if DEMO_MODE:
+    # The public demo never touches Neon: each server instance builds its own small
+    # SQLite file in /tmp from fake data (see school.demo.DemoDatabaseMiddleware),
+    # so visitors use none of the school's monthly database compute hours.
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.getenv('DEMO_DB_PATH', '/tmp/schoolhh_demo.sqlite3'),
+        }
+    }
+    # Keep visitors signed in even when a request lands on a different instance.
+    SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
+elif database_url:
     DATABASES = {
         'default': dj_database_url.config(default=database_url, conn_max_age=600, ssl_require=True)
     }
@@ -179,3 +191,6 @@ ANDROID_APK_URL = os.getenv('ANDROID_APK_URL', '')
 VAPID_PUBLIC_KEY = os.getenv('VAPID_PUBLIC_KEY', '')
 VAPID_PRIVATE_KEY = os.getenv('VAPID_PRIVATE_KEY', '')
 VAPID_SUBJECT = os.getenv('VAPID_SUBJECT', 'mailto:admin@school.local')
+
+if DEMO_MODE:
+    MIDDLEWARE.insert(0, 'school.demo.DemoDatabaseMiddleware')

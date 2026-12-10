@@ -21,10 +21,6 @@
     {
       "path": "/health/database-heartbeat/",
       "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/demo/reset/",
-      "schedule": "0 1 * * *"
     }
   ]
 }
