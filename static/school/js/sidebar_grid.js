@@ -109,6 +109,21 @@
             f.append(icon(all[n], catOf(all[n])), el('span', '', n));
             strip.appendChild(f);
         });
+        drawHomeFavs(favs);
+    }
+    // The same personal shortcuts, shown at the top of the home page when it has a slot for them.
+    function drawHomeFavs(favs) {
+        var slot = document.querySelector('[data-home-favs]');
+        if (!slot) return;
+        slot.textContent = '';
+        if (!favs.length) { slot.appendChild(el('div', 'hf-empty', 'اضغط «تعديل» لاختيار الأقسام التي تستخدمها كثيراً')); return; }
+        favs.forEach(function (n) {
+            var f = el('a', 'hf-item'); f.href = all[n].getAttribute('href');
+            f.append(icon(all[n], catOf(all[n])), el('span', '', n));
+            slot.appendChild(f);
+        });
+        var wrap = slot.closest('[data-home-favs-wrap]');
+        if (wrap) wrap.classList.add('hf-ready');
     }
     home.appendChild(el('div', 'sg-title', 'الأقسام'));
     var grid = el('div', 'sg-grid');
@@ -184,6 +199,13 @@
         refresh();
     }
     editBtn.addEventListener('click', function (e) { e.stopPropagation(); openEditor(); });
+    document.querySelectorAll('[data-home-favs-edit]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (!wide.matches) { var opener = document.querySelector('[data-sidebar-open]'); if (opener) opener.click(); }
+            openEditor();
+        });
+    });
     drawFavs();
     function openCat(c, tile) {
         closeCat();
