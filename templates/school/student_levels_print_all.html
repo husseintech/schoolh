@@ -1,0 +1,120 @@
+{% load school_tags l10n %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجل جميع المستويات</title>
+<style>
+    @page { size: A4 {% if with_students %}landscape{% else %}portrait{% endif %}; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif; color: #111; margin: 0; background: #e9edf2; font-size: 13px; line-height: 1.6; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px; }
+    .toolbar button, .toolbar a { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 9px 20px; cursor: pointer; text-decoration: none; background: #fff; color: #1e3a5f; }
+    .toolbar button { background: #157347; color: #fff; }
+    .sheet { background: #fff; width: {% if with_students %}297mm{% else %}210mm{% endif %}; max-width: 100%; margin: 0 auto 20px; padding: 12mm; box-shadow: 0 3px 16px rgba(0,0,0,.12); }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 3px double #1e3a5f; padding-bottom: 8px; }
+    .head .side { flex: 1; font-weight: 700; font-size: 12px; }
+    .head .side.left { text-align: left; }
+    .head img { max-height: 70px; max-width: 90px; }
+    h1 { text-align: center; font-size: 18px; margin: 12px 0 8px; color: #1e3a5f; }
+    h2 { font-size: 14.5px; margin: 16px 0 6px; padding: 4px 10px; background: #eef3f9; border-right: 4px solid #1e3a5f; break-after: avoid; }
+    .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; border: 1px solid #9aa7b8; padding: 6px 10px; }
+    .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+    .summary div { border: 1px solid #9aa7b8; text-align: center; padding: 4px; }
+    .summary b { display: block; font-size: 17px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+    th, td { border: 1px solid #555; padding: 4px 6px; text-align: center; vertical-align: middle; }
+    th { background: #e4ebf3; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    td.name { text-align: right; font-weight: 700; white-space: nowrap; }
+    tr.total td { background: #f2f4f7; font-weight: 700; }
+    .bar { display: flex; height: 12px; background: #eee; overflow: hidden; min-width: 120px; }
+    .bar span { display: block; height: 100%; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 4px 0; font-size: 12px; }
+    .legend i { display: inline-block; width: 12px; height: 12px; margin-left: 4px; vertical-align: middle; }
+    .note { font-size: 11.5px; color: #444; }
+    .lines { border: 1px solid #555; padding: 6px 10px; }
+    .lines div { border-bottom: 1px dotted #777; height: 28px; }
+    .signs { display: flex; justify-content: space-between; gap: 20px; margin-top: 28px; font-weight: 700; break-inside: avoid; }
+    .signs div { flex: 1; text-align: center; }
+    .signs span { display: block; margin-top: 26px; font-weight: 400; }
+    .page-break { break-before: page; }
+    #aiResult h3 { font-size: 13.5px; margin: 10px 0 2px; }
+    @media print {
+        body { background: #fff; }
+        .toolbar { display: none; }
+        .sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
+    }
+    @media screen and (max-width: 700px) { .sheet { padding: 10px; overflow-x: auto; } .summary { grid-template-columns: repeat(2, 1fr); } }
+    .toolbar a.on { background: #1e3a5f; color: #fff; }
+    .matrix { font-size: 11.5px; }
+    .lv-excellent { background: #d1f0df; }
+    .lv-very_good { background: #d6f3fa; }
+    .lv-good { background: #dbe7ff; }
+    .lv-acceptable { background: #fff0c2; }
+    .lv-weak { background: #f9d5d9; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+    <button type="button" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+    <a href="?" {% if not with_students %}class="on"{% endif %}>ملخص الصفوف</a>
+    <a href="?detail=students" {% if with_students %}class="on"{% endif %}>مع أسماء الطلاب ومستوياتهم</a>
+    <a href="{% url 'student_levels_analytics' %}">العودة للتحليلات</a>
+</div>
+<main class="sheet">
+    <header class="head">
+        <div class="side">دولة فلسطين<br>وزارة التربية والتعليم العالي<br>مديرية التربية والتعليم / يطا<br>{{ info.name_ar|default:'مدرسة ذكور المنصور الأساسية' }}</div>
+        {% if info.ministry_logo %}<img src="{{ info.ministry_logo }}" alt="">{% endif %}
+        {% if info.school_logo %}<img src="{{ info.school_logo }}" alt="">{% endif %}
+        <div class="side left">تاريخ الإصدار: {{ today|date:'Y/m/d' }}{% if info.national_number %}<br>الرقم الوطني: {{ info.national_number }}{% endif %}</div>
+    </header>
+    <h1>سجل جميع مستويات الطلاب</h1>
+    <div class="meta">
+        <span><b>الصفوف:</b> {% if teacher %}صفوف المعلم{% else %}جميع الصفوف{% endif %}</span>
+        <span><b>المواد:</b> {% if teacher %}مواد المعلم{% else %}جميع المواد{% endif %}</span>
+        <span><b>الأشهر:</b> جميع الأشهر</span>
+        {% if teacher %}<span><b>المعلم:</b> {{ teacher.full_name }}</span>{% endif %}
+    </div>
+
+{% if not months %}
+    <p style="text-align:center;margin:40px 0">لا توجد مستويات مسجلة بعد.</p>
+{% else %}
+    <div class="legend">{% for l in levels_meta %}<span><i style="background:{{ l.color }}"></i>{{ l.label }}</span>{% endfor %}</div>
+
+    {% for m in months %}
+    <h2>ملخص شهر {{ m.month|date:"Y/m" }}</h2>
+    <table><thead><tr><th>الصف</th>{% for l in levels_meta %}<th>{{ l.label }}</th>{% endfor %}<th>المجموع</th><th>المؤشر</th></tr></thead><tbody>
+    {% for c in m.classes %}<tr><td class="name">{{ c.name }}</td>{% for l in levels_meta %}<td>{{ c.counts|get_item:l.key }} <span class="note">({{ c.pct|get_item:l.key }}%)</span></td>{% endfor %}<td>{{ c.total }}</td><td>{{ c.index }}</td></tr>{% endfor %}
+    <tr class="total"><td class="name">الإجمالي</td>{% for l in levels_meta %}<td>{{ m.overall.counts|get_item:l.key }} <span class="note">({{ m.overall.pct|get_item:l.key }}%)</span></td>{% endfor %}<td>{{ m.overall.total }}</td><td>{{ m.overall.index }}</td></tr>
+    </tbody></table>
+    {% endfor %}
+
+    <h2>المجموع الكلي لجميع الأشهر</h2>
+    <table><thead><tr><th>الصف</th>{% for l in levels_meta %}<th>{{ l.label }}</th>{% endfor %}<th>المجموع</th><th>المؤشر</th></tr></thead><tbody>
+    {% for c in overall.classes %}<tr><td class="name">{{ c.name }}</td>{% for l in levels_meta %}<td>{{ c.counts|get_item:l.key }} <span class="note">({{ c.pct|get_item:l.key }}%)</span></td>{% endfor %}<td>{{ c.total }}</td><td>{{ c.index }}</td></tr>{% endfor %}
+    <tr class="total"><td class="name">الإجمالي</td>{% for l in levels_meta %}<td>{{ overall.overall.counts|get_item:l.key }} <span class="note">({{ overall.overall.pct|get_item:l.key }}%)</span></td>{% endfor %}<td>{{ overall.overall.total }}</td><td>{{ overall.overall.index }}</td></tr>
+    </tbody></table>
+    <div class="note">الأعداد هي عدد التقييمات (طالب × مادة × شهر).</div>
+
+    {% if with_students %}
+    {% for m in months %}{% for c in m.classes %}
+    <section class="page-break">
+        <h2>الصف: {{ c.name }} — شهر {{ m.month|date:"Y/m" }} — عدد الطلاب: {{ c.students|length }}</h2>
+        <table class="matrix"><thead><tr><th>#</th><th>اسم الطالب</th>{% for s in c.subjects %}<th>{{ s }}</th>{% endfor %}</tr></thead><tbody>
+        {% for st in c.students %}<tr><td>{{ forloop.counter }}</td><td class="name">{{ st.name }}</td>{% for cell in st.cells %}{% if cell %}<td class="lv-{{ cell.0 }}">{{ cell.1 }}</td>{% else %}<td>—</td>{% endif %}{% endfor %}</tr>{% endfor %}
+        </tbody></table>
+    </section>
+    {% endfor %}{% endfor %}
+    {% endif %}
+{% endif %}
+
+    <div class="signs">
+        <div>{% if teacher %}المعلم<span>{{ teacher.full_name }}</span>{% else %}إعداد<span>....................</span>{% endif %}</div>
+        <div>التوقيع والختم<span>....................</span></div>
+        <div>مدير المدرسة<span>{{ info.principal_name|default:"...................." }}</span></div>
+    </div>
+</main>
+</body>
+</html>

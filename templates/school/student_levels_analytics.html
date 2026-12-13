@@ -35,8 +35,9 @@
         <span class="fw-bold"><i class="bi bi-bar-chart-line-fill"></i> تحليلات المستويات
             <small class="text-muted fw-normal">— {{ selected_class.name|default:"كل الصفوف" }} | {{ selected_subject.name|default:"كل المواد" }} | {% if month %}{{ month|date:"Y/m" }}{% else %}كل الأشهر{% endif %}</small>
         </span>
-        <div class="no-print d-flex gap-2">
+        <div class="no-print d-flex flex-wrap gap-2">
             <a href="{% url 'student_levels_analytics_report' %}?section=all&class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" target="_blank" rel="noopener" class="btn btn-success btn-sm no-print"><i class="bi bi-printer"></i> التقرير الشامل</a>
+            <a href="{% url 'student_levels_print_all' %}" target="_blank" rel="noopener" class="btn btn-primary btn-sm no-print"><i class="bi bi-printer-fill"></i> طباعة جميع المستويات</a>
             <a href="{% url 'student_level_list' %}?class_id={{ class_id|default_if_none:'' }}&subject_id={{ subject_id|default_if_none:'' }}&month={{ month_value }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-right"></i> العودة للمستويات</a>
         </div>
     </div>
