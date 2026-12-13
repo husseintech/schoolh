@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بطاقات خروج / دخول الطلاب</title>
+<style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #e9edf2; color: #111; font-family: 'Tajawal', 'Cairo', Tahoma, Arial, sans-serif; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; padding: 12px; font-weight: 700; }
+    .toolbar button, .toolbar a, .toolbar select, .toolbar input { font: inherit; border: 1px solid #c5ceda; border-radius: 8px; padding: 8px 14px; background: #fff; color: #1e3a5f; text-decoration: none; }
+    .toolbar input { width: 80px; }
+    .toolbar button { background: #157347; border-color: #157347; color: #fff; cursor: pointer; }
+    .page { width: 210mm; height: 296mm; margin: 0 auto 16px; padding: 7mm; background: #fff; box-shadow: 0 3px 16px rgba(0,0,0,.12);
+            display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows), 1fr); overflow: hidden; }
+    /* الحد المتقطع هو خط القص */
+    .cell { border: 1px dashed #888; padding: 2mm; min-height: 0; }
+    .card { height: 100%; border: 1.6px solid #1e3a5f; border-radius: 3mm; padding: 1.6mm 3mm; display: flex; flex-direction: column; justify-content: space-between; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 2mm; border-bottom: 1px solid #1e3a5f; padding-bottom: .8mm; }
+    .top img { height: 8mm; max-width: 12mm; object-fit: contain; }
+    .school { font-size: 9.5px; font-weight: 700; }
+    .title { font-size: 12.5px; font-weight: 800; color: #1e3a5f; white-space: nowrap; }
+    .row { display: flex; gap: 3mm; font-size: 12px; font-weight: 700; }
+    .field { display: flex; align-items: flex-end; gap: 1.5mm; flex: 1; white-space: nowrap; }
+    .field i { flex: 1; border-bottom: 1px dotted #444; height: 4.5mm; }
+    .choice { display: flex; justify-content: space-evenly; }
+    .choice span { font-size: 19px; font-weight: 800; padding: 0 7mm; line-height: 1.7; }
+    @media print {
+        body { background: #fff; }
+        .toolbar { display: none; }
+        .page { margin: 0; box-shadow: none; break-after: page; }
+        .page:last-child { break-after: auto; }
+    }
+    @media screen and (max-width: 800px) { .page { zoom: .45; } }
+</style>
+</head>
+<body>
+<div class="toolbar">
+    <label>بطاقات في الورقة
+        <select id="perPage">
+            <option value="8">8 (كبيرة)</option>
+            <option value="10" selected>10 (متوسطة)</option>
+            <option value="12">12 (صغيرة)</option>
+        </select>
+    </label>
+    <label>عدد الأوراق <input type="number" id="pages" value="1" min="1" max="50"></label>
+    <button type="button" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+    <a href="{% url 'student_list' %}">العودة للطلاب</a>
+</div>
+
+<div id="sheets"></div>
+
+<template id="card">
+    <div class="cell">
+        <div class="card">
+            <div class="top">
+                <span class="school">{{ info.name_ar|default:'مدرسة ذكور المنصور الأساسية' }}</span>
+                {% if info.school_logo %}<img src="{{ info.school_logo }}" alt="">{% endif %}
+                <span class="title">بطاقة خروج / دخول</span>
+            </div>
+            <div class="row"><div class="field">اسم الطالب:<i></i></div></div>
+            <div class="row"><div class="field">الصف:<i></i></div><div class="field">التاريخ:<i></i></div></div>
+            <div class="choice"><span>خروج</span><span>دخول</span></div>
+            <div class="row"><div class="field">الساعة:<i></i></div><div class="field">التوقيع:<i></i></div></div>
+        </div>
+    </div>
+</template>
+
+<script>
+(function () {
+    const sheets = document.getElementById('sheets');
+    const card = document.getElementById('card');
+    const perPage = document.getElementById('perPage');
+    const pages = document.getElementById('pages');
+    function build() {
+        const n = +perPage.value;
+        const count = Math.max(1, Math.min(50, parseInt(pages.value, 10) || 1));
+        sheets.textContent = '';
+        for (let p = 0; p < count; p++) {
+            const page = document.createElement('section');
+            page.className = 'page';
+            page.style.setProperty('--rows', n / 2);
+            for (let i = 0; i < n; i++) page.appendChild(card.content.cloneNode(true));
+            sheets.appendChild(page);
+        }
+    }
+    perPage.addEventListener('change', build);
+    pages.addEventListener('input', build);
+    build();
+})();
+</script>
+</body>
+</html>

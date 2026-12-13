@@ -72,6 +72,7 @@ urlpatterns = [
 
     # Students
     path('students/', views.student_list, name='student_list'),
+    path('students/exit-cards/', views.student_exit_cards, name='student_exit_cards'),
     path('students/reorder-manual/', views.reorder_students_manually, name='reorder_students_manually'),
     path('students/add/', views.add_student, name='add_student'),
     path('students/<int:student_id>/edit/', views.edit_student, name='edit_student'),
