@@ -189,7 +189,9 @@
         <p>ملخص سريع للحركة اليومية والحالات التي تحتاج متابعة.</p>
     </div>
     {% if today.attention_total %}
-    <span class="badge bg-warning text-dark">{{ today.attention_total }} تحتاج انتباه</span>
+    <a class="btn btn-warning fw-bold rounded-pill px-3" href="{% url 'attention_report' %}">
+        <i class="bi bi-bell-fill"></i> {{ today.attention_total }} تحتاج انتباه <i class="bi bi-chevron-left"></i>
+    </a>
     {% else %}
     <span class="badge bg-success">الوضع مستقر</span>
     {% endif %}

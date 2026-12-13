@@ -1,0 +1,108 @@
+{% extends 'school/base.html' %}
+{% block title %}ما يحتاج انتباه{% endblock %}
+{% block page_heading %}تقرير ما يحتاج انتباه{% endblock %}
+{% block content %}
+<style>
+    .att-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    .att-summary a { display:block; text-decoration:none; background:#fff; border:1px solid #e3eaf4; border-radius:13px; padding:12px; color:#1f2d3d; }
+    .att-summary strong { display:block; font-size:1.5rem; color:#b45309; }
+    .att-card { background:#fff; border:1px solid #e3eaf4; border-radius:14px; padding:14px; scroll-margin-top:80px; }
+    @media print {
+        .no-print, nav, aside, header, .sidebar, .navbar { display:none !important; }
+        .att-card { border:0; padding:0; }
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="mb-1"><i class="bi bi-bell-fill text-warning"></i> {{ total }} تحتاج انتباه</h4>
+        <div class="text-muted small">بتاريخ {{ today|date:"Y-m-d" }} · التكرار محسوب منذ {{ since|date:"Y-m-d" }} (3 مرات فأكثر)</div>
+    </div>
+    <div class="no-print d-flex gap-2">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button>
+        <a class="btn btn-light btn-sm" href="{% url 'dashboard' %}"><i class="bi bi-arrow-right"></i> لوحة التحكم</a>
+    </div>
+</div>
+
+{% if not total %}
+<div class="alert alert-success">لا توجد حالات تحتاج انتباهاً حالياً.</div>
+{% endif %}
+
+<div class="att-summary mb-3 no-print">
+    <a href="#absence"><strong>{{ counts.repeated_absence }}</strong>تكرار غياب</a>
+    <a href="#lateness"><strong>{{ counts.repeated_lateness }}</strong>تكرار تأخر</a>
+    <a href="#warnings"><strong>{{ counts.warnings }}</strong>إنذارات اليوم</a>
+    <a href="#summons"><strong>{{ counts.summons }}</strong>استدعاءات اليوم</a>
+    <a href="#agenda"><strong>{{ counts.overdue_agenda }}</strong>مهام متأخرة</a>
+</div>
+
+{% if counts.repeated_absence %}
+<div class="att-card mb-3" id="absence">
+    <h5>طلاب تكرر غيابهم ({{ counts.repeated_absence }})</h5>
+    <p class="text-muted small">المقترح: التواصل مع ولي الأمر لمعرفة سبب الغياب ومتابعته.</p>
+    {% if allowed.repeated_absence %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>#</th><th>الطالب</th><th>الصف</th><th>مرات الغياب</th><th>آخر غياب</th></tr></thead>
+        <tbody>{% for r in rows.repeated_absence %}
+            <tr><td>{{ forloop.counter }}</td><td><a href="{% url 'student_detail' r.student.id %}">{{ r.student.full_name }}</a></td><td>{{ r.student.student_class.name|default:"—" }}</td><td><span class="badge bg-danger">{{ r.total }}</span></td><td>{{ r.last_date|date:"Y-m-d" }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="text-muted">ليست لديك صلاحية عرض أسماء هذا القسم.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if counts.repeated_lateness %}
+<div class="att-card mb-3" id="lateness">
+    <h5>طلاب تكرر تأخرهم ({{ counts.repeated_lateness }})</h5>
+    <p class="text-muted small">المقترح: تنبيه الطالب وإبلاغ ولي الأمر بوقت الحضور.</p>
+    {% if allowed.repeated_lateness %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>#</th><th>الطالب</th><th>الصف</th><th>مرات التأخر</th><th>آخر تأخر</th></tr></thead>
+        <tbody>{% for r in rows.repeated_lateness %}
+            <tr><td>{{ forloop.counter }}</td><td><a href="{% url 'student_detail' r.student.id %}">{{ r.student.full_name }}</a></td><td>{{ r.student.student_class.name|default:"—" }}</td><td><span class="badge bg-warning text-dark">{{ r.total }}</span></td><td>{{ r.last_date|date:"Y-m-d" }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="text-muted">ليست لديك صلاحية عرض أسماء هذا القسم.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if counts.warnings %}
+<div class="att-card mb-3" id="warnings">
+    <h5>إنذارات صدرت اليوم ({{ counts.warnings }})</h5>
+    <p class="text-muted small">المقترح: التأكد من تسليم الإنذار ومتابعة الطالب.</p>
+    {% if allowed.warnings %}
+    <ul class="mb-0">{% for w in rows.warnings %}
+        <li><a href="{% url 'student_detail' w.student.id %}">{{ w.student.full_name }}</a> — {{ w.student.student_class.name|default:"—" }}: {{ w.incident_facts|truncatechars:150 }} <span class="text-muted">({{ w.get_delivery_method_display }})</span></li>
+    {% endfor %}</ul>
+    {% else %}<div class="text-muted">ليست لديك صلاحية عرض هذا القسم.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if counts.summons %}
+<div class="att-card mb-3" id="summons">
+    <h5>استدعاءات أولياء أمور اليوم ({{ counts.summons }})</h5>
+    <p class="text-muted small">المقترح: التأكد من وصول الاستدعاء وتحديد موعد المقابلة.</p>
+    {% if allowed.summons %}
+    <ul class="mb-0">{% for s in rows.summons %}
+        <li><a href="{% url 'student_detail' s.student.id %}">{{ s.student.full_name }}</a> — {{ s.student.student_class.name|default:"—" }} (موعد {{ s.summons_date|date:"Y-m-d" }}): {{ s.summons_text|truncatechars:150 }}</li>
+    {% endfor %}</ul>
+    {% else %}<div class="text-muted">ليست لديك صلاحية عرض هذا القسم.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if counts.overdue_agenda %}
+<div class="att-card mb-3" id="agenda">
+    <h5>مهام أجندة متأخرة ({{ counts.overdue_agenda }})</h5>
+    <p class="text-muted small">المقترح: تنفيذ المهمة وإغلاقها، أو تعديل موعدها.</p>
+    {% if allowed.overdue_agenda %}
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>#</th><th>المهمة</th><th>تاريخ التنفيذ</th></tr></thead>
+        <tbody>{% for a in rows.overdue_agenda %}
+            <tr><td>{{ forloop.counter }}</td><td>{{ a.title }}</td><td>{{ a.due_date|date:"Y-m-d" }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    <a class="btn btn-light btn-sm mt-2 no-print" href="{% url 'agenda_list' %}">فتح الأجندة</a>
+    {% else %}<div class="text-muted">تظهر تفاصيل الأجندة لحساب المدير.</div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
