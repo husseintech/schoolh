@@ -858,6 +858,11 @@
         </a>
         {% endif %}
         {% if user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
+        <a href="{% url 'parent_messages_manage' %}" class="nav-link {% if request.resolver_match.url_name == 'parent_messages_manage' %}active{% endif %}">
+            <i class="bi bi-envelope-heart-fill"></i> رسائل الأهل
+        </a>
+        {% endif %}
+        {% if user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
         <a href="{% url 'directorate_report' %}" class="nav-link {% if request.resolver_match.url_name == 'directorate_report' %}active{% endif %}">
             <i class="bi bi-building"></i> تقارير المديرية
         </a>

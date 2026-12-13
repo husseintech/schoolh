@@ -1,4 +1,4 @@
-"""رسائل الأهل في يوم المعلم: مفتوحة من 14/12 إلى 16/12 كل عام، وتُحذف يوم 17/12."""
+"""رسائل الأهل في يوم المعلم: مفتوحة من 14/12 إلى 16/12 كل عام (ومن 13/12 في 2026)، وتُحذف يوم 17/12."""
 import datetime
 import os
 
@@ -32,7 +32,8 @@ def current_date(request=None):
 
 
 def is_open(day):
-    return day.month == 12 and 14 <= day.day <= 16
+    first = 13 if day.year == 2026 else 14  # 2026: فُتح الإرسال مبكراً بطلب من المدير
+    return day.month == 12 and first <= day.day <= 16
 
 
 def purge_expired():

@@ -16,7 +16,7 @@ class ParentMessageTests(TestCase):
     data = {'sender_name': 'أبو محمد', 'body': 'كل عام وأنتم بخير', 'emoji': '🌹'}
 
     def test_closed_outside_window(self):
-        with on(13):
+        with on(12):
             self.assertNotContains(self.client.get(reverse('home')), 'pm-dialog')
             self.client.post(reverse('parent_message_send'), self.data)
         self.assertEqual(ParentMessage.objects.count(), 0)
@@ -65,3 +65,9 @@ class ParentMessageTests(TestCase):
             response = self.client.get(reverse('dashboard'))
             self.assertContains(response, 'id="pm-bar"')
             self.assertContains(response, reverse('parent_messages_manage'))
+
+    def test_window_dates(self):
+        from .parent_messages import is_open
+        for date, expected in [((2026, 12, 13), True), ((2026, 12, 16), True), ((2026, 12, 17), False),
+                               ((2027, 12, 13), False), ((2027, 12, 14), True)]:
+            self.assertEqual(is_open(datetime.date(*date)), expected, date)
