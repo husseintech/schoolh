@@ -15,10 +15,13 @@ from . import support_education_views
 from . import pwa_views
 from . import attention
 from . import directorate_reports
+from . import parent_messages
 
 urlpatterns = [
     path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
     path('', views.home, name='home'),
+    path('parent-messages/send/', parent_messages.send, name='parent_message_send'),
+    path('parent-messages/manage/', parent_messages.manage, name='parent_messages_manage'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('dashboard/', views.dashboard, name='dashboard'),

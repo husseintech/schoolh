@@ -1947,3 +1947,17 @@ class SupportLessonExecution(models.Model):
         ordering = ['-execution_date', '-created_at']
         verbose_name = 'متابعة تنفيذ التعليم المساند'
         verbose_name_plural = 'متابعات تنفيذ التعليم المساند'
+
+
+class ParentMessage(models.Model):
+    """رسالة تهنئة قصيرة من الأهل في يوم المعلم الفلسطيني (تُحذف يوم 17/12)."""
+    sender_name = models.CharField('اسم المرسل', max_length=30)
+    teacher_name = models.CharField('إلى المعلم', max_length=30, blank=True, default='')
+    body = models.CharField('الرسالة', max_length=140)
+    emoji = models.CharField('إيموجي', max_length=8, default='🌹')
+    is_approved = models.BooleanField('معتمدة', default=False)
+    is_test = models.BooleanField('تجريبية', default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']

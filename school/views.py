@@ -611,6 +611,7 @@ def logout_view(request):
 def home(request):
     from datetime import datetime, timedelta
     from .pwa_views import installed_count
+    from . import parent_messages
     announcements = Announcement.objects.filter(is_active=True)[:5]
     lesson_links = LessonLink.objects.filter(is_active=True)[:10]
     now = datetime.now()
@@ -623,6 +624,7 @@ def home(request):
         'now_ago': now_ago,
         'school_info': school_info,
         'app_installed_count': installed_count(),
+        'pm': parent_messages.home_context(request),
     })
 
 
