@@ -3,6 +3,7 @@
 {% block title %}لوحة التحكم{% endblock %}
 {% block page_heading %}لوحة التحكم الرئيسية{% endblock %}
 {% block content %}
+{% if pm %}{% include 'school/_parent_messages_ticker.html' with can_review=True %}{% endif %}
 {% dashboard_today as today %}
 <style>
     .dash-hero {

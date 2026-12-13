@@ -56,3 +56,12 @@ class ParentMessageTests(TestCase):
             response = self.client.get(reverse('dashboard'))
             self.assertContains(response, 'id="pm-bar"')
             self.assertNotContains(response, 'id="pm-write"')
+
+    def test_ticker_on_admin_dashboard(self):
+        user = User.objects.create_user('boss2')
+        Profile.objects.create(user=user, role='admin')
+        self.client.force_login(user)
+        with on(14):
+            response = self.client.get(reverse('dashboard'))
+            self.assertContains(response, 'id="pm-bar"')
+            self.assertContains(response, reverse('parent_messages_manage'))

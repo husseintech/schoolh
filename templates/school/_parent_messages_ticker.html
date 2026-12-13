@@ -18,6 +18,7 @@
   <div class="pm-label">💌 <span>&nbsp;رسائل الأهل</span></div>
   <div class="pm-view" id="pm-view"><div class="pm-track" id="pm-track"></div></div>
   {% if can_write %}<button type="button" class="pm-write" id="pm-write">✍️ اكتب</button>{% endif %}
+  {% if can_review and user.profile.role != 'secretary' %}<a class="pm-write text-decoration-none d-flex align-items-center px-3" href="{% url 'parent_messages_manage' %}">مراجعة</a>{% endif %}
   <button type="button" id="pm-min" aria-label="إخفاء الشريط">✕</button>
 </aside>
 <button type="button" class="pm-fab" id="pm-fab" hidden>💌 رسائل الأهل</button>

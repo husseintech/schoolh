@@ -657,6 +657,7 @@ def dashboard(request):
             'today_lateness': today_lateness,
             'today_absence': today_absence,
             'today_str': today_str,
+            'pm': parent_messages.home_context(request),
             'today_visit_program': today_visit_program,
             'recent_notes': recent_notes,
             'show_quick_actions': profile.role in ('admin', 'vice_principal'),
