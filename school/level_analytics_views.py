@@ -321,6 +321,70 @@ def student_levels_analytics_report(request):
     })
 
 
+def _all_levels(records, with_students=False):
+    """كل شهر على حدة ولكل صف: أعداد المستويات، ومعها اختيارياً مستوى كل طالب في كل مادة."""
+    months = defaultdict(lambda: defaultdict(list))
+    for r in records:
+        class_name = r.student.student_class.name if r.student.student_class else 'بدون صف'
+        months[r.assessment_month][class_name].append(r)
+
+    def summarize(rows):
+        counts = _empty_counts()
+        for r in rows:
+            counts[r.level] += 1
+        return _summarize(counts)
+
+    result = []
+    for month in sorted(months):
+        classes = []
+        for class_name in sorted(months[month], key=arabic_sort_key):
+            rows = months[month][class_name]
+            entry = {'name': class_name, **summarize(rows)}
+            if with_students:
+                subjects, students = set(), {}
+                for r in rows:
+                    subject_name = r.subject.name if r.subject else 'بدون مادة'
+                    subjects.add(subject_name)
+                    student = students.setdefault(r.student_id, {'name': r.student.full_name, 'levels': {}})
+                    student['levels'][subject_name] = (r.level, LEVEL_LABELS[r.level])
+                entry['subjects'] = sorted(subjects, key=arabic_sort_key)
+                entry['students'] = [
+                    {'name': s['name'], 'cells': [s['levels'].get(n) for n in entry['subjects']]}
+                    for s in sorted(students.values(), key=lambda s: arabic_sort_key(s['name']))
+                ]
+            classes.append(entry)
+        result.append({
+            'month': month,
+            'classes': classes,
+            'overall': summarize([r for rows in months[month].values() for r in rows]),
+        })
+    return result
+
+
+@login_required
+def student_levels_print_all(request):
+    """طباعة جميع المستويات لجميع الصفوف وجميع الأشهر، بصرف النظر عن فلاتر الشاشة. قراءة فقط."""
+    scope = _scope(request)
+    if scope is None:
+        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
+        return redirect('dashboard')
+    _classes, _subjects, qs = scope
+    records = _latest_records(qs)
+    with_students = request.GET.get('detail') == 'students'
+    teacher = None
+    if request.user.profile.role == 'teacher':
+        teacher = request.user.teacher_profile
+    return render(request, 'school/student_levels_print_all.html', {
+        'months': _all_levels(records, with_students),
+        'overall': _build_analytics(records, records),
+        'with_students': with_students,
+        'levels_meta': [{'key': k, 'label': LEVEL_LABELS[k], 'color': LEVEL_COLORS[k]} for k in LEVEL_KEYS],
+        'info': SchoolInfo.objects.first(),
+        'teacher': teacher,
+        'today': timezone.localdate(),
+    })
+
+
 def _ai_prompt(ctx):
     data = ctx['data']
     def compact(rows):
