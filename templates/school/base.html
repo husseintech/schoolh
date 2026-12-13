@@ -857,6 +857,11 @@
             <i class="bi bi-bar-chart-fill"></i> التقارير
         </a>
         {% endif %}
+        {% if user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
+        <a href="{% url 'directorate_report' %}" class="nav-link {% if request.resolver_match.url_name == 'directorate_report' %}active{% endif %}">
+            <i class="bi bi-building"></i> تقارير المديرية
+        </a>
+        {% endif %}
         </div>
 
         {% if 'students_view' in user_perms or 'students_add' in user_perms or 'notes_view' in user_perms or 'levels_view' in user_perms or 'discipline_view' in user_perms or 'discipline_add' in user_perms %}

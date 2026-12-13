@@ -14,6 +14,7 @@ from . import kindergarten_visit_views
 from . import support_education_views
 from . import pwa_views
 from . import attention
+from . import directorate_reports
 
 urlpatterns = [
     path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
@@ -215,6 +216,7 @@ urlpatterns = [
 
     # Reports
     path('reports/', views.reports, name='reports'),
+    path('reports/directorate/', directorate_reports.directorate_report, name='directorate_report'),
     path('reports/overview/', views.reports_overview, name='reports_overview'),
     path('reports/class/<int:class_id>/', views.class_report, name='class_report'),
     path('reports/student-levels/', views.student_levels_report, name='student_levels_report'),
