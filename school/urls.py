@@ -13,6 +13,7 @@ from . import lateness_reports
 from . import kindergarten_visit_views
 from . import support_education_views
 from . import pwa_views
+from . import attention
 
 urlpatterns = [
     path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
@@ -20,6 +21,7 @@ urlpatterns = [
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('dashboard/', views.dashboard, name='dashboard'),
+    path('dashboard/attention/', attention.attention_report, name='attention_report'),
     path('support-education/', support_education_views.support_dashboard, name='support_dashboard'),
     path('support-education/attendance/', support_education_views.support_teacher_attendance, name='support_teacher_attendance'),
     path('support-education/admin-attendance/', support_education_views.admin_support_teacher_attendance, name='admin_support_teacher_attendance'),
