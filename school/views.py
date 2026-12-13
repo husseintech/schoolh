@@ -611,6 +611,7 @@ def logout_view(request):
 def home(request):
     from datetime import datetime, timedelta
     from .pwa_views import installed_count
+    from . import parent_messages
     announcements = Announcement.objects.filter(is_active=True)[:5]
     lesson_links = LessonLink.objects.filter(is_active=True)[:10]
     now = datetime.now()
@@ -623,11 +624,13 @@ def home(request):
         'now_ago': now_ago,
         'school_info': school_info,
         'app_installed_count': installed_count(),
+        'pm': parent_messages.home_context(request),
     })
 
 
 @login_required
 def dashboard(request):
+    from . import parent_messages
     profile = request.user.profile
     if profile.role in ('admin', 'vice_principal', 'secretary'):
         students_count = Student.objects.count()
@@ -694,6 +697,7 @@ def dashboard(request):
                 'period_range': range(1, SCHEDULE_PERIODS + 1),
                 'sent_messages': sent_messages,
                 'teacher_notes': teacher_notes,
+                'pm': parent_messages.home_context(request),
             })
         except Teacher.DoesNotExist:
             messages.error(request, 'لا يوجد ملف معلم مرتبط بهذا الحساب')

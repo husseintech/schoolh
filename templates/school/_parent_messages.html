@@ -1,0 +1,44 @@
+<style>
+.pm-hero{margin:16px 0;border-radius:20px;padding:22px 16px;text-align:center;color:#fff;background:linear-gradient(135deg,#0A4733,#12664a);border:2px solid #c99a2e}
+.pm-hero h2{color:#f6e7bd;font-weight:800;margin:0 0 6px}
+.pm-btn{background:#c99a2e;color:#201a08;border:0;border-radius:12px;padding:9px 22px;font-weight:800}
+.pm-dialog{border:0;border-radius:20px;padding:20px;width:min(430px,94vw)}
+.pm-dialog::backdrop{background:#0b1f17aa}
+.pm-dialog input[type=text],.pm-dialog textarea{width:100%;margin-top:10px;border:1px solid #cfd8d2;border-radius:12px;padding:9px}
+.pm-emo{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pm-emo input{position:absolute;opacity:0}
+.pm-emo span{display:block;font-size:24px;background:#eef2ef;border-radius:10px;padding:2px 8px;cursor:pointer}
+.pm-emo input:checked+span{background:#f6e7bd;outline:2px solid #c99a2e}
+.pm-emo input:focus-visible+span{outline:2px solid #0A4733}
+@media print{.pm-hero{display:none}}
+</style>
+<div dir="rtl">
+  {% if pm.preview %}<div class="alert alert-warning text-center">نسخة معاينة — جرّب التواريخ: <a href="?pm_date=13">13/12</a> · <a href="?pm_date=14">14/12</a> · <a href="?pm_date=17">17/12</a></div>{% endif %}
+  <section class="pm-hero">
+    <h2>كل عام ومعلمونا بخير</h2>
+    <p>في يوم المعلم الفلسطيني، شاركوا معلمي أبنائكم كلمة شكر 🌹</p>
+    <button type="button" class="pm-btn" id="pm-open">✍️ أرسل تهنئتك</button>
+    {% if user.is_authenticated and user.profile.role == 'admin' or user.is_authenticated and user.profile.role == 'vice_principal' %}<p class="mb-0 mt-2"><a class="text-white" href="{% url 'parent_messages_manage' %}">مراجعة الرسائل والموافقة عليها</a></p>{% endif %}
+  </section>
+  <dialog class="pm-dialog" id="pm-dialog">
+    <form method="post" action="{% url 'parent_message_send' %}">
+      {% csrf_token %}
+      <h5>أرسل تهنئتك للمعلمين</h5>
+      <input type="text" name="sender_name" maxlength="30" placeholder="اسمك (مثال: أبو محمد)" required>
+      <input type="text" name="teacher_name" maxlength="30" placeholder="إلى المعلم (اختياري)">
+      <textarea name="body" maxlength="140" rows="3" placeholder="اكتب رسالتك القصيرة..." required></textarea>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none">
+      <div class="pm-emo">{% for e in pm.emojis %}<label><input type="radio" name="emoji" value="{{ e }}"{% if forloop.first %} checked{% endif %}><span>{{ e }}</span></label>{% endfor %}</div>
+      <button type="submit" class="pm-btn">إرسال</button>
+      <button type="button" class="btn btn-link" id="pm-close">إلغاء</button>
+    </form>
+  </dialog>
+</div>
+{% include 'school/_parent_messages_ticker.html' with can_write=True %}
+<script>
+(function(){
+  var d=document.getElementById('pm-dialog');
+  document.getElementById('pm-open').onclick=document.getElementById('pm-write').onclick=function(){d.showModal()};
+  document.getElementById('pm-close').onclick=function(){d.close()};
+})();
+</script>

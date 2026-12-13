@@ -1,0 +1,50 @@
+<style>
+.pm-bar{position:fixed;left:0;right:0;bottom:0;z-index:1030;display:flex;align-items:stretch;background:#0A4733;color:#fff;border-top:3px solid #c99a2e;direction:rtl;height:52px}
+.pm-label{background:#c99a2e;color:#201a08;font-weight:800;display:flex;align-items:center;padding:0 12px;white-space:nowrap}
+.pm-view{flex:1;position:relative;overflow:hidden;direction:ltr}
+.pm-track{position:absolute;left:0;top:0;height:100%;display:flex;direction:rtl;white-space:nowrap;align-items:center;will-change:transform}
+.pm-item{margin:0 24px;unicode-bidi:isolate}
+.pm-item b{color:#f6e7bd}
+.pm-bar button{border:0;background:transparent;color:#fff;padding:0 12px;white-space:nowrap}
+.pm-bar .pm-write{background:#fff;color:#0A4733;font-weight:700;border-radius:20px;margin:8px 6px}
+.pm-fab{position:fixed;left:12px;bottom:12px;z-index:1030;border:0;border-radius:30px;background:#0A4733;color:#fff;padding:10px 18px}
+.pm-space{height:60px}
+@media (max-width:520px){.pm-label span{display:none}}
+@media (prefers-reduced-motion:reduce){.pm-view{overflow-x:auto}.pm-track{position:static;width:max-content}}
+@media print{.pm-bar,.pm-fab,.pm-space{display:none}}
+</style>
+<div class="pm-space"></div>
+<aside class="pm-bar" id="pm-bar" aria-label="رسائل الأهل">
+  <div class="pm-label">💌 <span>&nbsp;رسائل الأهل</span></div>
+  <div class="pm-view" id="pm-view"><div class="pm-track" id="pm-track"></div></div>
+  {% if can_write %}<button type="button" class="pm-write" id="pm-write">✍️ اكتب</button>{% endif %}
+  <button type="button" id="pm-min" aria-label="إخفاء الشريط">✕</button>
+</aside>
+<button type="button" class="pm-fab" id="pm-fab" hidden>💌 رسائل الأهل</button>
+{{ pm.items|json_script:"pm-data" }}
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)},items=JSON.parse($('pm-data').textContent),track=$('pm-track'),view=$('pm-view'),anim;
+  if(!items.length)items=[{emoji:'🌷',body:'كل عام ومعلمونا بخير',sender_name:'',teacher_name:''}];
+  items.forEach(function(m){
+    var s=document.createElement('span'),who=document.createElement('b');
+    s.className='pm-item';
+    who.textContent=m.sender_name?' — '+m.sender_name+(m.teacher_name?' إلى '+m.teacher_name:''):'';
+    s.append(m.emoji+' '+m.body,who);track.append(s);
+  });
+  function run(){
+    if(anim)anim.cancel();
+    if(!track.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    var from=-track.offsetWidth,to=view.offsetWidth;
+    anim=track.animate([{transform:'translateX('+from+'px)'},{transform:'translateX('+to+'px)'}],{duration:(to-from)/70*1000,iterations:Infinity});
+  }
+  view.onpointerenter=view.onpointerdown=function(){if(anim)anim.pause()};
+  view.onpointerleave=view.onpointerup=view.onpointercancel=function(){if(anim)anim.play()};
+  function mini(v){$('pm-bar').hidden=v;$('pm-bar').style.display=v?'none':'';$('pm-fab').hidden=!v;if(!v)run();try{sessionStorage.setItem('pmMin',v?'1':'')}catch(e){}}
+  $('pm-min').onclick=function(){mini(true)};
+  $('pm-fab').onclick=function(){mini(false)};
+  run();addEventListener('resize',run);
+  if(document.fonts)document.fonts.ready.then(run);
+  try{if(sessionStorage.getItem('pmMin'))mini(true)}catch(e){}
+})();
+</script>

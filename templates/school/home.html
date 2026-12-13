@@ -4,6 +4,7 @@
 {% block page_heading %}الرئيسية{% endblock %}
 
 {% block content %}
+{% if pm and user.is_authenticated %}{% include 'school/_parent_messages.html' %}{% endif %}
 {% if user.is_authenticated %}
 {% include 'school/_member_home_v2.html' %}
 {% endif %}
