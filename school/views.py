@@ -630,6 +630,7 @@ def home(request):
 
 @login_required
 def dashboard(request):
+    from . import parent_messages
     profile = request.user.profile
     if profile.role in ('admin', 'vice_principal', 'secretary'):
         students_count = Student.objects.count()
@@ -696,6 +697,7 @@ def dashboard(request):
                 'period_range': range(1, SCHEDULE_PERIODS + 1),
                 'sent_messages': sent_messages,
                 'teacher_notes': teacher_notes,
+                'pm': parent_messages.home_context(request),
             })
         except Teacher.DoesNotExist:
             messages.error(request, 'لا يوجد ملف معلم مرتبط بهذا الحساب')

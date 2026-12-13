@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import ParentMessage, Profile
+from .models import ParentMessage, Profile, Teacher
 
 
 def on(day, month=12):
@@ -44,3 +44,15 @@ class ParentMessageTests(TestCase):
         with on(17):
             self.client.get(reverse('home'))
         self.assertEqual(ParentMessage.objects.count(), 0)
+
+    def test_ticker_on_public_and_teacher_pages(self):
+        ParentMessage.objects.create(sender_name='أم يزن', body='شكراً لكم', is_approved=True)
+        with on(14):
+            self.assertContains(self.client.get(reverse('home')), 'id="pm-bar"')
+            user = User.objects.create_user('t2')
+            Profile.objects.create(user=user, role='teacher')
+            Teacher.objects.create(user=user, full_name='معلم')
+            self.client.force_login(user)
+            response = self.client.get(reverse('dashboard'))
+            self.assertContains(response, 'id="pm-bar"')
+            self.assertNotContains(response, 'id="pm-write"')
