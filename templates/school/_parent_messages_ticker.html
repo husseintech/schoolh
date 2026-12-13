@@ -9,7 +9,15 @@
 .pm-bar .pm-write{background:#fff;color:#0A4733;font-weight:700;border-radius:20px;margin:8px 6px}
 .pm-fab{position:fixed;left:12px;bottom:12px;z-index:1030;border:0;border-radius:30px;background:#0A4733;color:#fff;padding:10px 18px}
 .pm-space{height:60px}
-@media (max-width:520px){.pm-label span{display:none}}
+.pm-card{display:none}
+@media (max-width:768px){
+.pm-bar{height:auto;flex-wrap:wrap;align-items:center;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px #0004;padding-bottom:env(safe-area-inset-bottom)}
+.pm-label{flex:1;background:transparent;color:#f6e7bd}
+.pm-view{display:none}
+.pm-card{display:block;width:100%;min-height:104px;max-height:45vh;overflow:auto;margin:0;padding:4px 16px 12px;font-size:17px;line-height:1.7;text-align:center;overflow-wrap:anywhere}
+.pm-card b{display:block;color:#f6e7bd;font-size:14px;margin-top:4px}
+.pm-bar .pm-write{padding-top:4px;padding-bottom:4px}
+}
 @media (prefers-reduced-motion:reduce){.pm-view{overflow-x:auto}.pm-track{position:static;width:max-content}}
 @media print{.pm-bar,.pm-fab,.pm-space{display:none}}
 </style>
@@ -19,9 +27,10 @@
   <div class="pm-view" id="pm-view"><div class="pm-track" id="pm-track"></div></div>
   {% if can_write %}<button type="button" class="pm-write" id="pm-write">✍️ اكتب</button>{% endif %}
   {% if can_review and user.profile.role != 'secretary' %}<a class="pm-write text-decoration-none d-flex align-items-center px-3" href="{% url 'parent_messages_manage' %}">مراجعة</a>{% endif %}
-  <button type="button" id="pm-min" aria-label="إخفاء الشريط">✕</button>
+  <button type="button" id="pm-min" aria-label="إنزال الشريط" style="font-size:18px">▼</button>
+  <div class="pm-card" id="pm-card"></div>
 </aside>
-<button type="button" class="pm-fab" id="pm-fab" hidden>💌 رسائل الأهل</button>
+<button type="button" class="pm-fab" id="pm-fab" hidden>💌 رسائل الأهل ▲</button>
 {{ pm.items|json_script:"pm-data" }}
 <script>
 (function(){
@@ -33,8 +42,28 @@
     who.textContent=m.sender_name?' — '+m.sender_name+(m.teacher_name?' إلى '+m.teacher_name:''):'';
     s.append(m.emoji+' '+m.body,who);track.append(s);
   });
+  var card=$('pm-card'),phone=matchMedia('(max-width:768px)'),n=0,timer,held=false,startY=null;
+  function fit(){var h=$('pm-bar').offsetHeight;if(h)document.querySelector('.pm-space').style.height=(h+8)+'px'}
+  function next(){
+    clearTimeout(timer);
+    if(!held){
+      var m=items[n++%items.length],who=document.createElement('b');
+      who.textContent=m.sender_name?'— '+m.sender_name+(m.teacher_name?' إلى '+m.teacher_name:''):'';
+      card.replaceChildren(m.emoji+' '+m.body,who);
+      if(card.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],400);
+      fit();
+    }
+    timer=setTimeout(next,6000);
+  }
+  card.onpointerdown=function(){held=true};
+  card.onpointerup=card.onpointercancel=function(){held=false};
+  $('pm-bar').addEventListener('touchstart',function(e){startY=e.touches[0].clientY},{passive:true});
+  $('pm-bar').addEventListener('touchend',function(e){if(startY!==null&&card.scrollHeight<=card.clientHeight&&e.changedTouches[0].clientY-startY>40)mini(true);startY=null},{passive:true});
   function run(){
     if(anim)anim.cancel();
+    clearTimeout(timer);
+    fit();
+    if(phone.matches){next();return}
     if(!track.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     var from=-track.offsetWidth,to=view.offsetWidth;
     anim=track.animate([{transform:'translateX('+from+'px)'},{transform:'translateX('+to+'px)'}],{duration:(to-from)/70*1000,iterations:Infinity});
@@ -44,7 +73,7 @@
   function mini(v){$('pm-bar').hidden=v;$('pm-bar').style.display=v?'none':'';$('pm-fab').hidden=!v;if(!v)run();try{sessionStorage.setItem('pmMin',v?'1':'')}catch(e){}}
   $('pm-min').onclick=function(){mini(true)};
   $('pm-fab').onclick=function(){mini(false)};
-  run();addEventListener('resize',run);
+  run();var width=innerWidth;addEventListener('resize',function(){if(innerWidth!==width){width=innerWidth;run()}});
   if(document.fonts)document.fonts.ready.then(run);
   try{if(sessionStorage.getItem('pmMin'))mini(true)}catch(e){}
 })();
