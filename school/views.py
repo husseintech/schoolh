@@ -894,6 +894,15 @@ def student_list(request):
 
 
 @login_required
+def student_exit_cards(request):
+    """بطاقات خروج / دخول فارغة للطباعة، تُعبأ بخط اليد. لا تقرأ بيانات الطلاب ولا تحفظ شيئاً."""
+    if request.user.profile.role not in ('admin', 'teacher'):
+        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
+        return redirect('dashboard')
+    return render(request, 'school/student_exit_cards.html', {'info': SchoolInfo.objects.first()})
+
+
+@login_required
 def edit_student(request, student_id):
     if request.user.profile.role != 'admin':
         messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
