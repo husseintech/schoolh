@@ -84,15 +84,65 @@ class EschoolSyncTests(TestCase):
         self.assertEqual(self.client.post(reverse('eschool_sync'), post).status_code, 302)
         self.assertEqual(StudentAbsence.objects.count(), count)
 
+    def names_payload(self, *roster):
+        return json.dumps({'mode': 'names', 'classes': [{
+            'name': 'الأول الأساسي أ', 'students': [],
+            'roster': [{'name': n, 'national_id': i} for n, i in roster]}]})
+
     def test_national_id_matches_despite_a_different_name(self):
         data = json.loads(self.payload())
-        student = self.student
         entry = data['classes'][0]['students'][0]
-        entry.update(name='اسم مكتوب خطأ', national_id=student.student_id)
-        data['classes'][0]['roster'] = [{'name': entry['name'], 'national_id': student.student_id}]
+        entry.update(name='اسم مكتوب خطأ', national_id=self.student.student_id)
         plan = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)}).context['plan']
         self.assertTrue(plan['rows'][0]['students'][0]['matched'])
-        self.assertEqual(plan['differences'][0]['what'], 'الاسم مكتوب بشكل مختلف')
+
+    def test_after_merge_the_same_read_shows_nothing_new(self):
+        self.client.post(reverse('eschool_sync'), {'payload': self.payload(), 'action': 'merge'})
+        response = self.client.post(reverse('eschool_sync'), {'payload': self.payload()})
+        self.assertEqual(response.context['plan']['totals']['new'], 0)
+        matched = [s for r in response.context['plan']['rows'] for s in r['students'] if s['matched']]
+        self.assertEqual(matched, [])
+        response = self.client.post(reverse('eschool_sync'), {'payload': self.payload(), 'show_all': '1'})
+        self.assertTrue(response.context['plan']['rows'])
+
+    def test_name_fixes_apply_only_what_was_chosen_and_reach_zero(self):
+        self.student.student_id = '400000001'
+        self.student.save()
+        payload = self.names_payload(
+            ('محمد أيمن نعيم رشايدة', '400000001'), ('طالب جديد', '400000002'))
+        url = reverse('eschool_sync')
+        names = self.client.post(url, {'payload': payload}).context['names']
+        self.assertEqual((len(names['name']), len(names['add']), names['total']), (1, 1, 2))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.full_name, 'محمد ايمن نعيم رشايدة')
+
+        names = self.client.post(url, {'payload': payload, 'action': 'apply',
+                                       'fix': ['name:400000001']}).context['names']
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.full_name, 'محمد أيمن نعيم رشايدة')
+        self.assertEqual(names['total'], 1)
+        self.assertFalse(Student.objects.filter(student_id='400000002').exists())
+
+        names = self.client.post(url, {'payload': payload, 'action': 'apply',
+                                       'fix': ['add:400000002']}).context['names']
+        self.assertEqual(names['total'], 0)
+        added = Student.objects.get(student_id='400000002')
+        self.assertEqual(added.student_class, self.cls)
+        self.assertTrue(added.user.check_password('000002'))
+
+    def test_wrong_id_is_fixed_without_changing_the_login(self):
+        payload = self.names_payload((self.student.full_name, '400000009'))
+        username = self.student.user.username
+        self.client.post(reverse('eschool_sync'), {'payload': payload, 'action': 'apply',
+                                                   'fix': ['id:400000009']})
+        self.student.refresh_from_db()
+        self.assertEqual((self.student.student_id, self.student.user.username), ('400000009', username))
+
+    def test_platform_only_students_are_listed_never_deleted(self):
+        payload = self.names_payload(('طالب آخر تماما', '400000002'))
+        names = self.client.post(reverse('eschool_sync'), {'payload': payload}).context['names']
+        self.assertEqual([s.pk for s in names['platform_only']], [self.student.pk])
+        self.assertTrue(Student.objects.filter(pk=self.student.pk).exists())
 
     def test_unknown_student_is_not_imported(self):
         self.client.post(reverse('eschool_sync'), {'payload': self.payload('طالب آخر'), 'action': 'merge'})

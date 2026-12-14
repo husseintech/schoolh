@@ -15,7 +15,7 @@ window.addEventListener('message', (event) => {
     port.onDisconnect.addListener(() => {
       if (!finished) reply({type: 'error', text: 'توقفت الإضافة قبل إكمال القراءة، حاول مرة أخرى.'});
     });
-    port.postMessage({type: 'start'});
+    port.postMessage({type: 'start', mode: msg.mode || ''});
   }
 });
 

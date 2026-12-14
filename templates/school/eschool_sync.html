@@ -6,6 +6,7 @@
     <div class="card-body">
         <div class="d-flex flex-wrap gap-2">
             <button type="button" id="eschool-start" class="btn btn-primary" disabled><i class="bi bi-arrow-repeat"></i> قراءة الغياب من الإيسكول</button>
+            <button type="button" id="eschool-names" class="btn btn-outline-primary" disabled><i class="bi bi-people"></i> مقارنة الأسماء</button>
             <a class="btn btn-outline-secondary" href="{% url 'eschool_extension_download' %}"><i class="bi bi-download"></i> تنزيل إضافة المزامنة</a>
         </div>
         <div id="eschool-status" class="alert alert-info mt-3 mb-0">الإضافة غير مثبتة في هذا المتصفح.</div>
@@ -20,6 +21,7 @@
         </details>
         <form id="eschool-form" method="post">{% csrf_token %}
             <input type="hidden" name="payload" id="eschool-payload">
+            <input type="hidden" name="want" id="eschool-want">
             <label class="form-label mt-3" for="eschool-day">يوم الغياب (اتركه فارغاً لكل الأيام)</label>
             <div class="d-flex flex-wrap gap-2">
                 <input type="date" name="day" id="eschool-day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ only_day|date:'Y-m-d' }}">
@@ -37,10 +39,11 @@
         <form method="post" class="d-print-none d-flex flex-wrap gap-2 mb-3">{% csrf_token %}
             <input type="hidden" name="payload" value="{{ payload }}">
             <input type="date" name="day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ only_day|date:'Y-m-d' }}">
-            <button class="btn btn-outline-primary">عرض هذا اليوم</button>
+            <label class="form-check align-self-center mb-0"><input type="checkbox" class="form-check-input" name="show_all" value="1" {% if show_all %}checked{% endif %}> إظهار المسجل سابقاً</label>
+            <button class="btn btn-outline-primary">تحديث العرض</button>
             {% if only_day %}<button class="btn btn-outline-secondary" onclick="this.form.day.value=''">كل الأيام</button>{% endif %}
         </form>
-        <p>طلاب لهم غياب: <strong>{{ plan.totals.students }}</strong> — أيام الغياب: <strong>{{ plan.totals.days }}</strong>
+        <p>{% if show_all %}طلاب لهم غياب{% else %}طلاب لهم غياب جديد أو بلا مطابقة{% endif %}: <strong>{{ plan.totals.students }}</strong> — أيام الغياب: <strong>{{ plan.totals.days }}</strong>
             — جديدة على المنصة: <strong>{{ plan.totals.new }}</strong> — طلاب بلا مطابقة: <strong>{{ plan.totals.unmatched }}</strong></p>
         {% if plan.problems %}
         <div class="alert alert-warning"><strong>يحتاج مراجعة:</strong>
@@ -55,19 +58,6 @@
                     onclick="return confirm('إدخال أيام الغياب الجديدة إلى المنصة؟')">دمج ({{ plan.totals.new }} يوم)</button>
             <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button>
         </form>
-        {% if not plan.has_roster %}
-        <div class="alert alert-secondary">أرقام الهوية لم تصل. حدّث الإضافة إلى الإصدار 1.2.0.</div>
-        {% elif plan.differences %}
-        <details class="mb-3">
-            <summary>فروقات الأسماء والهويات ({{ plan.differences|length }})</summary>
-            <div class="table-responsive mt-2">
-                <table class="table table-bordered table-sm">
-                    <thead><tr><th>الصف</th><th>الاسم في الإيسكول</th><th>هويته</th><th>الاسم في المنصة</th><th>هويته</th><th>الفرق</th></tr></thead>
-                    <tbody>{% for d in plan.differences %}<tr><td>{{ d.class_name }}</td><td>{{ d.eschool_name }}</td><td>{{ d.eschool_id }}</td><td>{{ d.name|default:'—' }}</td><td>{{ d.national_id|default:'—' }}</td><td>{{ d.what }}</td></tr>{% endfor %}</tbody>
-                </table>
-            </div>
-        </details>
-        {% endif %}
         {% for row in plan.rows %}
         <h6 class="mt-4">{{ row.eschool_name }} ← {{ row.class_name }}</h6>
         <div class="table-responsive">
@@ -85,39 +75,122 @@
             </table>
         </div>
         {% empty %}
-        <p>{% if only_day %}لا يوجد غياب مسجل في الإيسكول لهذا اليوم.{% else %}لا يوجد غياب مسجل في الإيسكول.{% endif %}</p>
+        <p>{% if not show_all %}لا يوجد غياب جديد: كل ما قُرئ من الإيسكول مسجل في المنصة.{% elif only_day %}لا يوجد غياب مسجل في الإيسكول لهذا اليوم.{% else %}لا يوجد غياب مسجل في الإيسكول.{% endif %}</p>
         {% endfor %}
         <p class="small text-muted">* يوم غير مسجل في المنصة بعد. الدمج يضيف الأيام فقط، ولا يحذف شيئاً ولا يرسل إشعارات.</p>
     </div>
 </div>
 {% endif %}
 
+{% if names %}
+<div class="card mt-3">
+    <div class="card-body">
+        <h5>مقارنة الأسماء مع الإيسكول</h5>
+        {% if names.total %}
+        <div class="alert alert-warning">عدد الاختلافات: <strong>{{ names.total }}</strong> (طلاب الإيسكول: {{ names.eschool_total }})</div>
+        {% else %}
+        <div class="alert alert-success">لا يوجد أي اختلاف (طلاب الإيسكول: {{ names.eschool_total }}).</div>
+        {% endif %}
+        {% for p in names.problems %}<div class="alert alert-secondary">{{ p }}</div>{% endfor %}
+
+        <form method="post">{% csrf_token %}
+            <input type="hidden" name="payload" value="{{ payload }}">
+            <input type="hidden" name="want" value="names">
+            <input type="hidden" name="action" value="apply">
+
+            {% if names.name %}
+            <h6 class="mt-4">أسماء مكتوبة بشكل مختلف ({{ names.name|length }})</h6>
+            <div class="table-responsive"><table class="table table-bordered table-sm">
+                <thead><tr><th><input type="checkbox" class="eschool-all" aria-label="تحديد الكل"></th><th>في منصتنا</th><th>في الإيسكول (الجديد)</th><th>الصف</th></tr></thead>
+                <tbody>{% for r in names.name %}<tr><td><input type="checkbox" name="fix" value="name:{{ r.key }}"></td><td>{{ r.student.full_name }}</td><td>{{ r.eschool_name }}</td><td>{{ r.student.student_class.name }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% endif %}
+
+            {% if names.class %}
+            <h6 class="mt-4">في شعبة أو صف مختلف ({{ names.class|length }})</h6>
+            <div class="table-responsive"><table class="table table-bordered table-sm">
+                <thead><tr><th><input type="checkbox" class="eschool-all" aria-label="تحديد الكل"></th><th>الطالب</th><th>صفه في منصتنا</th><th>صفه في الإيسكول</th></tr></thead>
+                <tbody>{% for r in names.class %}<tr><td><input type="checkbox" name="fix" value="class:{{ r.key }}"></td><td>{{ r.eschool_name }}</td><td>{{ r.student.student_class.name|default:'بدون صف' }}</td><td>{{ r.target.name }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% endif %}
+
+            {% if names.id %}
+            <h6 class="mt-4">رقم هوية مختلف ({{ names.id|length }})</h6>
+            <div class="table-responsive"><table class="table table-bordered table-sm">
+                <thead><tr><th><input type="checkbox" class="eschool-all" aria-label="تحديد الكل"></th><th>الطالب</th><th>هويته في منصتنا</th><th>هويته في الإيسكول (الجديد)</th></tr></thead>
+                <tbody>{% for r in names.id %}<tr><td><input type="checkbox" name="fix" value="id:{{ r.key }}"></td><td>{{ r.student.full_name }}</td><td>{{ r.student.student_id }}</td><td>{{ r.eschool_id }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            <p class="small text-muted">تعديل الهوية لا يغيّر اسم المستخدم ولا كلمة مرور الطالب.</p>
+            {% endif %}
+
+            {% if names.add %}
+            <h6 class="mt-4">في الإيسكول وغير موجود عندنا ({{ names.add|length }})</h6>
+            <div class="table-responsive"><table class="table table-bordered table-sm">
+                <thead><tr><th><input type="checkbox" class="eschool-all" aria-label="تحديد الكل"></th><th>الطالب</th><th>رقم الهوية</th><th>سيضاف إلى</th></tr></thead>
+                <tbody>{% for r in names.add %}<tr><td><input type="checkbox" name="fix" value="add:{{ r.key }}"></td><td>{{ r.eschool_name }}</td><td>{{ r.eschool_id }}</td><td>{{ r.target.name }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            <p class="small text-muted">الإضافة تنشئ حساباً للطالب: اسم المستخدم رقم الهوية، وكلمة المرور آخر 6 أرقام منه.</p>
+            {% endif %}
+
+            {% if names.name or names.class or names.id or names.add %}
+            <button class="btn btn-success" onclick="return confirm('تنفيذ التعديلات المحددة على منصتنا؟')">تنفيذ المحدد</button>
+            {% endif %}
+        </form>
+
+        {% if names.platform_only %}
+        <h6 class="mt-4">عندنا وغير موجود في الإيسكول ({{ names.platform_only|length }})</h6>
+        <p class="small text-muted">لا يُحذف أحد من هنا. راجع كل طالب بنفسك.</p>
+        <div class="table-responsive"><table class="table table-bordered table-sm">
+            <thead><tr><th>الطالب</th><th>رقم الهوية</th><th>الصف</th><th></th></tr></thead>
+            <tbody>{% for s in names.platform_only %}<tr><td>{{ s.full_name }}</td><td>{{ s.student_id }}</td><td>{{ s.student_class.name }}</td><td><a href="{% url 'edit_student' s.id %}" target="_blank">فتح</a></td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+
+        {% if names.review %}
+        <h6 class="mt-4">تحتاج مراجعة يدوية ({{ names.review|length }})</h6>
+        <div class="table-responsive"><table class="table table-bordered table-sm">
+            <thead><tr><th>الطالب في الإيسكول</th><th>رقم الهوية</th><th>الصف</th><th>السبب</th></tr></thead>
+            <tbody>{% for r in names.review %}<tr><td>{{ r.eschool_name }}</td><td>{{ r.eschool_id }}</td><td>{{ r.eschool_class }}</td><td>{{ r.why }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
 <script>
+document.querySelectorAll('.eschool-all').forEach((all) => all.addEventListener('change', () => {
+    all.closest('table').querySelectorAll('input[name=fix]').forEach((box) => { box.checked = all.checked; });
+}));
 (function () {
     const button = document.getElementById('eschool-start');
     const status = document.getElementById('eschool-status');
-    const send = (type) => window.postMessage({source: 'schoolhh-page', type}, window.location.origin);
+    const namesButton = document.getElementById('eschool-names');
+    const want = document.getElementById('eschool-want');
+    const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: want.value}, window.location.origin);
     window.addEventListener('message', (event) => {
         const msg = event.data;
         if (event.source !== window || !msg || msg.source !== 'schoolhh-extension') return;
         if (msg.type === 'ready') {
-            button.disabled = false;
+            button.disabled = namesButton.disabled = false;
             status.textContent = 'الإضافة جاهزة. تأكد أنك مسجل الدخول إلى الإيسكول.';
         } else if (msg.type === 'progress') {
             status.textContent = msg.text;
         } else if (msg.type === 'error') {
-            button.disabled = false;
+            button.disabled = namesButton.disabled = false;
             status.textContent = msg.text;
         } else if (msg.type === 'done') {
             document.getElementById('eschool-payload').value = JSON.stringify(msg.data);
             document.getElementById('eschool-form').submit();
         }
     });
-    button.addEventListener('click', () => {
-        button.disabled = true;
+    const read = (mode) => {
+        want.value = mode;
+        button.disabled = namesButton.disabled = true;
         status.textContent = 'جارٍ القراءة من الإيسكول...';
         send('start');
-    });
+    };
+    button.addEventListener('click', () => read(''));
+    namesButton.addEventListener('click', () => read('names'));
     send('ping');
 })();
 </script>

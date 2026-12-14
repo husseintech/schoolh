@@ -13,11 +13,15 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.db import IntegrityError, transaction
+from django.db.models import Max
 
-from .models import Class, Student, StudentAbsence
+from .models import Class, Profile, Student, StudentAbsence
 
 EXTENSION_DIR = Path(__file__).resolve().parent / 'eschool_extension'
 
@@ -87,38 +91,149 @@ def id_key(value):
     return digits.lstrip('0')
 
 
-def compare_names(data, classes, by_id, by_class):
-    """فروقات الأسماء والهويات بين قوائم الإيسكول والمنصة. للعرض فقط."""
-    rows = []
+def squeeze(value):
+    return ' '.join(str(value or '').split())
+
+
+def compare_names(data):
+    """مقارنة قوائم الإيسكول بقوائم المنصة. لا تغير شيئاً."""
+    classes = {}
+    for cls in Class.objects.all():
+        key = class_key(cls.name)
+        if key:
+            classes.setdefault(key, []).append(cls)
+    students = list(Student.objects.select_related('student_class', 'user'))
+    by_id = {id_key(s.student_id): s for s in students if id_key(s.student_id)}
+
+    entries, covered, problems = [], set(), []
     for entry in data['classes']:
-        matches = classes.get(class_key(str(entry.get('name', ''))), [])
+        eschool_class = str(entry.get('name', ''))
+        matches = classes.get(class_key(eschool_class), [])
         school_class = matches[0] if len(matches) == 1 else None
-        for item in entry.get('roster') or []:
-            name = ' '.join(str(item.get('name', '')).split())
-            national_id = str(item.get('national_id', '')).strip()
-            student = by_id.get(id_key(national_id)) if id_key(national_id) else None
-            if student:
-                what = []
-                if ' '.join(student.full_name.split()) != name:
-                    what.append('الاسم مكتوب بشكل مختلف')
-                if school_class and student.student_class_id != school_class.id:
-                    what.append('الصف مختلف')
+        if not entry.get('roster'):
+            problems.append(f'لم تصل قائمة طلاب «{eschool_class}» فلم تُقارن')
+            continue
+        if school_class:
+            covered.add(school_class.id)
+        else:
+            problems.append(f'لم أجد صفاً مطابقاً في المنصة لـ «{eschool_class}»')
+        for item in entry['roster']:
+            entries.append({
+                'eschool_class': eschool_class, 'class': school_class,
+                'name': squeeze(item.get('name')), 'national_id': squeeze(item.get('national_id')),
+                'student': None,
+            })
+
+    claimed = set()
+    # الهوية أولاً في كل الصفوف، ثم الاسم داخل الصف لمن بقي
+    for e in entries:
+        student = by_id.get(id_key(e['national_id'])) if id_key(e['national_id']) else None
+        if student and student.pk not in claimed:
+            e['student'], e['by'] = student, 'id'
+            claimed.add(student.pk)
+    for e in entries:
+        if e['student'] or not e['class']:
+            continue
+        found = [s for s in students if s.pk not in claimed
+                 and s.student_class_id == e['class'].id and name_key(s.full_name) == name_key(e['name'])]
+        if len(found) == 1:
+            e['student'], e['by'] = found[0], 'name'
+            claimed.add(found[0].pk)
+
+    fixes = {'name': [], 'class': [], 'id': [], 'add': [], 'review': []}
+    for e in entries:
+        student, key = e['student'], id_key(e['national_id'])
+        row = {
+            'key': key, 'eschool_name': e['name'], 'eschool_id': e['national_id'],
+            'eschool_class': e['eschool_class'], 'target': e['class'],
+            'student': student,
+        }
+        valid_id = len(e['national_id']) == 9 and bool(key)
+        if student:
+            if e['by'] == 'id':
+                if squeeze(student.full_name) != e['name']:
+                    fixes['name'].append(row)
+                if e['class'] and student.student_class_id != e['class'].id:
+                    fixes['class'].append(row)
             else:
-                found = by_class.get((school_class.id, name_key(name)), []) if school_class else []
-                student = found[0] if len(found) == 1 else None
-                what = ['رقم الهوية مختلف' if student else 'غير موجود في المنصة']
-            if what:
-                rows.append({
-                    'class_name': school_class.name if school_class else str(entry.get('name', '')),
-                    'eschool_name': name, 'eschool_id': national_id,
-                    'name': student.full_name if student else '',
-                    'national_id': student.student_id if student else '',
-                    'what': '، '.join(what),
-                })
-    return rows
+                if squeeze(student.full_name) != e['name']:
+                    fixes['name'].append(row)
+                if id_key(student.student_id) != key:
+                    row['why'] = '' if valid_id else 'رقم الهوية في الإيسكول غير مكتمل'
+                    fixes['id' if valid_id else 'review'].append(row)
+            continue
+        twin = next((s for s in students if name_key(s.full_name) == name_key(e['name'])), None)
+        if not e['class']:
+            row['why'] = 'صفه غير موجود في المنصة'
+        elif not valid_id:
+            row['why'] = 'رقم الهوية في الإيسكول غير مكتمل'
+        elif key in by_id or sum(id_key(x['national_id']) == key for x in entries) > 1:
+            row['why'] = 'رقم الهوية مكرر'
+        elif twin:
+            place = twin.student_class.name if twin.student_class else 'بدون صف'
+            row['why'] = f'يوجد في المنصة طالب بالاسم نفسه في {place} برقم هوية مختلف'
+        elif User.objects.filter(username=e['national_id']).exists():
+            row['why'] = 'اسم المستخدم (رقم الهوية) محجوز لحساب آخر'
+        fixes['review' if row.get('why') else 'add'].append(row)
+
+    platform_only = [s for s in students if s.pk not in claimed and s.student_class_id in covered]
+    uncovered = [c.name for c in Class.objects.all()
+                 if c.id not in covered and c.students.exists()]
+    if uncovered:
+        problems.append('صفوف في المنصة لم تُقارن: ' + '، '.join(uncovered))
+    return {
+        **fixes,
+        'platform_only': platform_only,
+        'problems': problems,
+        'eschool_total': len(entries),
+        'total': sum(len(v) for v in fixes.values()) + len(platform_only),
+    }
 
 
-def build_plan(data, only_day=None):
+@transaction.atomic
+def apply_fixes(comparison, chosen, user):
+    """ينفذ ما اختاره المدير فقط. لا حذف. يرجع قائمة بما تغيّر."""
+    done = []
+    last_order = Student.objects.aggregate(last=Max('display_order'))['last'] or 0
+    for kind in ('name', 'class', 'id', 'add'):
+        for row in comparison[kind]:
+            if f'{kind}:{row["key"]}' not in chosen:
+                continue
+            if kind == 'add':
+                number = row['eschool_id']
+                password = number[-6:]
+                account = User.objects.create_user(username=number, password=password)
+                Profile.objects.update_or_create(user=account, defaults={'role': 'student'})
+                last_order += 1
+                Student.objects.create(
+                    user=account, student_id=number, full_name=row['eschool_name'],
+                    student_class=row['target'], plain_password=password, display_order=last_order)
+                done.append(f'إضافة: {row["eschool_name"]} ({row["target"].name})')
+                continue
+            student = Student.objects.select_related('student_class', 'user').get(pk=row['student'].pk)
+            if kind == 'name':
+                done.append(f'اسم: {student.full_name} ← {row["eschool_name"]}')
+                student.full_name = row['eschool_name']
+                student.save(update_fields=['full_name'])
+                if student.user.first_name:
+                    student.user.first_name = student.full_name
+                    student.user.save(update_fields=['first_name'])
+            elif kind == 'class':
+                old = student.student_class.name if student.student_class else 'بدون صف'
+                done.append(f'صف {student.full_name}: {old} ← {row["target"].name}')
+                student.student_class = row['target']
+                student.save(update_fields=['student_class'])
+            else:
+                if Student.objects.filter(student_id=row['eschool_id']).exists():
+                    continue
+                # اسم المستخدم لا يتغير حتى يبقى دخول الطالب كما هو
+                done.append(f'هوية {student.full_name}: {student.student_id} ← {row["eschool_id"]}')
+                student.student_id = row['eschool_id']
+                student.save(update_fields=['student_id'])
+    return done
+
+
+def build_plan(data, only_day=None, only_new=False):
     classes = {}
     for cls in Class.objects.all():
         key = class_key(cls.name)
@@ -193,7 +308,9 @@ def build_plan(data, only_day=None):
             # عدد الملخص في الإيسكول لا يشمل الغياب بعذر، لذا الخلل هو النقص فقط
             if isinstance(expected, int) and read < expected:
                 problems.append(f'{name}: العدد في الإيسكول {expected} والتواريخ المقروءة {read}')
-            if only_day and not absences:
+            if only_new and student:
+                absences = [a for a in absences if a['new']]
+            if (only_day or only_new) and not absences:
                 continue
             excused = sum(a['excused'] for a in absences)
             students.append({
@@ -214,8 +331,6 @@ def build_plan(data, only_day=None):
     all_students = [s for r in rows for s in r['students']]
     return {
         'rows': rows,
-        'differences': compare_names(data, classes, by_id, by_class),
-        'has_roster': any(entry.get('roster') for entry in data['classes']),
         'problems': problems,
         'to_create': to_create,
         'totals': {
@@ -227,6 +342,28 @@ def build_plan(data, only_day=None):
     }
 
 
+def names_page(request, raw, data):
+    comparison = compare_names(data)
+    if request.POST.get('action') == 'apply':
+        chosen = set(request.POST.getlist('fix'))
+        try:
+            done = apply_fixes(comparison, chosen, request.user)
+        except IntegrityError:
+            messages.error(request, 'تعذر التعديل بسبب تعارض في رقم الهوية أو اسم المستخدم. لم يتغير شيء.')
+        else:
+            if done:
+                from .views import log_action
+                log_action(request.user, 'مطابقة الأسماء مع الإيسكول', '\n'.join(done))
+                messages.success(request, f'تم تنفيذ {len(done)} تعديل')
+            else:
+                messages.error(request, 'لم تختر أي تعديل')
+            comparison = compare_names(data)
+    return render(request, 'school/eschool_sync.html', {
+        'names': comparison, 'payload': raw, 'today': timezone.localdate(),
+    })
+
+
+@never_cache
 @admin_only
 def eschool_sync(request):
     context = {}
@@ -236,10 +373,14 @@ def eschool_sync(request):
         only_day = _parse_day(chosen) if chosen else None
         try:
             data = parse_payload(raw)
+            want_names = request.POST.get('want') == 'names' or data.get('mode') == 'names'
+            if want_names:
+                return names_page(request, raw, data)
             if chosen and only_day is None:
                 messages.error(request, 'التاريخ المختار غير صالح أو في المستقبل')
                 return redirect('eschool_sync')
-            plan = build_plan(data, only_day)
+            show_all = request.POST.get('show_all') == '1'
+            plan = build_plan(data, only_day, only_new=not show_all)
         except (ValueError, AttributeError, TypeError):
             messages.error(request, 'تعذرت قراءة البيانات القادمة من الإضافة')
             return redirect('eschool_sync')
@@ -256,7 +397,7 @@ def eschool_sync(request):
             messages.success(request, f'تم إدخال {added} يوم غياب إلى المنصة')
             return redirect('eschool_sync')
 
-        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day}
+        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all}
     context['today'] = timezone.localdate()
     return render(request, 'school/eschool_sync.html', context)
 

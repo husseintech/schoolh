@@ -18,7 +18,7 @@ function loaded(tabId) {
 
 // تعمل داخل صفحة الإيسكول، لذلك لا تعتمد على أي متغير من خارجها.
 // كل استدعاء قصير: إما قائمة الصفوف (grade = null) أو غياب صف واحد.
-async function readStep(info, grade) {
+async function readStep(info, grade, namesOnly) {
   const load = async (params) => {
     const url = '/index.php?' + new URLSearchParams(params);
     const response = await fetch(url, {credentials: 'same-origin'});
@@ -60,6 +60,11 @@ async function readStep(info, grade) {
       module: 'reports', school_id: info.schoolId, grade_id: grade.id,
       start_date: '', end_date: '', school_year: info.year,
     };
+    if (namesOnly) {
+      // في المقارنة، غياب قائمة الصف يعني تقريراً خاطئاً فنوقف القراءة
+      if (!roster.length) return {error: 'لم أتمكن من قراءة قائمة طلاب الصف.'};
+      return {students, errors, roster};
+    }
     const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
     if (!/تقرير الغياب/.test(summary.body.textContent)) return {error: 'انتهت جلسة الإيسكول أو تغيّرت الصفحة.'};
     const students = [], errors = [];
@@ -102,13 +107,13 @@ async function readStep(info, grade) {
 }
 
 // ينفذ خطوة واحدة في التبويب الخاص بالإضافة، مع محاولة ثانية إن لم تصل نتيجة
-async function runStep(tabId, info, grade) {
+async function runStep(tabId, info, grade, namesOnly) {
   let problem = 'لم تصل نتيجة من صفحة الإيسكول';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await loaded(tabId);
       const [frame] = await chrome.scripting.executeScript({
-        target: {tabId}, func: readStep, args: [info, grade],
+        target: {tabId}, func: readStep, args: [info, grade, namesOnly],
       });
       if (frame && frame.result) return frame.result;
       if (frame && frame.error) problem = frame.error.message || String(frame.error);
@@ -121,17 +126,17 @@ async function runStep(tabId, info, grade) {
   return {error: problem};
 }
 
-async function readAll(say) {
+async function readAll(say, namesOnly) {
   // تبويب خاص بالإضافة حتى لا يقطع تصفّح المدير القراءة
   const tab = await chrome.tabs.create({url: REPORTS, active: false});
   try {
-    const info = await runStep(tab.id, null, null);
+    const info = await runStep(tab.id, null, null, namesOnly);
     if (info.error) throw new Error(info.error);
-    const result = {version: 1, school_year: info.yearText, classes: [], errors: []};
+    const result = {version: 1, mode: namesOnly ? 'names' : 'absence', school_year: info.yearText, classes: [], errors: []};
     for (let i = 0; i < info.grades.length; i++) {
       const grade = info.grades[i];
       say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
-      const step = await runStep(tab.id, info, grade);
+      const step = await runStep(tab.id, info, grade, namesOnly);
       // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
       if (step.error) throw new Error(`${grade.name}: ${step.error}`);
       result.classes.push({name: grade.name, students: step.students, roster: step.roster});
@@ -148,9 +153,10 @@ chrome.runtime.onConnect.addListener((port) => {
   let open = true;
   port.onDisconnect.addListener(() => { open = false; });
   const send = (m) => { if (open) port.postMessage(m); };
-  port.onMessage.addListener(async () => {
+  port.onMessage.addListener(async (message) => {
     try {
-      const data = await readAll((text) => send({type: 'progress', text}));
+      const data = await readAll(
+        (text) => send({type: 'progress', text}), Boolean(message && message.mode === 'names'));
       send({type: 'done', data});
     } catch (e) {
       send({type: 'error', text: 'تعذرت القراءة: ' + e.message});
