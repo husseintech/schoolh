@@ -113,7 +113,7 @@ async function readStep(info, grade, namesOnly, day) {
 }
 
 // ينفذ خطوة واحدة في التبويب الخاص بالإضافة، مع محاولة ثانية إن لم تصل نتيجة
-async function runStep(tabId, info, grade, namesOnly, day) {
+async function runStep(tabId, info, grade, namesOnly, day = '') {
   let problem = 'لم تصل نتيجة من صفحة الإيسكول';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -136,7 +136,7 @@ async function readAll(say, namesOnly, day) {
   // تبويب خاص بالإضافة حتى لا يقطع تصفّح المدير القراءة
   const tab = await chrome.tabs.create({url: REPORTS, active: false});
   try {
-    const info = await runStep(tab.id, null, null, namesOnly);
+    const info = await runStep(tab.id, null, null, namesOnly, day);
     if (info.error) throw new Error(info.error);
     const result = {version: 1, mode: namesOnly ? 'names' : 'absence', school_year: info.yearText, day, classes: [], errors: []};
     for (let i = 0; i < info.grades.length; i++) {
