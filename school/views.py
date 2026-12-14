@@ -3354,7 +3354,7 @@ def reports(request):
     if request.user.profile.role != 'admin':
         messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
         return redirect('dashboard')
-    classes = Class.objects.all().order_by('name')
+    classes = _classes_in_grade_order()
     if request.method == 'POST' and request.POST.get('action') == 'reset_login_counter':
         LoginCounter.reset()
         messages.success(request, 'تم تصفير عداد الدخول')
@@ -3365,9 +3365,17 @@ def reports(request):
         'login_counter': login_counter,
         'total_students': Student.objects.count(),
         'total_teachers': Teacher.objects.count(),
-        'total_classes': classes.count(),
+        'total_classes': len(classes),
         'total_notes': Note.objects.count(),
     })
+
+
+def _classes_in_grade_order():
+    """الصفوف مرتبة حسب المستوى ثم الاسم، مع عدد طلاب كل صف."""
+    return sorted(
+        Class.objects.annotate(student_total=Count('students')),
+        key=lambda c: (c.effective_grade_level or 99, arabic_sort_key(c.name)),
+    )
 
 
 @login_required
@@ -3389,7 +3397,9 @@ def class_report(request, class_id):
         'notes_count': notes.count(),
         'today': today,
         'absent_today_ids': absent_today_ids,
-}
+        'classes': _classes_in_grade_order(),
+        'names_only': request.GET.get('view') == 'names',
+    }
     return render(request, 'school/class_report.html', context)
 
 
