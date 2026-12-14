@@ -177,6 +177,17 @@ def compare_names(data):
         fixes['review' if row.get('why') else 'add'].append(row)
 
     platform_only = [s for s in students if s.pk not in claimed and s.student_class_id in covered]
+    missing_here = fixes['add'] + fixes['review']
+    for student in platform_only:
+        words = normalize(student.full_name).split()
+        # تنبيه قبل الحذف: ربما هو الطالب نفسه باسم وهوية مختلفين
+        student.similar = next((
+            r['eschool_name'] for r in missing_here
+            if words and normalize(r['eschool_name']).split()[:1] == words[:1]
+            and normalize(r['eschool_name']).split()[-1:] == words[-1:]), '')
+        student.records = sum(
+            rel.related_model._default_manager.filter(**{rel.field.name: student}).count()
+            for rel in Student._meta.related_objects)
     uncovered = [c.name for c in Class.objects.all()
                  if c.id not in covered and c.students.exists()]
     if uncovered:
@@ -184,10 +195,56 @@ def compare_names(data):
     return {
         **fixes,
         'platform_only': platform_only,
+        'order': eschool_order(students, entries),
         'problems': problems,
         'eschool_total': len(entries),
         'total': sum(len(v) for v in fixes.values()) + len(platform_only),
     }
+
+
+def eschool_order(students, entries):
+    """ترتيب المنصة كما يصبح لو أخذنا ترتيب الإيسكول. من ليس في الإيسكول يأتي آخر صفه."""
+    current = sorted(students, key=lambda s: (s.display_order or 2147483647, s.full_name, s.pk))
+    by_class = {}
+    for e in entries:
+        by_class.setdefault(e['eschool_class'], []).append(e)
+    ordered, placed = [], set()
+    for rows in by_class.values():
+        for e in rows:
+            if e['student']:
+                ordered.append(e['student'])
+                placed.add(e['student'].pk)
+        class_id = rows[0]['class'].id if rows[0]['class'] else None
+        matched = {e['student'].pk for e in entries if e['student']}
+        for s in current:
+            if class_id and s.student_class_id == class_id and s.pk not in matched:
+                ordered.append(s)
+                placed.add(s.pk)
+    ordered += [s for s in current if s.pk not in placed]
+    changed = [s.pk for s in ordered] != [s.pk for s in current]
+    return {'ids': [s.pk for s in ordered], 'changed': changed}
+
+
+@transaction.atomic
+def apply_order(order):
+    students = Student.objects.in_bulk(order['ids'])
+    for position, pk in enumerate(order['ids'], start=1):
+        students[pk].display_order = position
+    Student.objects.bulk_update(students.values(), ['display_order'], batch_size=200)
+
+
+@transaction.atomic
+def delete_platform_only(comparison, chosen):
+    """يحذف من اختاره المدير، ومن قائمة «غير موجود في الإيسكول» فقط."""
+    done = []
+    for student in comparison['platform_only']:
+        if str(student.pk) not in chosen:
+            continue
+        done.append(f'{student.full_name} ({student.student_id}) - سجلات: {student.records}')
+        account = student.user
+        Student.objects.get(pk=student.pk).delete()
+        account.delete()
+    return done
 
 
 @transaction.atomic
@@ -344,20 +401,32 @@ def build_plan(data, only_day=None, only_new=False):
 
 def names_page(request, raw, data):
     comparison = compare_names(data)
-    if request.POST.get('action') == 'apply':
-        chosen = set(request.POST.getlist('fix'))
-        try:
-            done = apply_fixes(comparison, chosen, request.user)
-        except IntegrityError:
-            messages.error(request, 'تعذر التعديل بسبب تعارض في رقم الهوية أو اسم المستخدم. لم يتغير شيء.')
-        else:
-            if done:
-                from .views import log_action
-                log_action(request.user, 'مطابقة الأسماء مع الإيسكول', '\n'.join(done))
-                messages.success(request, f'تم تنفيذ {len(done)} تعديل')
+    action = request.POST.get('action')
+    done, title = [], ''
+    try:
+        if action == 'apply':
+            title = 'مطابقة الأسماء مع الإيسكول'
+            done = apply_fixes(comparison, set(request.POST.getlist('fix')), request.user)
+        elif action == 'delete':
+            title = 'حذف طلاب غير موجودين في الإيسكول'
+            if request.POST.get('confirm_delete') != '1':
+                messages.error(request, 'لم يُحذف أحد: ضع علامة على مربع تأكيد الحذف أولاً')
             else:
-                messages.error(request, 'لم تختر أي تعديل')
+                done = delete_platform_only(comparison, set(request.POST.getlist('drop')))
+        elif action == 'order' and comparison['order']['changed']:
+            title = 'ترتيب الطلاب حسب الإيسكول'
+            apply_order(comparison['order'])
+            done = [f'ترتيب {len(comparison["order"]["ids"])} طالب']
+    except IntegrityError:
+        messages.error(request, 'تعذر التنفيذ بسبب تعارض في البيانات. لم يتغير شيء.')
+    else:
+        if done:
+            from .views import log_action
+            log_action(request.user, title, '\n'.join(done))
+            messages.success(request, f'تم: {title}' + (f' ({len(done)})' if action != 'order' else ''))
             comparison = compare_names(data)
+        elif action == 'apply':
+            messages.error(request, 'لم تختر أي تعديل')
     return render(request, 'school/eschool_sync.html', {
         'names': comparison, 'payload': raw, 'today': timezone.localdate(),
     })

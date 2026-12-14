@@ -96,7 +96,6 @@
         <form method="post">{% csrf_token %}
             <input type="hidden" name="payload" value="{{ payload }}">
             <input type="hidden" name="want" value="names">
-            <input type="hidden" name="action" value="apply">
 
             {% if names.name %}
             <h6 class="mt-4">أسماء مكتوبة بشكل مختلف ({{ names.name|length }})</h6>
@@ -133,17 +132,35 @@
             {% endif %}
 
             {% if names.name or names.class or names.id or names.add %}
-            <button class="btn btn-success" onclick="return confirm('تنفيذ التعديلات المحددة على منصتنا؟')">تنفيذ المحدد</button>
+            <button class="btn btn-success" name="action" value="apply" onclick="return confirm('تنفيذ التعديلات المحددة على منصتنا؟')">تنفيذ المحدد</button>
             {% endif %}
         </form>
 
         {% if names.platform_only %}
         <h6 class="mt-4">عندنا وغير موجود في الإيسكول ({{ names.platform_only|length }})</h6>
-        <p class="small text-muted">لا يُحذف أحد من هنا. راجع كل طالب بنفسك.</p>
-        <div class="table-responsive"><table class="table table-bordered table-sm">
-            <thead><tr><th>الطالب</th><th>رقم الهوية</th><th>الصف</th><th></th></tr></thead>
-            <tbody>{% for s in names.platform_only %}<tr><td>{{ s.full_name }}</td><td>{{ s.student_id }}</td><td>{{ s.student_class.name }}</td><td><a href="{% url 'edit_student' s.id %}" target="_blank">فتح</a></td></tr>{% endfor %}</tbody>
-        </table></div>
+        <p class="small text-danger">الحذف نهائي، ويمحو حساب الطالب وكل سجلاته (الغياب والملاحظات وغيرها). راجع كل اسم قبل تحديده.</p>
+        <form method="post">{% csrf_token %}
+            <input type="hidden" name="payload" value="{{ payload }}">
+            <input type="hidden" name="want" value="names">
+            <div class="table-responsive"><table class="table table-bordered table-sm">
+                <thead><tr><th>حذف</th><th>الطالب</th><th>رقم الهوية</th><th>الصف</th><th>سجلاته</th><th></th></tr></thead>
+                <tbody>{% for s in names.platform_only %}<tr><td><input type="checkbox" name="drop" value="{{ s.pk }}"></td><td>{{ s.full_name }}{% if s.similar %}<div class="small text-danger">قد يكون هو نفسه: {{ s.similar }}</div>{% endif %}</td><td>{{ s.student_id }}</td><td>{{ s.student_class.name }}</td><td>{{ s.records }}</td><td><a href="{% url 'edit_student' s.id %}" target="_blank">فتح</a></td></tr>{% endfor %}</tbody>
+            </table></div>
+            <label class="form-check mb-2"><input type="checkbox" class="form-check-input" name="confirm_delete" value="1"> راجعت الأسماء المحددة، وأعلم أن الحذف لا يمكن التراجع عنه</label>
+            <button class="btn btn-danger" name="action" value="delete" onclick="return confirm('حذف الطلاب المحددين نهائياً مع كل سجلاتهم؟')">حذف المحدد</button>
+        </form>
+        {% endif %}
+
+        <h6 class="mt-4">ترتيب الأسماء</h6>
+        {% if names.order.changed %}
+        <form method="post">{% csrf_token %}
+            <input type="hidden" name="payload" value="{{ payload }}">
+            <input type="hidden" name="want" value="names">
+            <p class="small text-muted">ترتيب منصتنا يختلف عن الإيسكول. من ليس في الإيسكول يأتي في آخر صفه.</p>
+            <button class="btn btn-outline-primary" name="action" value="order" onclick="return confirm('ترتيب طلاب المنصة كما في الإيسكول؟')">ترتيب الأسماء كما في الإيسكول</button>
+        </form>
+        {% else %}
+        <p class="text-success">الترتيب مطابق للإيسكول.</p>
         {% endif %}
 
         {% if names.review %}

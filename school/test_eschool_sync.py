@@ -144,6 +144,34 @@ class EschoolSyncTests(TestCase):
         self.assertEqual([s.pk for s in names['platform_only']], [self.student.pk])
         self.assertTrue(Student.objects.filter(pk=self.student.pk).exists())
 
+    def test_delete_needs_confirmation_and_only_platform_only_students(self):
+        extra = self.make_student('طالب زائد هنا', '400000007')
+        StudentAbsence.objects.create(student=extra, absence_date=date(2026, 10, 1), created_by=self.admin)
+        payload = self.names_payload((self.student.full_name, self.student.student_id))
+        url = reverse('eschool_sync')
+        names = self.client.post(url, {'payload': payload}).context['names']
+        self.assertEqual([(s.pk, s.records) for s in names['platform_only']], [(extra.pk, 1)])
+        post = {'payload': payload, 'action': 'delete', 'drop': [str(extra.pk), str(self.student.pk)]}
+        self.client.post(url, post)
+        self.assertTrue(Student.objects.filter(pk=extra.pk).exists())
+        self.client.post(url, {**post, 'confirm_delete': '1'})
+        self.assertFalse(Student.objects.filter(pk=extra.pk).exists())
+        self.assertFalse(User.objects.filter(pk=extra.user_id).exists())
+        self.assertTrue(Student.objects.filter(pk=self.student.pk).exists())
+
+    def test_order_follows_eschool_and_extras_go_last(self):
+        second = self.make_student('طالب ثان', '400000002')
+        extra = self.make_student('طالب زائد', '400000007')
+        Student.objects.filter(pk=extra.pk).update(display_order=1)
+        payload = self.names_payload(
+            ('طالب ثان', '400000002'), (self.student.full_name, self.student.student_id))
+        url = reverse('eschool_sync')
+        self.assertTrue(self.client.post(url, {'payload': payload}).context['names']['order']['changed'])
+        names = self.client.post(url, {'payload': payload, 'action': 'order'}).context['names']
+        self.assertFalse(names['order']['changed'])
+        self.assertEqual(list(Student.objects.order_by('display_order').values_list('pk', flat=True)),
+                         [second.pk, self.student.pk, extra.pk])
+
     def test_unknown_student_is_not_imported(self):
         self.client.post(reverse('eschool_sync'), {'payload': self.payload('طالب آخر'), 'action': 'merge'})
         self.assertEqual(StudentAbsence.objects.count(), 0)
