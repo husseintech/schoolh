@@ -1,37 +1,139 @@
 {% extends 'school/base.html' %}
-{% load school_tags %}
-{% block title %}تقرير الصف{% endblock %}
+{% block title %}تقرير {{ class_obj.name }}{% endblock %}
 {% block page_heading %}تقرير الصف: {{ class_obj.name }}{% endblock %}
 {% block content %}
-{% include 'school/includes/report_premium_styles.html' %}
-<div class="report-page">
-<div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center gap-2">
-        <span><i class="bi bi-file-text-fill"></i> تقرير الصف: {{ class_obj.name }}</span>
-        <div class="d-flex gap-2 no-print"><a href="{% url 'reports' %}" class="btn btn-outline-secondary btn-sm">جميع الصفوف</a><button onclick="window.print()" class="btn btn-primary btn-sm"><i class="bi bi-printer"></i> طباعة</button></div>
+<style>
+.cr{max-width:920px;margin:0 auto}
+.cr-tools{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:14px;display:flex;flex-direction:column;gap:12px}
+.cr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cr-classes{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cr-classes a{white-space:nowrap;text-decoration:none;border:1px solid #d7dfe9;border-radius:999px;padding:8px 14px;font-weight:700;font-size:.82rem;color:#34465b;background:#f8fafc}
+.cr-classes a.on{background:#1d4e89;border-color:#1d4e89;color:#fff}
+.cr-seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden}
+.cr-seg button{border:0;background:#fff;color:#34465b;font-weight:700;font-size:.85rem;padding:8px 14px}
+.cr-seg button.on{background:#1d4e89;color:#fff}
+.cr-search{flex:1;min-width:180px;max-width:320px}
+.cr-sheet{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;color:#111827}
+.cr-head{width:100%;border-bottom:2px solid #111827;margin-bottom:8px;font-size:.82rem;font-weight:700;line-height:1.7}
+.cr-head td{width:40%;vertical-align:middle;padding-bottom:8px}.cr-head td:nth-child(2){width:20%;text-align:center}
+.cr-head img{height:58px}
+.cr-head .end{text-align:left}
+.cr-title{text-align:center;font-weight:900;font-size:1.15rem;margin:8px 0}
+.cr-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:.85rem;font-weight:700;margin-bottom:8px}
+.cr-scroll{overflow-x:auto}
+.cr-table{width:100%;border-collapse:collapse;font-size:.88rem}
+.cr-table th,.cr-table td{border:1px solid #64748b;padding:6px 8px;text-align:center;vertical-align:middle}
+.cr-table th{background:#e2e8f0;font-weight:800;white-space:nowrap}
+.cr-table tbody tr:nth-child(even) td{background:#f8fafc}
+.cr-table tbody tr:hover td{background:#eff6ff}
+.cr-table td.name{text-align:right;font-weight:700}
+.cr-table td.name a{color:inherit;text-decoration:none}
+.cr-table .num{width:44px}
+.cr-table .blank{width:10%;display:none}
+.cr.names .cr-table .blank{display:table-cell}
+.cr.names .extra{display:none}
+.cr-sign{display:none}
+@media(max-width:767px){.cr-sheet{padding:10px}.cr-head{font-size:.68rem}.cr-head img{height:40px}.cr-table{font-size:.78rem}.cr-table th,.cr-table td{padding:5px 4px}}
+@media print{
+ @page{size:A4 portrait;margin:8mm 9mm}
+ html,body{background:#fff!important}
+ .sidebar,.sidebar-backdrop,.top-bar,.footer,.no-print,.toast-container{display:none!important}
+ .main-content,.page-content{margin:0!important;padding:0!important;width:100%!important;min-height:0!important}
+ .cr{max-width:none}
+ .cr-sheet{border:0;border-radius:0;padding:0}
+ .cr-head{font-size:9.5pt}.cr-head img{height:17mm}
+ .cr-title{font-size:13pt;margin:2mm 0}
+ .cr-meta{font-size:9.5pt;margin-bottom:2mm}
+ .cr-scroll{overflow:visible}
+ .cr-table{font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .cr-table th,.cr-table td{border:.6pt solid #000;padding:0 2mm;height:5.6mm;line-height:1.25}
+ .cr-table thead{display:table-header-group}
+ .cr-table tr{break-inside:avoid;page-break-inside:avoid}
+ .cr-table tbody tr td{background:#fff!important}
+ .cr-table .num{width:9mm}
+ .cr-table .badge{background:none!important;color:#000!important;border:0;padding:0;font-size:inherit;font-weight:400}
+ .cr-sign{display:flex;justify-content:space-between;margin-top:6mm;font-size:10pt;font-weight:700;break-inside:avoid}
+}
+</style>
+
+<div class="cr{% if names_only %} names{% endif %}" id="classReport">
+    <div class="cr-tools no-print">
+        <nav class="cr-classes" aria-label="التنقل بين الصفوف">
+            {% for c in classes %}<a href="{% url 'class_report' c.id %}" data-class-link {% if c.id == class_obj.id %}class="on" aria-current="page"{% endif %}>{{ c.name }}</a>{% endfor %}
+        </nav>
+        <div class="cr-row">
+            <div class="cr-seg" role="group" aria-label="نوع التقرير">
+                <button type="button" data-view="full" {% if not names_only %}class="on"{% endif %}>التقرير الكامل</button>
+                <button type="button" data-view="names" {% if names_only %}class="on"{% endif %}>كشف أسماء</button>
+            </div>
+            <input type="search" class="form-control cr-search" id="crSearch" placeholder="ابحث عن طالب..." aria-label="ابحث عن طالب">
+            <div class="d-flex gap-2">
+                <a href="{% url 'reports' %}" class="btn btn-outline-secondary"><i class="bi bi-grid"></i> كل التقارير</a>
+                <button type="button" onclick="window.print()" class="btn btn-primary"><i class="bi bi-printer"></i> طباعة</button>
+            </div>
+        </div>
     </div>
-    <div class="card-body">
-        <div class="report-title-box"><h5>تقرير الصف {{ class_obj.name }}</h5><p>بيانات الطلاب والحالة اليومية</p></div>
-        <div class="report-summary"><span class="chip">عدد الطلاب: {{ students.count }}</span></div>
-        <div class="table-responsive">
-            <table class="table table-bordered table-hover">
-                <thead><tr><th>#</th><th>الاسم</th><th>رقم الهوية</th><th>حالة اليوم</th><th>هاتف ولي الأمر</th><th>عدد الملاحظات</th></tr></thead>
+
+    <div class="cr-sheet">
+        <table class="cr-head" width="100%"><tr>
+            <td width="40%">دولة فلسطين<br>وزارة التربية والتعليم<br>مديرية التربية والتعليم / يطا</td>
+            <td width="20%" align="center"><img height="60" src="{% if school_info.school_logo %}{{ school_info.school_logo }}{% else %}/static/images/palestine_logo.png{% endif %}" alt="الشعار"></td>
+            <td width="40%" class="end">{{ school_info.name_ar|default:"مدرسة ذكور المنصور الأساسية" }}{% if school_info.national_number %}<br>الرقم الوطني: {{ school_info.national_number }}{% endif %}</td>
+        </tr></table>
+        <div class="cr-title">كشف طلاب {{ class_obj.name }}</div>
+        <div class="cr-meta">
+            <span>عدد الطلاب: {{ students|length }}</span>
+            <span>مربي الصف: {{ class_obj.guardian.full_name|default:"................" }}</span>
+            <span>التاريخ: {{ today|date:"Y/m/d" }}</span>
+        </div>
+        <div class="cr-scroll">
+            <table class="cr-table">
+                <thead><tr>
+                    <th class="num">#</th><th>اسم الطالب</th>
+                    {% if not word_export or not names_only %}<th class="extra">رقم الهوية</th><th class="extra">حالة اليوم</th><th class="extra">هاتف ولي الأمر</th><th class="extra">الملاحظات</th>{% endif %}
+                    {% if not word_export or names_only %}<th class="blank"></th><th class="blank"></th><th class="blank"></th><th class="blank"></th><th class="blank"></th>{% endif %}
+                </tr></thead>
                 <tbody>
                     {% for s in students %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
-                        <td><a class="fw-bold text-decoration-none" href="{% url 'student_detail' s.id %}">{{ s.full_name }}</a></td>
-                        <td>{{ s.student_id }}</td>
-                        <td>{% if s.id in absent_today_ids %}<span class="badge text-bg-danger">غائب اليوم</span>{% else %}<span class="badge text-bg-success">حاضر</span>{% endif %}</td>
-                        <td>{{ s.parent_phone|default:"-" }}</td>
-                        <td><span class="badge text-bg-light border text-dark">{{ s.notes.count }}</span></td>
+                    <tr data-name="{{ s.full_name }}">
+                        <td class="num">{{ forloop.counter }}</td>
+                        <td class="name"><a href="{% url 'student_detail' s.id %}">{{ s.full_name }}</a></td>
+                        {% if not word_export or not names_only %}
+                        <td class="extra">{{ s.student_id }}</td>
+                        <td class="extra">{% if s.id in absent_today_ids %}<span class="badge text-bg-danger">غائب</span>{% else %}<span class="badge text-bg-success">حاضر</span>{% endif %}</td>
+                        <td class="extra" dir="ltr">{{ s.parent_phone|default:"-" }}</td>
+                        <td class="extra">{{ s.notes.count }}</td>
+                        {% endif %}
+                        {% if not word_export or names_only %}<td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td><td class="blank"></td>{% endif %}
                     </tr>
-                    {% empty %}<tr><td colspan="6" class="text-center text-muted py-5">لا يوجد طلاب في هذا الصف</td></tr>{% endfor %}
+                    {% empty %}<tr><td colspan="11">لا يوجد طلاب في هذا الصف</td></tr>{% endfor %}
                 </tbody>
             </table>
         </div>
+        <div class="cr-sign"><span>توقيع مربي الصف: ....................</span><span>مدير المدرسة: {{ school_info.principal_name|default:"...................." }}</span></div>
     </div>
 </div>
-</div>
-<style>@media print{@page{size:A4 landscape}}</style>
+
+<script>
+(function(){
+  var root=document.getElementById('classReport');
+  var buttons=root.querySelectorAll('[data-view]');
+  buttons.forEach(function(b){b.addEventListener('click',function(){
+    var names=b.dataset.view==='names';
+    root.classList.toggle('names',names);
+    buttons.forEach(function(x){x.classList.toggle('on',x===b)});
+    history.replaceState(null,'',names?'?view=names':location.pathname);
+    root.querySelectorAll('[data-class-link]').forEach(function(a){a.search=names?'?view=names':''});
+  })});
+  if(root.classList.contains('names'))root.querySelectorAll('[data-class-link]').forEach(function(a){a.search='?view=names'});
+  function norm(t){return t.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim()}
+  var rows=root.querySelectorAll('tbody tr[data-name]');
+  var search=document.getElementById('crSearch');
+  function filter(){var q=norm(search.value);rows.forEach(function(r){r.hidden=!!q&&norm(r.dataset.name).indexOf(q)<0})}
+  search.addEventListener('input',filter);
+  window.addEventListener('beforeprint',function(){rows.forEach(function(r){r.hidden=false})});
+  window.addEventListener('afterprint',filter);
+  var on=root.querySelector('.cr-classes a.on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+})();
+</script>
 {% endblock %}
