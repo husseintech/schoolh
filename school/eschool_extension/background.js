@@ -47,8 +47,11 @@ async function readStep(info, grade) {
       const header = (form.body.textContent.match(/السنة الدراسية\s*:\s*(\d{4}-\d{4})/) || [])[1];
       const options = [...years.options];
       const year = options.find((o) => clean(o) === header) || options.find((o) => /\d{4}-\d{4}/.test(o.text));
+      const listYears = form.getElementById('select_year');
+      const listYear = listYears && [...listYears.options].find((o) => clean(o) === clean(year));
       return {
         schoolId: schoolId.value, year: year.value, yearText: clean(year),
+        listYear: listYear ? listYear.value : '',
         grades: [...grades.options].filter((o) => Number(o.value) > 0).map((o) => ({id: o.value, name: clean(o)})),
       };
     }
@@ -60,6 +63,17 @@ async function readStep(info, grade) {
     const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
     if (!/تقرير الغياب/.test(summary.body.textContent)) return {error: 'انتهت جلسة الإيسكول أو تغيّرت الصفحة.'};
     const students = [], errors = [];
+
+    // قائمة طلاب الصف مع أرقام الهوية. تعذرها لا يوقف قراءة الغياب
+    const roster = [];
+    const list = await load({
+      module: 'reports', page: 'studentInClass_PopUpReport',
+      school_id: info.schoolId, grade_id: grade.id, year: info.listYear,
+    });
+    for (const row of rowsUnder(list, 'رقم هوية الطالب') || []) {
+      roster.push({name: clean(row.cells[1]), national_id: clean(row.cells[2])});
+    }
+    if (!roster.length) errors.push(`${grade.name}: لم أتمكن من قراءة أرقام الهوية، وستكون المطابقة بالاسم`);
     for (const row of rowsUnder(summary, 'اسم الطالب') || []) {
       const student = clean(row.cells[1]);
       const count = Number(clean(row.cells[4])); // الملخص يحسب الغياب بغير عذر فقط
@@ -78,9 +92,10 @@ async function readStep(info, grade) {
           reason: clean(r.cells[3]),
         };
       });
-      students.push({name: student, count, absences});
+      const same = roster.filter((s) => s.name === student);
+      students.push({name: student, national_id: same.length === 1 ? same[0].national_id : '', count, absences});
     }
-    return {students, errors};
+    return {students, errors, roster};
   } catch (e) {
     return {error: e.message};
   }
@@ -119,7 +134,7 @@ async function readAll(say) {
       const step = await runStep(tab.id, info, grade);
       // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
       if (step.error) throw new Error(`${grade.name}: ${step.error}`);
-      result.classes.push({name: grade.name, students: step.students});
+      result.classes.push({name: grade.name, students: step.students, roster: step.roster});
       result.errors.push(...step.errors);
     }
     return result;

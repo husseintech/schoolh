@@ -20,6 +20,11 @@
         </details>
         <form id="eschool-form" method="post">{% csrf_token %}
             <input type="hidden" name="payload" id="eschool-payload">
+            <label class="form-label mt-3" for="eschool-day">يوم الغياب (اتركه فارغاً لكل الأيام)</label>
+            <div class="d-flex flex-wrap gap-2">
+                <input type="date" name="day" id="eschool-day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ only_day|date:'Y-m-d' }}">
+                <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('eschool-day').value='{{ today|date:'Y-m-d' }}'">اليوم</button>
+            </div>
         </form>
     </div>
 </div>
@@ -28,6 +33,13 @@
 <div class="card mt-3">
     <div class="card-body">
         <h5>تقرير غياب الطلاب من الإيسكول {{ school_year }}</h5>
+        {% if only_day %}<p class="alert alert-info py-2">غياب يوم <strong dir="ltr">{{ only_day|date:'d/m/Y' }}</strong> فقط</p>{% endif %}
+        <form method="post" class="d-print-none d-flex flex-wrap gap-2 mb-3">{% csrf_token %}
+            <input type="hidden" name="payload" value="{{ payload }}">
+            <input type="date" name="day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ only_day|date:'Y-m-d' }}">
+            <button class="btn btn-outline-primary">عرض هذا اليوم</button>
+            {% if only_day %}<button class="btn btn-outline-secondary" onclick="this.form.day.value=''">كل الأيام</button>{% endif %}
+        </form>
         <p>طلاب لهم غياب: <strong>{{ plan.totals.students }}</strong> — أيام الغياب: <strong>{{ plan.totals.days }}</strong>
             — جديدة على المنصة: <strong>{{ plan.totals.new }}</strong> — طلاب بلا مطابقة: <strong>{{ plan.totals.unmatched }}</strong></p>
         {% if plan.problems %}
@@ -38,10 +50,24 @@
         <form method="post" class="d-print-none mb-3">{% csrf_token %}
             <input type="hidden" name="payload" value="{{ payload }}">
             <input type="hidden" name="action" value="merge">
+            <input type="hidden" name="day" value="{{ only_day|date:'Y-m-d' }}">
             <button class="btn btn-success" {% if not plan.totals.new %}disabled{% endif %}
                     onclick="return confirm('إدخال أيام الغياب الجديدة إلى المنصة؟')">دمج ({{ plan.totals.new }} يوم)</button>
             <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button>
         </form>
+        {% if not plan.has_roster %}
+        <div class="alert alert-secondary">أرقام الهوية لم تصل. حدّث الإضافة إلى الإصدار 1.2.0.</div>
+        {% elif plan.differences %}
+        <details class="mb-3">
+            <summary>فروقات الأسماء والهويات ({{ plan.differences|length }})</summary>
+            <div class="table-responsive mt-2">
+                <table class="table table-bordered table-sm">
+                    <thead><tr><th>الصف</th><th>الاسم في الإيسكول</th><th>هويته</th><th>الاسم في المنصة</th><th>هويته</th><th>الفرق</th></tr></thead>
+                    <tbody>{% for d in plan.differences %}<tr><td>{{ d.class_name }}</td><td>{{ d.eschool_name }}</td><td>{{ d.eschool_id }}</td><td>{{ d.name|default:'—' }}</td><td>{{ d.national_id|default:'—' }}</td><td>{{ d.what }}</td></tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </details>
+        {% endif %}
         {% for row in plan.rows %}
         <h6 class="mt-4">{{ row.eschool_name }} ← {{ row.class_name }}</h6>
         <div class="table-responsive">
@@ -59,7 +85,7 @@
             </table>
         </div>
         {% empty %}
-        <p>لا يوجد غياب مسجل في الإيسكول.</p>
+        <p>{% if only_day %}لا يوجد غياب مسجل في الإيسكول لهذا اليوم.{% else %}لا يوجد غياب مسجل في الإيسكول.{% endif %}</p>
         {% endfor %}
         <p class="small text-muted">* يوم غير مسجل في المنصة بعد. الدمج يضيف الأيام فقط، ولا يحذف شيئاً ولا يرسل إشعارات.</p>
     </div>

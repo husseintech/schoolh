@@ -65,6 +65,35 @@ class EschoolSyncTests(TestCase):
             response = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)})
             self.assertEqual(len(response.context['plan']['problems']), expected)
 
+    def test_single_day_shows_and_merges_only_that_day(self):
+        data = json.loads(self.payload())
+        data['classes'][0]['students'][0]['count'] = 2
+        day = data['classes'][0]['students'][0]['absences'][0]['date']
+        post = {'payload': json.dumps(data), 'day': day}
+        plan = self.client.post(reverse('eschool_sync'), post).context['plan']
+        self.assertEqual(plan['totals']['days'], 1)
+        self.assertEqual(plan['problems'], [])
+        before = set(StudentAbsence.objects.values_list('absence_date', flat=True))
+        self.client.post(reverse('eschool_sync'), {**post, 'action': 'merge'})
+        added = set(StudentAbsence.objects.values_list('absence_date', flat=True)) - before
+        self.assertTrue(added <= {date.fromisoformat(day)})
+
+    def test_bad_day_never_merges_everything(self):
+        count = StudentAbsence.objects.count()
+        post = {'payload': self.payload(), 'day': '2999-01-01', 'action': 'merge'}
+        self.assertEqual(self.client.post(reverse('eschool_sync'), post).status_code, 302)
+        self.assertEqual(StudentAbsence.objects.count(), count)
+
+    def test_national_id_matches_despite_a_different_name(self):
+        data = json.loads(self.payload())
+        student = self.student
+        entry = data['classes'][0]['students'][0]
+        entry.update(name='اسم مكتوب خطأ', national_id=student.student_id)
+        data['classes'][0]['roster'] = [{'name': entry['name'], 'national_id': student.student_id}]
+        plan = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)}).context['plan']
+        self.assertTrue(plan['rows'][0]['students'][0]['matched'])
+        self.assertEqual(plan['differences'][0]['what'], 'الاسم مكتوب بشكل مختلف')
+
     def test_unknown_student_is_not_imported(self):
         self.client.post(reverse('eschool_sync'), {'payload': self.payload('طالب آخر'), 'action': 'merge'})
         self.assertEqual(StudentAbsence.objects.count(), 0)
