@@ -2,69 +2,149 @@
 {% block title %}تقرير الطلاب كثيري الغياب{% endblock %}
 {% block page_heading %}تقرير الطلاب كثيري الغياب{% endblock %}
 {% block content %}
-<div class="card border-0 shadow-sm mb-3 no-print">
-  <div class="card-body">
-    <form method="get" class="row g-3 align-items-end">
-      <div class="col-md-3">
-        <label class="form-label fw-bold">عدد مرات الغياب (أكثر من)</label>
-        <input class="form-control" type="number" min="1" max="100" name="threshold" value="{{ threshold }}">
-      </div>
-      <div class="col-md-3">
-        <label class="form-label fw-bold">من تاريخ</label>
-        <input class="form-control" type="date" name="start" value="{{ start_date|date:'Y-m-d' }}">
-      </div>
-      <div class="col-md-3">
-        <label class="form-label fw-bold">إلى تاريخ</label>
-        <input class="form-control" type="date" name="end" value="{{ end_date|date:'Y-m-d' }}">
-      </div>
-      <div class="col-md-3 d-flex gap-2">
-        <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> تطبيق الفرز</button>
-        <button class="btn btn-success" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button>
-      </div>
-    </form>
-  </div>
-</div>
-<div class="card border-0 shadow-sm">
-  <div class="card-body">
-    <div class="text-center mb-3">
-      <h3 class="fw-bold">تقرير الطلاب كثيري الغياب</h3>
-      <div>العام الدراسي: {{ academic_year }} | الفترة: {{ start_date|date:'Y/m/d' }} — {{ end_date|date:'Y/m/d' }}</div>
-      <div class="mt-2">عدد الطلاب المطابقين: <strong>{{ total_students }}</strong></div>
-    </div>
-    <div class="table-responsive">
-      <table class="table table-bordered align-middle" id="frequentAbsenceTable">
-        <thead class="table-light"><tr><th>الرقم</th><th>اسم الطالب</th><th>الصف</th><th>عدد أيام الغياب</th><th>تفاصيل أيام الغياب</th><th>ولي الأمر</th><th>هاتف ولي الأمر</th></tr></thead>
-        <tbody>
-        {% for row in rows %}
-          <tr>
-            <td>{{ row.number }}</td>
-            <td class="fw-bold">{{ row.student.full_name }}</td>
-            <td>{{ row.class_name }}</td>
-            <td class="text-center fw-bold">{{ row.count }}</td>
-            <td>{% for day in row.days %}{{ day.day }} {{ day.date|date:'Y/m/d' }}{% if not forloop.last %}، {% endif %}{% endfor %}</td>
-            <td>{{ row.student.parent_name|default:'—' }}</td>
-            <td dir="ltr">{{ row.student.parent_phone|default:'—' }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="7" class="text-center py-4">لا يوجد طلاب تجاوز غيابهم {{ threshold }} يومًا خلال الفترة المحددة.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="small text-muted mb-0">هذا التقرير مخصص لمراجعة الغياب وإرسال إشعار مفصل لولي الأمر؛ لا يتم إرسال أي رسالة تلقائيًا من هذه الصفحة.</p>
-  </div>
-</div>
 <style>
-@media print {
-  @page { size: A4 landscape; margin: 10mm; }
-  .no-print, .sidebar, nav, header, footer, .navbar, .sidebar-overlay { display:none!important; }
-  body, main, .container, .container-fluid { background:#fff!important; margin:0!important; padding:0!important; width:100%!important; max-width:none!important; }
-  .card { border:0!important; box-shadow:none!important; }
-  table { width:100%!important; border-collapse:collapse!important; font-size:9pt!important; }
-  th,td { border:1px solid #222!important; padding:4px!important; vertical-align:top!important; }
-  thead { display:table-header-group; }
-  tr { break-inside:avoid; }
-  .small { font-size:8pt!important; }
+.fa{max-width:920px;margin:0 auto}
+.fa-tools{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:14px}
+.fa-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:12px}
+.fa-seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden}
+.fa-seg button{border:0;background:#fff;color:#34465b;font-weight:700;font-size:.85rem;padding:8px 14px}
+.fa-seg button.on{background:#1d4e89;color:#fff}
+.fa-sheet{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;color:#111827}
+.fa-head{width:100%;border-bottom:2px solid #111827;font-size:.82rem;font-weight:700;line-height:1.7}
+.fa-head td{width:40%;vertical-align:middle;padding-bottom:8px}
+.fa-head td.mid{width:20%;text-align:center}
+.fa-head td.end{text-align:left}
+.fa-head img{height:58px}
+.fa-title{text-align:center;font-weight:900;font-size:1.15rem;margin:10px 0 2px}
+.fa-period{text-align:center;font-size:.82rem;color:#475569;margin-bottom:10px}
+.fa-stats{width:100%;border-collapse:collapse;margin-bottom:10px;text-align:center}
+.fa-stats td{width:25%;border:1px solid #cbd5e1;background:#f8fafc;padding:5px;font-size:.75rem}
+.fa-stats b{display:block;font-size:1.1rem;font-weight:900}
+.fa-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.85rem}
+.fa-table th,.fa-table td{border:1px solid #64748b;padding:5px 7px;vertical-align:middle;overflow-wrap:break-word}
+.fa-table th{background:#e2e8f0;font-weight:800;text-align:center}
+.fa-table .group td{background:#1d4e89;color:#fff;font-weight:800;text-align:right}
+.fa-table .group span{float:left;font-weight:700;font-size:.78rem}
+.fa-table .center{text-align:center}
+.fa-table .count{font-weight:900;font-size:1.05rem}
+.fa-name{font-weight:800}
+.fa-name a{color:inherit;text-decoration:none}
+.fa-guardian{font-size:.72rem;color:#475569;margin-top:2px}
+.fa-day{display:inline-block;border:1px solid #cbd5e1;border-radius:5px;padding:0 5px;margin:1px;font-size:.73rem;line-height:1.55;white-space:nowrap}
+.fa .only-short{display:none}
+.fa.short .only-short{display:table-cell}
+.fa.short .only-full{display:none}
+.fa-sign{display:none;width:100%;margin-top:8mm;font-weight:700}
+.fa-note{font-size:.75rem;color:#64748b;margin:10px 0 0}
+@media(max-width:767px){.fa-sheet{padding:8px}.fa-head{font-size:.66rem}.fa-head img{height:40px}.fa-table{font-size:.72rem}.fa-table th,.fa-table td{padding:3px}.fa-day{font-size:.64rem;padding:0 3px}}
+@media print{
+ @page{size:A4 portrait;margin:8mm 9mm}
+ html,body{background:#fff!important}
+ .sidebar,.sidebar-backdrop,.top-bar,.footer,.no-print,.toast-container{display:none!important}
+ .main-content,.page-content{margin:0!important;padding:0!important;width:100%!important;min-height:0!important}
+ .fa{max-width:none}
+ .fa-sheet{border:0;border-radius:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .fa-head{font-size:9.5pt}.fa-head img{height:17mm}
+ .fa-title{font-size:13pt}
+ .fa-table{font-size:9.5pt}
+ .fa-table th,.fa-table td{border:.6pt solid #000;padding:1mm 1.5mm}
+ .fa-table thead{display:table-header-group}
+ .fa-table tr{break-inside:avoid;page-break-inside:avoid}
+ .fa-table .group{break-after:avoid;page-break-after:avoid}
+ .fa-table .group td{background:#e5e7eb!important;color:#000!important}
+ .fa-guardian{font-size:7.5pt;color:#000}
+ .fa-day{font-size:8pt;border-color:#94a3b8}
+ .fa-sign{display:table;break-inside:avoid}
+ .fa-note{display:none}
 }
 </style>
+
+<div class="fa{% if compact %} short{% endif %}" id="faReport">
+  <div class="fa-tools no-print">
+    <form method="get" class="row g-2 align-items-end">
+      {% if compact %}<input type="hidden" name="view" value="short">{% endif %}
+      <div class="col-6 col-md-3"><label class="form-label fw-bold small">الغياب أكثر من (يوم)</label><input class="form-control" type="number" min="1" max="100" name="threshold" value="{{ threshold }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label fw-bold small">من تاريخ</label><input class="form-control" type="date" name="start" value="{{ start_date|date:'Y-m-d' }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label fw-bold small">إلى تاريخ</label><input class="form-control" type="date" name="end" value="{{ end_date|date:'Y-m-d' }}"></div>
+      <div class="col-6 col-md-3"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-funnel"></i> تطبيق الفرز</button></div>
+    </form>
+    <div class="fa-actions">
+      <div class="fa-seg" role="group" aria-label="نوع التقرير">
+        <button type="button" data-view="full" {% if not compact %}class="on"{% endif %}>مع تواريخ الغياب</button>
+        <button type="button" data-view="short" {% if compact %}class="on"{% endif %}>مختصر</button>
+      </div>
+      <button class="btn btn-success" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button>
+    </div>
+  </div>
+
+  <div class="fa-sheet">
+    <table class="fa-head" width="100%"><tr>
+      <td width="40%">دولة فلسطين<br>وزارة التربية والتعليم<br>مديرية التربية والتعليم / يطا</td>
+      <td width="20%" class="mid" align="center"><img height="60" src="{% if school_info.school_logo %}{{ school_info.school_logo }}{% else %}/static/images/palestine_logo.png{% endif %}" alt="الشعار"></td>
+      <td width="40%" class="end">{{ school_info.name_ar|default:"مدرسة ذكور المنصور الأساسية" }}<br>العام الدراسي: {{ academic_year }}</td>
+    </tr></table>
+    <div class="fa-title">تقرير الطلاب كثيري الغياب (أكثر من {{ threshold }} يومًا)</div>
+    <div class="fa-period">الفترة من {{ start_date|date:'Y/m/d' }} إلى {{ end_date|date:'Y/m/d' }} — تاريخ الإصدار {{ today|date:'Y/m/d' }}</div>
+    <table class="fa-stats" width="100%"><tr>
+      <td><b>{{ total_students }}</b>عدد الطلاب</td>
+      <td><b>{{ groups|length }}</b>عدد الصفوف</td>
+      <td><b>{{ total_days }}</b>مجموع أيام الغياب</td>
+      <td><b>{{ max_count }}</b>أعلى غياب لطالب</td>
+    </tr></table>
+
+    <table class="fa-table" id="frequentAbsenceTable" width="100%">
+      <colgroup>
+        <col style="width:6%"><col style="width:31%"><col style="width:7%">
+        {% if not word_export or not compact %}<col class="only-full" style="width:56%">{% endif %}
+        {% if not word_export or compact %}<col class="only-short" style="width:21%"><col class="only-short" style="width:17%"><col class="only-short" style="width:18%">{% endif %}
+      </colgroup>
+      <thead><tr>
+        <th>#</th><th>اسم الطالب</th><th>العدد</th>
+        {% if not word_export or not compact %}<th class="only-full">تواريخ الغياب</th>{% endif %}
+        {% if not word_export or compact %}<th class="only-short">ولي الأمر</th><th class="only-short">الهاتف</th><th class="only-short">ملاحظات</th>{% endif %}
+      </tr></thead>
+      {% for group in groups %}
+      <tbody>
+        <tr class="group"><td colspan="7">{{ group.class_name }}<span>{{ group.rows|length }} طالب</span></td></tr>
+        {% for row in group.rows %}
+        <tr>
+          <td class="center">{{ row.number }}</td>
+          <td>
+            <div class="fa-name"><a href="{% url 'student_detail' row.student.pk %}">{{ row.student.full_name }}</a></div>
+            {% if not word_export or not compact %}<div class="fa-guardian only-full-block">{% if row.student.parent_name %}{{ row.student.parent_name }} {% endif %}<span dir="ltr">{{ row.student.parent_phone|default:'' }}</span></div>{% endif %}
+          </td>
+          <td class="center count">{{ row.count }}</td>
+          {% if not word_export or not compact %}<td class="only-full">{% for day in row.days %}<span class="fa-day">{{ day.day }} {{ day.date|date:'j/n' }}</span> {% endfor %}</td>{% endif %}
+          {% if not word_export or compact %}<td class="only-short">{{ row.student.parent_name|default:'—' }}</td><td class="only-short center" dir="ltr">{{ row.student.parent_phone|default:'—' }}</td><td class="only-short"></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% empty %}
+      <tbody><tr><td colspan="7" class="center py-4">لا يوجد طلاب تجاوز غيابهم {{ threshold }} يومًا خلال الفترة المحددة.</td></tr></tbody>
+      {% endfor %}
+    </table>
+    <table class="fa-sign" width="100%"><tr><td>المرشد التربوي: ....................</td><td style="text-align:left">مدير المدرسة: {{ school_info.principal_name|default:"...................." }}</td></tr></table>
+    <p class="fa-note">لا يتم إرسال أي رسالة تلقائيًا إلى أولياء الأمور من هذه الصفحة.</p>
+  </div>
+</div>
+<style>.fa.short .only-full-block{display:none}.fa.short col.only-short{display:table-column}</style>
+
+<script>
+(function(){
+  var root=document.getElementById('faReport');
+  var buttons=root.querySelectorAll('[data-view]');
+  var form=root.querySelector('form');
+  buttons.forEach(function(b){b.addEventListener('click',function(){
+    var short=b.dataset.view==='short';
+    root.classList.toggle('short',short);
+    buttons.forEach(function(x){x.classList.toggle('on',x===b)});
+    var url=new URL(location.href),hidden=form.querySelector('[name=view]');
+    if(short){
+      url.searchParams.set('view','short');
+      if(!hidden){hidden=document.createElement('input');hidden.type='hidden';hidden.name='view';hidden.value='short';form.appendChild(hidden)}
+    }else{url.searchParams.delete('view');if(hidden)hidden.remove()}
+    history.replaceState(null,'',url);
+  })});
+})();
+</script>
 {% endblock %}

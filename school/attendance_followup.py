@@ -112,8 +112,21 @@ def frequent_absence_report(request):
         )
     )
     weekdays = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
+
+    # الصفوف حسب المستوى، وداخل كل صف الأكثر غيابًا أولًا
+    def report_order(student):
+        class_obj = student.student_class
+        return (
+            (class_obj.effective_grade_level or 99) if class_obj else 100,
+            arabic_sort_key(class_obj.name) if class_obj else (),
+            -student.absence_count,
+            arabic_sort_key(student.full_name),
+            student.pk,
+        )
+
     rows = []
-    for index, student in enumerate(students, start=1):
+    groups = []
+    for index, student in enumerate(sorted(students, key=report_order), start=1):
         absence_days = [
             {
                 "date": item.absence_date,
@@ -121,16 +134,29 @@ def frequent_absence_report(request):
             }
             for item in student.report_absences
         ]
-        rows.append({
+        row = {
             "number": index,
             "student": student,
             "class_name": student.student_class.name if student.student_class else "بدون صف",
             "count": student.absence_count,
             "days": absence_days,
-        })
+        }
+        rows.append(row)
+        if not groups or groups[-1]["class_id"] != student.student_class_id:
+            groups.append({
+                "class_id": student.student_class_id,
+                "class_name": row["class_name"],
+                "rows": [],
+            })
+        groups[-1]["rows"].append(row)
 
     return render(request, "school/frequent_absence_report.html", {
         "rows": rows,
+        "groups": groups,
+        "school_info": SchoolInfo.objects.first(),
+        "max_count": max((row["count"] for row in rows), default=0),
+        "total_days": sum(row["count"] for row in rows),
+        "compact": request.GET.get("view") == "short",
         "threshold": threshold,
         "start_date": year_begin,
         "end_date": year_end,
