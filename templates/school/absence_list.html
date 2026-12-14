@@ -21,6 +21,7 @@
             <div class="col-md-4 d-flex gap-2">
                 <a href="{% url 'absence_report' %}?date={{ absence_date }}" class="btn btn-success"><i class="bi bi-printer"></i> طباعة تقرير الغياب</a>
                 <a href="{% url 'frequent_absence_report' %}" class="btn btn-warning"><i class="bi bi-person-exclamation"></i> الطلاب كثيرو الغياب (+10)</a>
+                {% if request.user.profile.role == 'admin' %}<a href="{% url 'eschool_sync' %}" class="btn btn-primary"><i class="bi bi-arrow-repeat"></i> مزامنة الإيسكول</a>{% endif %}
             </div>
         </form>
     </div>

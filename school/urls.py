@@ -6,6 +6,7 @@ from . import student_assistant_views
 from . import curriculum_assistant_views
 from . import social_committee_views
 from . import attendance_followup
+from . import eschool_sync
 from . import registers_views
 from . import exam_writer_views
 from . import level_analytics_views
@@ -302,6 +303,8 @@ urlpatterns = [
     # Absence
     path('absence/', views.absence_list, name='absence_list'),
     path('absence/report/', views.absence_report, name='absence_report'),
+    path('absence/eschool-sync/', eschool_sync.eschool_sync, name='eschool_sync'),
+    path('absence/eschool-sync/extension.zip', eschool_sync.eschool_extension_download, name='eschool_extension_download'),
     path('absence/frequent/', attendance_followup.frequent_absence_report, name='frequent_absence_report'),
 
     # PWA

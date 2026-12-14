@@ -1,0 +1,98 @@
+{% extends 'school/base.html' %}
+{% block title %}مزامنة غياب الإيسكول{% endblock %}
+{% block page_heading %}مزامنة الغياب من الإيسكول{% endblock %}
+{% block content %}
+<div class="card d-print-none">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="eschool-start" class="btn btn-primary" disabled><i class="bi bi-arrow-repeat"></i> قراءة الغياب من الإيسكول</button>
+            <a class="btn btn-outline-secondary" href="{% url 'eschool_extension_download' %}"><i class="bi bi-download"></i> تنزيل إضافة المزامنة</a>
+        </div>
+        <div id="eschool-status" class="alert alert-info mt-3 mb-0">الإضافة غير مثبتة في هذا المتصفح.</div>
+        <details class="mt-3">
+            <summary>طريقة التثبيت (مرة واحدة على كل حاسوب)</summary>
+            <ol class="mt-2 mb-0">
+                <li>نزّل الإضافة وفك الضغط عنها.</li>
+                <li>افتح في Chrome العنوان <code dir="ltr">chrome://extensions</code> وفعّل «وضع المطوّر».</li>
+                <li>اضغط Load unpacked واختر مجلد <code dir="ltr">schoolhh-eschool-sync</code>.</li>
+                <li>أعد تحميل هذه الصفحة، وسجّل الدخول إلى الإيسكول بحساب المدرسة.</li>
+            </ol>
+        </details>
+        <form id="eschool-form" method="post">{% csrf_token %}
+            <input type="hidden" name="payload" id="eschool-payload">
+        </form>
+    </div>
+</div>
+
+{% if plan %}
+<div class="card mt-3">
+    <div class="card-body">
+        <h5>تقرير غياب الطلاب من الإيسكول {{ school_year }}</h5>
+        <p>طلاب لهم غياب: <strong>{{ plan.totals.students }}</strong> — أيام الغياب: <strong>{{ plan.totals.days }}</strong>
+            — جديدة على المنصة: <strong>{{ plan.totals.new }}</strong> — طلاب بلا مطابقة: <strong>{{ plan.totals.unmatched }}</strong></p>
+        {% if plan.problems %}
+        <div class="alert alert-warning"><strong>يحتاج مراجعة:</strong>
+            <ul class="mb-0">{% for p in plan.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        <form method="post" class="d-print-none mb-3">{% csrf_token %}
+            <input type="hidden" name="payload" value="{{ payload }}">
+            <input type="hidden" name="action" value="merge">
+            <button class="btn btn-success" {% if not plan.totals.new %}disabled{% endif %}
+                    onclick="return confirm('إدخال أيام الغياب الجديدة إلى المنصة؟')">دمج ({{ plan.totals.new }} يوم)</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة التقرير</button>
+        </form>
+        {% for row in plan.rows %}
+        <h6 class="mt-4">{{ row.eschool_name }} ← {{ row.class_name }}</h6>
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm">
+                <thead><tr><th>الطالب</th><th>المجموع</th><th>بعذر</th><th>بغير عذر</th><th>التواريخ</th></tr></thead>
+                <tbody>
+                {% for s in row.students %}
+                    <tr {% if not s.matched %}class="table-warning"{% endif %}>
+                        <td>{{ s.name }}{% if s.problem %}<div class="small text-danger">{{ s.problem }}</div>{% endif %}</td>
+                        <td>{{ s.total }}</td><td>{{ s.excused }}</td><td>{{ s.unexcused }}</td>
+                        <td>{% for a in s.absences %}<span class="d-inline-block me-2" title="{{ a.reason }} {{ a.note }}" dir="ltr">{{ a.date|date:'d/m/Y' }}{% if a.new %} *{% endif %}</span>{% endfor %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% empty %}
+        <p>لا يوجد غياب مسجل في الإيسكول.</p>
+        {% endfor %}
+        <p class="small text-muted">* يوم غير مسجل في المنصة بعد. الدمج يضيف الأيام فقط، ولا يحذف شيئاً ولا يرسل إشعارات.</p>
+    </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+    const button = document.getElementById('eschool-start');
+    const status = document.getElementById('eschool-status');
+    const send = (type) => window.postMessage({source: 'schoolhh-page', type}, window.location.origin);
+    window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (event.source !== window || !msg || msg.source !== 'schoolhh-extension') return;
+        if (msg.type === 'ready') {
+            button.disabled = false;
+            status.textContent = 'الإضافة جاهزة. تأكد أنك مسجل الدخول إلى الإيسكول.';
+        } else if (msg.type === 'progress') {
+            status.textContent = msg.text;
+        } else if (msg.type === 'error') {
+            button.disabled = false;
+            status.textContent = msg.text;
+        } else if (msg.type === 'done') {
+            document.getElementById('eschool-payload').value = JSON.stringify(msg.data);
+            document.getElementById('eschool-form').submit();
+        }
+    });
+    button.addEventListener('click', () => {
+        button.disabled = true;
+        status.textContent = 'جارٍ القراءة من الإيسكول...';
+        send('start');
+    });
+    send('ping');
+})();
+</script>
+{% endblock %}
