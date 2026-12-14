@@ -60,13 +60,6 @@ async function readStep(info, grade, namesOnly) {
       module: 'reports', school_id: info.schoolId, grade_id: grade.id,
       start_date: '', end_date: '', school_year: info.year,
     };
-    if (namesOnly) {
-      // في المقارنة، غياب قائمة الصف يعني تقريراً خاطئاً فنوقف القراءة
-      if (!roster.length) return {error: 'لم أتمكن من قراءة قائمة طلاب الصف.'};
-      return {students, errors, roster};
-    }
-    const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
-    if (!/تقرير الغياب/.test(summary.body.textContent)) return {error: 'انتهت جلسة الإيسكول أو تغيّرت الصفحة.'};
     const students = [], errors = [];
 
     // قائمة طلاب الصف مع أرقام الهوية. تعذرها لا يوقف قراءة الغياب
@@ -79,6 +72,13 @@ async function readStep(info, grade, namesOnly) {
       roster.push({name: clean(row.cells[1]), national_id: clean(row.cells[2])});
     }
     if (!roster.length) errors.push(`${grade.name}: لم أتمكن من قراءة أرقام الهوية، وستكون المطابقة بالاسم`);
+    if (namesOnly) {
+      // في المقارنة، غياب قائمة الصف يعني تقريراً خاطئاً فنوقف القراءة
+      if (!roster.length) return {error: 'لم أتمكن من قراءة قائمة طلاب الصف.'};
+      return {students, errors, roster};
+    }
+    const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
+    if (!/تقرير الغياب/.test(summary.body.textContent)) return {error: 'انتهت جلسة الإيسكول أو تغيّرت الصفحة.'};
     for (const row of rowsUnder(summary, 'اسم الطالب') || []) {
       const student = clean(row.cells[1]);
       const count = Number(clean(row.cells[4])); // الملخص يحسب الغياب بغير عذر فقط
