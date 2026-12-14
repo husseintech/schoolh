@@ -38,10 +38,10 @@
         {% if only_day %}<p class="alert alert-info py-2">غياب يوم <strong dir="ltr">{{ only_day|date:'d/m/Y' }}</strong> فقط</p>{% endif %}
         <form method="post" class="d-print-none d-flex flex-wrap gap-2 mb-3">{% csrf_token %}
             <input type="hidden" name="payload" value="{{ payload }}">
-            <input type="date" name="day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ only_day|date:'Y-m-d' }}">
+            {% if not read_day %}<input type="date" name="day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ only_day|date:'Y-m-d' }}">{% endif %}
             <label class="form-check align-self-center mb-0"><input type="checkbox" class="form-check-input" name="show_all" value="1" {% if show_all %}checked{% endif %}> إظهار المسجل سابقاً</label>
             <button class="btn btn-outline-primary">تحديث العرض</button>
-            {% if only_day %}<button class="btn btn-outline-secondary" onclick="this.form.day.value=''">كل الأيام</button>{% endif %}
+            {% if only_day and not read_day %}<button class="btn btn-outline-secondary" onclick="this.form.day.value=''">كل الأيام</button>{% endif %}
         </form>
         <p>{% if show_all %}طلاب لهم غياب{% else %}طلاب لهم غياب جديد أو بلا مطابقة{% endif %}: <strong>{{ plan.totals.students }}</strong> — أيام الغياب: <strong>{{ plan.totals.days }}</strong>
             — جديدة على المنصة: <strong>{{ plan.totals.new }}</strong> — طلاب بلا مطابقة: <strong>{{ plan.totals.unmatched }}</strong></p>
@@ -183,7 +183,8 @@ document.querySelectorAll('.eschool-all').forEach((all) => all.addEventListener(
     const status = document.getElementById('eschool-status');
     const namesButton = document.getElementById('eschool-names');
     const want = document.getElementById('eschool-want');
-    const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: want.value}, window.location.origin);
+    const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: want.value,
+        day: document.getElementById('eschool-day').value}, window.location.origin);
     window.addEventListener('message', (event) => {
         const msg = event.data;
         if (event.source !== window || !msg || msg.source !== 'schoolhh-extension') return;

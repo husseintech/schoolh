@@ -438,10 +438,12 @@ def eschool_sync(request):
     context = {}
     if request.method == 'POST':
         raw = request.POST.get('payload', '')
-        chosen = request.POST.get('day', '').strip()
-        only_day = _parse_day(chosen) if chosen else None
         try:
             data = parse_payload(raw)
+            # قراءة يوم واحد لا تحوي غيره، فلا يُعرض منها «كل الأيام»
+            read_day = str(data.get('day') or '')
+            chosen = read_day or request.POST.get('day', '').strip()
+            only_day = _parse_day(chosen) if chosen else None
             want_names = request.POST.get('want') == 'names' or data.get('mode') == 'names'
             if want_names:
                 return names_page(request, raw, data)
@@ -466,7 +468,7 @@ def eschool_sync(request):
             messages.success(request, f'تم إدخال {added} يوم غياب إلى المنصة')
             return redirect('eschool_sync')
 
-        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all}
+        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all, 'read_day': read_day}
     context['today'] = timezone.localdate()
     return render(request, 'school/eschool_sync.html', context)
 

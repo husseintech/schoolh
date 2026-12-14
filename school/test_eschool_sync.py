@@ -78,6 +78,12 @@ class EschoolSyncTests(TestCase):
         added = set(StudentAbsence.objects.values_list('absence_date', flat=True)) - before
         self.assertTrue(added <= {date.fromisoformat(day)})
 
+    def test_single_day_read_cannot_be_widened(self):
+        data = json.loads(self.payload())
+        day = data['day'] = data['classes'][0]['students'][0]['absences'][0]['date']
+        context = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data), 'day': ''}).context
+        self.assertEqual(context['only_day'], date.fromisoformat(day))
+
     def test_bad_day_never_merges_everything(self):
         count = StudentAbsence.objects.count()
         post = {'payload': self.payload(), 'day': '2999-01-01', 'action': 'merge'}
