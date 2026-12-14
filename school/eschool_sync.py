@@ -139,7 +139,8 @@ def build_plan(data):
                 })
 
             expected = item.get('count')
-            if isinstance(expected, int) and expected != len(absences):
+            # عدد الملخص في الإيسكول لا يشمل الغياب بعذر، لذا الخلل هو النقص فقط
+            if isinstance(expected, int) and len(absences) < expected:
                 problems.append(f'{name}: العدد في الإيسكول {expected} والتواريخ المقروءة {len(absences)}')
             excused = sum(a['excused'] for a in absences)
             students.append({

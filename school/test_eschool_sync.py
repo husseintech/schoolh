@@ -58,6 +58,13 @@ class EschoolSyncTests(TestCase):
             sorted(StudentAbsence.objects.values_list('absence_date', flat=True)),
             [date(2026, 9, 1), date(2026, 9, 28), date(2026, 10, 5)])
 
+    def test_only_missing_days_are_reported_as_a_problem(self):
+        for count, expected in ((1, 0), (3, 1)):
+            data = json.loads(self.payload())
+            data['classes'][0]['students'][0]['count'] = count
+            response = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)})
+            self.assertEqual(len(response.context['plan']['problems']), expected)
+
     def test_unknown_student_is_not_imported(self):
         self.client.post(reverse('eschool_sync'), {'payload': self.payload('طالب آخر'), 'action': 'merge'})
         self.assertEqual(StudentAbsence.objects.count(), 0)

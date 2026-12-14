@@ -16,11 +16,11 @@ function loaded(tabId) {
   });
 }
 
-// تعمل داخل صفحة الإيسكول، لذلك لا تعتمد على أي متغير من خارجها
-async function collect() {
-  const say = (text) => chrome.runtime.sendMessage({type: 'progress', text});
+// تعمل داخل صفحة الإيسكول، لذلك لا تعتمد على أي متغير من خارجها.
+// كل استدعاء قصير: إما قائمة الصفوف (grade = null) أو غياب صف واحد.
+async function readStep(info, grade) {
   const load = async (params) => {
-    const url = 'index.php?' + new URLSearchParams(params);
+    const url = '/index.php?' + new URLSearchParams(params);
     const response = await fetch(url, {credentials: 'same-origin'});
     if (!response.ok) throw new Error('خطأ من الإيسكول ' + response.status);
     await new Promise((r) => setTimeout(r, 200)); // لا نرهق خادم الوزارة
@@ -38,77 +38,107 @@ async function collect() {
   };
 
   try {
-    const form = await load({module: 'reports', page: 'generateReport'});
-    const schoolId = form.getElementById('school_id');
-    const grades = form.getElementById('absent_report_grade');
-    const years = form.getElementById('absent_report_select_year');
-    if (!schoolId || !grades || !years) return {error: 'سجّل الدخول إلى الإيسكول بحساب المدرسة ثم أعد المحاولة.'};
-
-    const header = (form.body.textContent.match(/السنة الدراسية\s*:\s*(\d{4}-\d{4})/) || [])[1];
-    const options = [...years.options];
-    const year = options.find((o) => clean(o) === header) || options.find((o) => /\d{4}-\d{4}/.test(o.text));
-    const list = [...grades.options].filter((o) => Number(o.value) > 0);
-    const result = {version: 1, school_year: clean(year), classes: [], errors: []};
-
-    for (let i = 0; i < list.length; i++) {
-      const name = clean(list[i]);
-      say(`قراءة ${name} (${i + 1} من ${list.length})...`);
-      const base = {
-        module: 'reports', school_id: schoolId.value, grade_id: list[i].value,
-        start_date: '', end_date: '', school_year: year.value,
+    if (!grade) {
+      const form = await load({module: 'reports', page: 'generateReport'});
+      const schoolId = form.getElementById('school_id');
+      const grades = form.getElementById('absent_report_grade');
+      const years = form.getElementById('absent_report_select_year');
+      if (!schoolId || !grades || !years) return {error: 'سجّل الدخول إلى الإيسكول بحساب المدرسة ثم أعد المحاولة.'};
+      const header = (form.body.textContent.match(/السنة الدراسية\s*:\s*(\d{4}-\d{4})/) || [])[1];
+      const options = [...years.options];
+      const year = options.find((o) => clean(o) === header) || options.find((o) => /\d{4}-\d{4}/.test(o.text));
+      return {
+        schoolId: schoolId.value, year: year.value, yearText: clean(year),
+        grades: [...grades.options].filter((o) => Number(o.value) > 0).map((o) => ({id: o.value, name: clean(o)})),
       };
-      const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
-      if (!/تقرير الغياب/.test(summary.body.textContent)) throw new Error('انتهت جلسة الإيسكول أو تغيّرت الصفحة');
-      const rows = rowsUnder(summary, 'اسم الطالب') || [];
-      const students = [];
-      for (const row of rows) {
-        const student = clean(row.cells[1]);
-        const count = Number(clean(row.cells[4]));
-        const link = row.cells[row.cells.length - 1].innerHTML.replace(/&amp;/g, '&');
-        const id = (link.match(/student_id=(\d+)/) || [])[1]
-          || (link.match(/\d{6,}/g) || []).filter((n) => n !== schoolId.value).pop();
-        if (!id) { result.errors.push(`${name} - ${student}: تعذر فتح تفاصيل الغياب`); continue; }
-        const detail = await load({
-          ...base, page: 'getAbsenceDetail', link: 'absentReport_PopUp', student_id: id, teacher_id: '',
-        });
-        const absences = (rowsUnder(detail, 'تاريخ الغياب') || []).map((r) => {
-          const m = clean(r.cells[1]).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-          return {
-            date: m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : clean(r.cells[1]),
-            note: clean(r.cells[2]),
-            reason: clean(r.cells[3]),
-          };
-        });
-        students.push({name: student, count, absences});
-      }
-      result.classes.push({name, students});
     }
-    return {data: result};
+
+    const base = {
+      module: 'reports', school_id: info.schoolId, grade_id: grade.id,
+      start_date: '', end_date: '', school_year: info.year,
+    };
+    const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
+    if (!/تقرير الغياب/.test(summary.body.textContent)) return {error: 'انتهت جلسة الإيسكول أو تغيّرت الصفحة.'};
+    const students = [], errors = [];
+    for (const row of rowsUnder(summary, 'اسم الطالب') || []) {
+      const student = clean(row.cells[1]);
+      const count = Number(clean(row.cells[4])); // الملخص يحسب الغياب بغير عذر فقط
+      const link = row.cells[row.cells.length - 1].innerHTML.replace(/&amp;/g, '&');
+      const id = (link.match(/student_id=(\d+)/) || [])[1]
+        || (link.match(/\d{6,}/g) || []).filter((n) => n !== info.schoolId).pop();
+      if (!id) { errors.push(`${grade.name} - ${student}: تعذر فتح تفاصيل الغياب`); continue; }
+      const detail = await load({
+        ...base, page: 'getAbsenceDetail', link: 'absentReport_PopUp', student_id: id, teacher_id: '',
+      });
+      const absences = (rowsUnder(detail, 'تاريخ الغياب') || []).map((r) => {
+        const m = clean(r.cells[1]).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        return {
+          date: m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : clean(r.cells[1]),
+          note: clean(r.cells[2]),
+          reason: clean(r.cells[3]),
+        };
+      });
+      students.push({name: student, count, absences});
+    }
+    return {students, errors};
   } catch (e) {
-    return {error: 'تعذرت القراءة: ' + e.message};
+    return {error: e.message};
+  }
+}
+
+// ينفذ خطوة واحدة في التبويب الخاص بالإضافة، مع محاولة ثانية إن لم تصل نتيجة
+async function runStep(tabId, info, grade) {
+  let problem = 'لم تصل نتيجة من صفحة الإيسكول';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await loaded(tabId);
+      const [frame] = await chrome.scripting.executeScript({
+        target: {tabId}, func: readStep, args: [info, grade],
+      });
+      if (frame && frame.result) return frame.result;
+      if (frame && frame.error) problem = frame.error.message || String(frame.error);
+    } catch (e) {
+      problem = e.message;
+    }
+    await chrome.tabs.update(tabId, {url: REPORTS});
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return {error: problem};
+}
+
+async function readAll(say) {
+  // تبويب خاص بالإضافة حتى لا يقطع تصفّح المدير القراءة
+  const tab = await chrome.tabs.create({url: REPORTS, active: false});
+  try {
+    const info = await runStep(tab.id, null, null);
+    if (info.error) throw new Error(info.error);
+    const result = {version: 1, school_year: info.yearText, classes: [], errors: []};
+    for (let i = 0; i < info.grades.length; i++) {
+      const grade = info.grades[i];
+      say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
+      const step = await runStep(tab.id, info, grade);
+      // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
+      if (step.error) throw new Error(`${grade.name}: ${step.error}`);
+      result.classes.push({name: grade.name, students: step.students});
+      result.errors.push(...step.errors);
+    }
+    return result;
+  } finally {
+    chrome.tabs.remove(tab.id).catch(() => {});
   }
 }
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'sync') return;
+  let open = true;
+  port.onDisconnect.addListener(() => { open = false; });
+  const send = (m) => { if (open) port.postMessage(m); };
   port.onMessage.addListener(async () => {
-    let tab, created = false;
-    const relay = (m) => { if (m.type === 'progress') port.postMessage(m); };
     try {
-      [tab] = await chrome.tabs.query({url: ORIGIN + '*'});
-      if (!tab) {
-        tab = await chrome.tabs.create({url: REPORTS, active: false});
-        created = true;
-      }
-      await loaded(tab.id);
-      chrome.runtime.onMessage.addListener(relay);
-      const [{result}] = await chrome.scripting.executeScript({target: {tabId: tab.id}, func: collect});
-      port.postMessage(result.error ? {type: 'error', text: result.error} : {type: 'done', data: result.data});
+      const data = await readAll((text) => send({type: 'progress', text}));
+      send({type: 'done', data});
     } catch (e) {
-      port.postMessage({type: 'error', text: 'تعذرت القراءة: ' + e.message});
-    } finally {
-      chrome.runtime.onMessage.removeListener(relay);
-      if (created && tab) chrome.tabs.remove(tab.id).catch(() => {});
+      send({type: 'error', text: 'تعذرت القراءة: ' + e.message});
     }
   });
 });
