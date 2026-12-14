@@ -23,7 +23,6 @@ async function readStep(info, grade, namesOnly) {
     const url = '/index.php?' + new URLSearchParams(params);
     const response = await fetch(url, {credentials: 'same-origin'});
     if (!response.ok) throw new Error('خطأ من الإيسكول ' + response.status);
-    await new Promise((r) => setTimeout(r, 200)); // لا نرهق خادم الوزارة
     return new DOMParser().parseFromString(await response.text(), 'text/html');
   };
   const clean = (node) => (node ? node.textContent : '').replace(/\s+/g, ' ').trim();
@@ -79,13 +78,13 @@ async function readStep(info, grade, namesOnly) {
     }
     const summary = await load({...base, page: 'absentReport_PopUp', student_id: '0'});
     if (!/تقرير الغياب/.test(summary.body.textContent)) return {error: 'انتهت جلسة الإيسكول أو تغيّرت الصفحة.'};
-    for (const row of rowsUnder(summary, 'اسم الطالب') || []) {
+    const readStudent = async (row) => {
       const student = clean(row.cells[1]);
       const count = Number(clean(row.cells[4])); // الملخص يحسب الغياب بغير عذر فقط
       const link = row.cells[row.cells.length - 1].innerHTML.replace(/&amp;/g, '&');
       const id = (link.match(/student_id=(\d+)/) || [])[1]
         || (link.match(/\d{6,}/g) || []).filter((n) => n !== info.schoolId).pop();
-      if (!id) { errors.push(`${grade.name} - ${student}: تعذر فتح تفاصيل الغياب`); continue; }
+      if (!id) { errors.push(`${grade.name} - ${student}: تعذر فتح تفاصيل الغياب`); return null; }
       const detail = await load({
         ...base, page: 'getAbsenceDetail', link: 'absentReport_PopUp', student_id: id, teacher_id: '',
       });
@@ -98,7 +97,13 @@ async function readStep(info, grade, namesOnly) {
         };
       });
       const same = roster.filter((s) => s.name === student);
-      students.push({name: student, national_id: same.length === 1 ? same[0].national_id : '', count, absences});
+      return {name: student, national_id: same.length === 1 ? same[0].national_id : '', count, absences};
+    };
+    // أربعة طلاب معاً: أسرع من واحد واحد دون إرهاق خادم الوزارة
+    const rows = rowsUnder(summary, 'اسم الطالب') || [];
+    for (let i = 0; i < rows.length; i += 4) {
+      const group = await Promise.all(rows.slice(i, i + 4).map(readStudent));
+      students.push(...group.filter(Boolean));
     }
     return {students, errors, roster};
   } catch (e) {
