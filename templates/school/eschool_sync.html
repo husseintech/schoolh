@@ -53,8 +53,8 @@
             <table class="table table-bordered table-sm">
                 <thead><tr><th>الصف</th><th>الحالة</th><th>الغائبون</th></tr></thead>
                 <tbody>
-                {% for r in plan.status.entered %}<tr class="table-success"><td>{{ r.name }}</td><td>مسجل ({{ r.students|length }})</td><td>{{ r.students|join:'، ' }}</td></tr>{% endfor %}
-                {% for r in plan.status.missing %}<tr><td>{{ r.name }}</td><td>غير مسجل</td><td>—</td></tr>{% endfor %}
+                {% for r in plan.status.entered %}<tr class="table-success"><td>{{ r.name }}{% if r.guardian %}<div class="small text-muted">{{ r.guardian }}</div>{% endif %}</td><td>مسجل ({{ r.students|length }})</td><td>{{ r.students|join:'، ' }}</td></tr>{% endfor %}
+                {% for r in plan.status.missing %}<tr><td>{{ r.name }}{% if r.guardian %}<div class="small text-muted">{{ r.guardian }}</div>{% endif %}</td><td>غير مسجل</td><td>—</td></tr>{% endfor %}
                 </tbody>
             </table>
             <p class="small text-muted mb-0">الصف «غير مسجل» لا غياب فيه في الإيسكول؛ قد يكون المعلم أدخله وكل طلابه حاضرون، أو لم يدخله. الإيسكول لا يفرّق بينهما، فتأكد من المعلم قبل أي إجراء.</p>

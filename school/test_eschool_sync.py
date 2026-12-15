@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .eschool_sync import class_key, name_key
-from .models import Class, Profile, Student, StudentAbsence
+from .models import Class, Profile, Student, StudentAbsence, Teacher
 
 
 class EschoolSyncTests(TestCase):
@@ -92,6 +92,12 @@ class EschoolSyncTests(TestCase):
         self.assertEqual([r['name'] for r in status['entered']], [data['classes'][0]['name']])
         self.assertEqual([r['name'] for r in status['missing']], ['الثاني الأساسي أ'])
         self.assertGreaterEqual(status['absent'], 1)
+        teacher = Teacher.objects.create(user=self.make_user('t1', 'teacher'), full_name='المعلم مربي الصف')
+        self.cls.guardian = teacher
+        self.cls.save()
+        status = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data), 'day': day}).context['plan']['status']
+        self.assertEqual(status['entered'][0]['guardian'], 'المعلم مربي الصف')
+        self.assertEqual(status['missing'][0]['guardian'], '')
 
     def test_class_status_survives_after_merge(self):
         data = json.loads(self.payload())
