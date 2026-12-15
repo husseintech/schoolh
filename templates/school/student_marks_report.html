@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كشف علامات — {{ student.full_name }}</title>
+<style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #e9edf2; color: #111; font-family: 'Tajawal', 'Cairo', 'Amiri', Tahoma, Arial, sans-serif; font-size: 13px; }
+    .toolbar { display: flex; gap: 10px; justify-content: center; padding: 12px; }
+    .toolbar button, .toolbar a { font: inherit; font-weight: 700; border: 1px solid #1e3a5f; border-radius: 8px; padding: 8px 16px; background: #1e3a5f; color: #fff; text-decoration: none; cursor: pointer; }
+    .toolbar a { background: #fff; color: #1e3a5f; }
+    .sheet { background: #fff; margin: 0 auto 14px; padding: 12mm; width: 210mm; min-height: 297mm; box-shadow: 0 3px 16px rgba(0,0,0,.12); border: 1px solid #fff; position: relative; }
+    .frame { border: 2px solid #1e3a5f; outline: 1px solid #b8872e; outline-offset: 3px; padding: 8mm; min-height: 270mm; }
+    .gov { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-weight: 700; font-size: 12px; line-height: 1.7; }
+    .gov .en { text-align: left; direction: ltr; font-family: 'Times New Roman', serif; }
+    .gov .ar { text-align: right; }
+    .gov .mid { text-align: center; flex: 0 0 auto; }
+    .gov img { height: 62px; }
+    h1 { text-align: center; font-size: 22px; color: #1e3a5f; margin: 12px 0 2px; }
+    .sub { text-align: center; color: #555; margin-bottom: 10px; }
+    .ident { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; border: 1px solid #555; padding: 8px 10px; margin-bottom: 12px; background: #f7f9fc; }
+    .ident b { color: #1e3a5f; }
+    h2 { font-size: 15px; background: #1e3a5f; color: #fff; padding: 4px 10px; margin: 14px 0 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #555; padding: 5px 6px; text-align: center; }
+    th { background: #e8eef5; }
+    td.s { text-align: right; font-weight: 700; }
+    td.low { color: #b02a37; font-weight: 700; }
+    .none { color: #8a5a00; font-style: italic; }
+    tr { page-break-inside: avoid; }
+    .note { font-size: 11px; color: #444; margin-top: 8px; }
+    .sign { display: flex; justify-content: space-between; margin-top: 34px; text-align: center; font-weight: 700; }
+    .sign div { width: 30%; }
+    .sign .line { border-top: 1px solid #333; margin-top: 38px; padding-top: 4px; font-weight: 400; }
+    @media print { body { background: #fff; } .toolbar { display: none; } .sheet { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; } }
+</style>
+</head>
+<body>
+<div class="toolbar">
+    <button type="button" onclick="window.print()">طباعة</button>
+    <a href="{% url 'student_detail' student.id %}">العودة لملف الطالب</a>
+</div>
+<div class="sheet"><div class="frame">
+    <div class="gov">
+        <div class="ar">دولة فلسطين<br>وزارة التربية والتعليم<br>مديرية التربية والتعليم – يطا<br>{{ info.name_ar|default:'المدرسة' }}</div>
+        <div class="mid">{% if info.school_logo %}<img src="{{ info.school_logo }}" alt="">{% endif %}</div>
+        <div class="en">State of Palestine<br>Ministry of Education<br>Directorate of Education – Yatta<br>{{ info.name_en|default:'' }}</div>
+    </div>
+    <h1>كشف العلامات</h1>
+    <div class="sub">Student Marks Statement · العام الدراسي {{ tables.year|default:'—' }}</div>
+    <div class="ident">
+        <div><b>اسم الطالب:</b> {{ student.full_name }}</div>
+        <div><b>الصف:</b> {{ student.student_class.name|default:'—' }}</div>
+        <div><b>رقم الهوية:</b> {{ student.student_id }}</div>
+        <div><b>تاريخ الميلاد:</b> {{ student.birth_date|date:'Y/m/d'|default:'—' }}</div>
+    </div>
+    {% if not tables.has_marks %}
+    <p style="text-align:center;padding:30px 0;">لم تُرصد علامات لهذا الطالب بعد.</p>
+    {% endif %}
+    {% for sem, data in tables.semesters.items %}
+    <h2>{{ data.label }}</h2>
+    <table>
+        <thead><tr><th style="width:26%">المبحث</th><th>الامتحانات والعلامات</th></tr></thead>
+        <tbody>
+        {% for sub in data.subjects %}
+        <tr>
+            <td class="s">{{ sub.subject }}</td>
+            <td>
+                {% for r in sub.rows %}{{ r.exam_type|default:'—' }}: <b{% if r.mark == 0 %} class="low"{% endif %}>{{ r.mark|floatformat:"-2" }}</b>{% if not forloop.last or sub.missing %} &nbsp;|&nbsp; {% endif %}{% endfor %}
+                {% for t in sub.missing %}<span class="none">{{ t }}: لم تُرصد</span>{% if not forloop.last %} &nbsp;|&nbsp; {% endif %}{% endfor %}
+                {% if not sub.rows and not sub.missing %}<span class="none">لا امتحانات معرّفة بعد</span>{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endfor %}
+    <div class="note">العلامات منقولة من سجلات بيئة التواصل الإلكتروني المدرسي (الإيسكول). «لم تُرصد»: لا علامة مسجلة لهذا الامتحان حتى تاريخ الطباعة.</div>
+    <div class="sign">
+        <div>معلم الصف<div class="line">&nbsp;</div></div>
+        <div>ختم المدرسة<div class="line">&nbsp;</div></div>
+        <div>مدير المدرسة{% if info.principal_name %}<br>{{ info.principal_name }}{% endif %}<div class="line">&nbsp;</div></div>
+    </div>
+    <div class="note" style="text-align:center;margin-top:14px">تاريخ الطباعة: {{ today|date:'Y/m/d' }}</div>
+</div></div>
+</body>
+</html>

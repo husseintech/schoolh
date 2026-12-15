@@ -6,7 +6,7 @@ from . import student_assistant_views
 from . import curriculum_assistant_views
 from . import social_committee_views
 from . import attendance_followup
-from . import eschool_sync, birthdays, student_report
+from . import eschool_sync, birthdays, student_report, marks
 from . import registers_views
 from . import exam_writer_views
 from . import level_analytics_views
@@ -155,6 +155,9 @@ urlpatterns = [
     path('announcements/', views.announcement_list, name='announcement_list'),
     path('ad-studio/birthdays/', birthdays.studio_birthdays, name='studio_birthdays'),
     path('students/report/', student_report.student_report, name='student_report'),
+    path('students/<int:student_id>/marks/', marks.student_marks_report, name='student_marks_report'),
+    path('marks/missing/', marks.marks_missing, name='marks_missing'),
+    path('my-marks/', marks.my_marks, name='my_marks'),
     path('announcements/add/', views.add_announcement, name='add_announcement'),
     path('announcements/<int:announcement_id>/delete/', views.delete_announcement, name='delete_announcement'),
 
@@ -309,6 +312,7 @@ urlpatterns = [
     path('absence/eschool-sync/absence/', eschool_sync.eschool_sync, {'section': 'absence'}, name='eschool_absence'),
     path('absence/eschool-sync/names/', eschool_sync.eschool_sync, {'section': 'names'}, name='eschool_names'),
     path('absence/eschool-sync/students/', eschool_sync.eschool_students, name='eschool_students'),
+    path('absence/eschool-sync/marks/', marks.eschool_marks, name='eschool_marks'),
     path('absence/eschool-sync/extension.zip', eschool_sync.eschool_extension_download, name='eschool_extension_download'),
     path('absence/frequent/', attendance_followup.frequent_absence_report, name='frequent_absence_report'),
 

@@ -1,0 +1,59 @@
+{% extends 'school/base.html' %}
+{% load school_tags %}
+{% block title %}العلامات غير المدخلة{% endblock %}
+{% block page_heading %}العلامات غير المدخلة{% endblock %}
+{% block content %}
+<style>@media print { .d-print-none, .sidebar, header { display: none !important; } }</style>
+<div class="card d-print-none"><div class="card-body">
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><a class="nav-link {% if scope != 'student' %}active{% endif %}" href="?scope=class&class={{ selected_class }}&semester={{ semester }}">تقرير الصف كاملاً</a></li>
+        <li class="nav-item"><a class="nav-link {% if scope == 'student' %}active{% endif %}" href="?scope=student&class={{ selected_class }}&semester={{ semester }}">تقرير طالب</a></li>
+    </ul>
+    <form method="get" class="row g-2 align-items-end">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <div class="col-md-3"><label class="form-label">الصف</label>
+            <select name="class" class="form-select" onchange="this.form.submit()"><option value="">اختر الصف</option>{% for c in classes %}<option value="{{ c.id }}" {% if selected_class == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">الفصل</label>
+            <select name="semester" class="form-select" onchange="this.form.submit()">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        {% if scope == 'student' and school_class %}
+        <div class="col-md-4"><label class="form-label">الطالب</label>
+            <select name="student" class="form-select" onchange="this.form.submit()"><option value="">اختر الطالب</option>{% for s in class_students %}<option value="{{ s.id }}" {% if selected_student and selected_student.id == s.id %}selected{% endif %}>{{ s.full_name }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="col-auto"><button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button></div>
+    </form>
+</div></div>
+
+{% if not school_class %}
+<div class="alert alert-info mt-3">اختر صفاً لعرض التقرير. السنة المخزّنة: {{ year|default:'لا علامات محفوظة بعد' }}.</div>
+{% elif class_report %}
+<div class="card mt-3"><div class="card-header">{{ info.name_ar }} — العلامات غير المدخلة — {{ class_report.class.name }} — {{ semesters|get_item:semester|default:'' }} {{ year }}</div><div class="card-body">
+    <p class="text-muted">عدد طلاب الصف: {{ class_report.students }}. «غير مدخلة»: لا سجل للطالب في المبحث. «صفر»: علامة مسجلة صفراً (قد تكون غير مرصودة بعد).</p>
+    {% if class_report.subjects %}
+    <div class="table-responsive"><table class="table table-bordered align-middle">
+        <thead class="table-light"><tr><th>المبحث</th><th>الحالة</th><th>غير مدخلة</th><th>صفر</th><th>ناقص بعض الامتحانات</th></tr></thead>
+        <tbody>{% for sub in class_report.subjects %}
+        <tr>
+            <td class="fw-bold">{{ sub.subject }}</td>
+            <td>{% if sub.whole_class %}<span class="badge text-bg-danger">لم تُدخل للصف كاملاً</span>{% elif sub.none or sub.zero or sub.partial %}<span class="badge text-bg-warning">ناقصة</span>{% else %}<span class="badge text-bg-success">مكتملة</span>{% endif %}</td>
+            <td>{{ sub.none|length }}{% if sub.none and not sub.whole_class %}<details><summary class="small">الأسماء</summary>{% for s in sub.none %}<div class="small">{{ s.full_name }}</div>{% endfor %}</details>{% endif %}</td>
+            <td>{{ sub.zero|length }}{% if sub.zero and not sub.whole_class %}<details><summary class="small">الأسماء</summary>{% for s in sub.zero %}<div class="small">{{ s.full_name }}</div>{% endfor %}</details>{% endif %}</td>
+            <td>{{ sub.partial|length }}{% if sub.partial %}<details><summary class="small">الأسماء</summary>{% for s, lack in sub.partial %}<div class="small">{{ s.full_name }}: {{ lack|join:'، ' }}</div>{% endfor %}</details>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="alert alert-secondary">لا مباحث بامتحانات معرّفة لهذا الصف في هذا الفصل.</div>{% endif %}
+    {% if class_report.undefined %}<div class="alert alert-secondary">مباحث بلا امتحانات معرّفة في الإيسكول بعد: {{ class_report.undefined|join:'، ' }}</div>{% endif %}
+</div></div>
+{% elif scope == 'student' %}
+    {% if selected_student %}
+    <div class="card mt-3"><div class="card-header">{{ info.name_ar }} — العلامات غير المدخلة — {{ selected_student.full_name }} ({{ school_class.name }}) — {{ year }}</div><div class="card-body">
+        {% if student_items %}
+        <table class="table table-bordered"><thead class="table-light"><tr><th>المبحث</th><th>الحالة</th><th>امتحانات ناقصة</th></tr></thead>
+        <tbody>{% for it in student_items %}<tr><td class="fw-bold">{{ it.subject }}</td>
+            <td>{% if it.state == 'none' %}<span class="badge text-bg-danger">غير مدخلة</span>{% elif it.state == 'zero' %}<span class="badge text-bg-dark">صفر</span>{% else %}<span class="badge text-bg-warning">ناقصة</span>{% endif %}</td>
+            <td>{{ it.lacking|join:'، '|default:'—' }}</td></tr>{% endfor %}</tbody></table>
+        {% else %}<div class="alert alert-success mb-0">لا علامات غير مدخلة لهذا الطالب في الفصل المختار.</div>{% endif %}
+        {% if undefined %}<div class="alert alert-secondary mt-2 mb-0">مباحث بلا امتحانات معرّفة بعد: {{ undefined|join:'، ' }}</div>{% endif %}
+    </div></div>
+    {% else %}<div class="alert alert-info mt-3">اختر الطالب.</div>{% endif %}
+{% endif %}
+{% endblock %}

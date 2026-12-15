@@ -1,0 +1,10 @@
+{% extends 'school/base.html' %}
+{% block title %}علاماتي{% endblock %}
+{% block page_heading %}علاماتي{% endblock %}
+{% block content %}
+<div class="card"><div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="section-title"><i class="bi bi-journal-text"></i> علامات {{ student.full_name }} — {{ student.student_class.name|default:'' }}</div>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'student_marks_report' student.id %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> كشف العلامات الرسمي</a>
+</div>
+<div class="card-body">{% include 'school/_marks_tables.html' %}</div></div>
+{% endblock %}

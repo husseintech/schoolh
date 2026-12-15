@@ -146,6 +146,11 @@
     </div>
 </div>
 
+<div id="marks" class="card mb-4 section-anchor">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2"><div class="section-title"><i class="bi bi-journal-text"></i> العلامات</div><a href="{% url 'student_marks_report' student.id %}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm no-print"><i class="bi bi-printer"></i> كشف العلامات الرسمي</a></div>
+    <div class="card-body">{% with tables=marks_tables %}{% include 'school/_marks_tables.html' %}{% endwith %}</div>
+</div>
+
 <div id="education" class="card mb-4 section-anchor">
     <div class="card-header"><div class="section-title"><i class="bi bi-graph-up-arrow"></i> المستوى التعليمي</div></div>
     <div class="card-body">{% if levels %}<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>المادة</th><th>شهر التقييم</th><th>المستوى</th><th>تاريخ التسجيل</th></tr></thead><tbody>{% for level in levels|slice:":10" %}<tr><td>{{ level.subject.name|default:"-" }}</td><td>{{ level.assessment_month|date:"Y/m" }}</td><td><span class="badge bg-{% if level.level == 'excellent' %}success{% elif level.level == 'very_good' %}info{% elif level.level == 'good' %}primary{% elif level.level == 'acceptable' %}warning{% else %}danger{% endif %}">{{ level.get_level_display }}</span></td><td>{{ level.created_at|date:"Y-m-d" }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-muted text-center py-3 mb-0">لا توجد مستويات مسجلة</p>{% endif %}</div>

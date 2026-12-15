@@ -1215,6 +1215,9 @@
         {% endif %}
 
         {% if user.profile.role == 'student' %}
+        <a href="{% url 'my_marks' %}" class="nav-link {% if request.resolver_match.url_name == 'my_marks' %}active{% endif %}">
+            <i class="bi bi-journal-text"></i> علاماتي
+        </a>
         <a href="{% url 'curriculum_assistant' %}" class="nav-link {% if request.resolver_match.url_name == 'curriculum_assistant' or request.resolver_match.url_name == 'curriculum_source_page' %}active{% endif %}">
             <i class="bi bi-stars"></i> مساعد المنهاج
         </a>

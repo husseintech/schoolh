@@ -962,8 +962,10 @@ def student_detail(request, student_id):
     levels = StudentLevel.objects.filter(student=student).select_related(
         'subject', 'created_by',
     ).order_by('-assessment_month', '-created_at')
+    from .marks import student_marks_tables
     return render(request, 'school/student_detail.html', {
         'student': student,
+        'marks_tables': student_marks_tables(student),
         'notes': notes,
         'levels': levels,
         'warnings': student.warnings.all(),
@@ -1123,8 +1125,10 @@ def student_report(request, student_id):
     if request.user.profile.role == 'admin':
         principal_name = request.user.first_name or request.user.username
         principal_phone = request.user.profile.phone
+    from .marks import student_marks_tables
     return render(request, 'school/student_full_report.html', {
         'student': student,
+        'marks_tables': student_marks_tables(student),
         'leaves': leaves,
         'notes': notes,
         'warnings': warnings,
