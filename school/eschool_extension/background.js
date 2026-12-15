@@ -154,15 +154,29 @@ async function readAll(say, namesOnly, day, mode) {
     const info = await runStep(tab.id, null, null, namesOnly, day);
     if (info.error) throw new Error(info.error);
     const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: []};
-    for (let i = 0; i < info.grades.length; i++) {
-      const grade = info.grades[i];
-      say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
-      const step = await runStep(tab.id, info, grade, namesOnly, day);
-      // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
-      if (step.error) throw new Error(`${grade.name}: ${step.error}`);
-      result.classes.push({name: grade.name, students: step.students, roster: step.roster});
-      result.errors.push(...step.errors);
-    }
+    // في المقارنة وبيانات الطلاب كل صف طلب واحد، فنقرأ عدة صفوف معاً (الغياب يوازي داخل الصف نفسه)
+    const parallel = namesOnly ? 5 : 1;
+    const steps = new Array(info.grades.length);
+    let next = 0, finished = 0, failure = null;
+    const worker = async () => {
+      while (!failure && next < info.grades.length) {
+        const i = next++;
+        const grade = info.grades[i];
+        if (!namesOnly) say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
+        const step = await runStep(tab.id, info, grade, namesOnly, day);
+        // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
+        if (step.error) { failure = failure || `${grade.name}: ${step.error}`; return; }
+        steps[i] = step;
+        finished++;
+        if (namesOnly) say(`تمت قراءة ${finished} من ${info.grades.length} صفاً...`);
+      }
+    };
+    await Promise.all(Array.from({length: parallel}, worker));
+    if (failure) throw new Error(failure);
+    info.grades.forEach((grade, i) => {
+      result.classes.push({name: grade.name, students: steps[i].students, roster: steps[i].roster});
+      result.errors.push(...steps[i].errors);
+    });
     return result;
   } finally {
     chrome.tabs.remove(tab.id).catch(() => {});
