@@ -11,7 +11,7 @@
     <tr>
         <td class="fw-bold">{{ sub.subject }}</td>
         <td>
-            {% for r in sub.rows %}<span class="badge text-bg-light border me-1 mb-1">{{ r.exam_type|default:'—' }}{% if r.exam_name %} ({{ r.exam_name }}){% endif %}: <strong>{{ r.mark|floatformat:"-2" }}</strong></span>{% endfor %}
+            {% for r in sub.rows %}<span class="badge text-bg-light border me-1 mb-1">{{ r.exam_type|default:'—' }}{% if r.exam_name %} ({{ r.exam_name }}){% endif %}: <strong>{% if r.grade_text %}{{ r.grade_text }}{% else %}{{ r.mark|floatformat:"-2" }}{% endif %}</strong></span>{% endfor %}
             {% for t in sub.missing %}<span class="badge text-bg-warning me-1 mb-1">{{ t }}: غير مدخلة</span>{% endfor %}
             {% if not sub.rows and not sub.missing %}<span class="text-muted">لا امتحانات معرّفة بعد</span>{% endif %}
         </td>

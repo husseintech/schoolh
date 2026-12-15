@@ -34,7 +34,7 @@
     <h6>علامات تغيّرت عمّا عندنا ({{ data.changed|length }})</h6>
     <div class="table-responsive"><table class="table table-sm table-bordered">
         <thead><tr><th>الطالب</th><th>المبحث</th><th>الامتحان</th><th>عندنا</th><th>في الإيسكول</th></tr></thead>
-        <tbody>{% for r in data.changed|slice:":60" %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.key.2 }}</td><td>{{ r.key.3 }}</td><td>{{ r.old|floatformat:"-2" }}</td><td>{{ r.mark|floatformat:"-2" }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for r in data.changed|slice:":60" %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.key.2 }}</td><td>{{ r.key.3 }}</td><td>{{ r.old|default_if_none:"" }}</td><td>{{ r.shown }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
     {% if data.new or data.changed or data.subjects %}

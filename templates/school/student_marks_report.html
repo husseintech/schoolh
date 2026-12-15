@@ -68,7 +68,7 @@
         <tr>
             <td class="s">{{ sub.subject }}</td>
             <td>
-                {% for r in sub.rows %}{{ r.exam_type|default:'—' }}: <b{% if r.mark == 0 %} class="low"{% endif %}>{{ r.mark|floatformat:"-2" }}</b>{% if not forloop.last or sub.missing %} &nbsp;|&nbsp; {% endif %}{% endfor %}
+                {% for r in sub.rows %}{{ r.exam_type|default:'—' }}: <b{% if r.mark == 0 and not r.grade_text %} class="low"{% endif %}>{% if r.grade_text %}{{ r.grade_text }}{% else %}{{ r.mark|floatformat:"-2" }}{% endif %}</b>{% if not forloop.last or sub.missing %} &nbsp;|&nbsp; {% endif %}{% endfor %}
                 {% for t in sub.missing %}<span class="none">{{ t }}: لم تُرصد</span>{% if not forloop.last %} &nbsp;|&nbsp; {% endif %}{% endfor %}
                 {% if not sub.rows and not sub.missing %}<span class="none">لا امتحانات معرّفة بعد</span>{% endif %}
             </td>

@@ -1994,7 +1994,8 @@ class StudentMark(models.Model):
     subject = models.CharField('المبحث', max_length=120)
     exam_type = models.CharField('نوع الامتحان', max_length=120, blank=True)
     exam_name = models.CharField('اسم الامتحان', max_length=160, blank=True)
-    mark = models.DecimalField('العلامة', max_digits=6, decimal_places=2)
+    mark = models.DecimalField('العلامة', max_digits=6, decimal_places=2, null=True, blank=True)
+    grade_text = models.CharField('التقدير', max_length=40, blank=True)
     synced_at = models.DateTimeField('آخر مزامنة', auto_now=True)
 
     class Meta:

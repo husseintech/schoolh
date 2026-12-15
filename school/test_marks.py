@@ -85,9 +85,9 @@ class MarksReportTests(TestCase):
         table = marks.student_marks_tables(self.a)['semesters'][1]['subjects']
         status = {s['subject']: s for s in table}
         self.assertEqual(status['اللغة الإنجليزية']['status'], 'partial')
-        self.assertEqual(status['اللغة الإنجليزية']['missing'], ['نصف الفصل الأول'])
+        self.assertEqual(status['اللغة الإنجليزية']['missing'], ['نصف الفصل الأول', 'يومي ثاني', 'التقويم النوعي', 'الاختبار النهائي'])
         self.assertEqual(status['الرياضيات']['status'], 'none')
-        self.assertEqual(status['التربية الدينية']['status'], 'undefined')
+        self.assertEqual(status['التربية الدينية']['status'], 'none')  # الصف الخامس: الأعمدة المعتمدة تُتوقع دائماً
 
     def test_class_report_flags_whole_class_and_zero(self):
         report = marks.missing_for_class(self.cls, 1, '2026-2027')
@@ -95,7 +95,7 @@ class MarksReportTests(TestCase):
         self.assertTrue(math['whole_class'])
         english = next(s for s in report['subjects'] if s['subject'] == 'اللغة الإنجليزية')
         self.assertEqual([s.pk for s in english['zero']], [self.b.pk])
-        self.assertEqual(report['undefined'], ['التربية الدينية'])
+        self.assertEqual(report['undefined'], [])
 
     def test_pages_render_for_admin(self):
         self.client.force_login(self.admin)
@@ -122,3 +122,34 @@ class MarksReportTests(TestCase):
         self.assertEqual(self.client.get(reverse('student_marks_report', args=[self.c.id])).status_code, 302)
         other = self.client.get(reverse('marks_missing'), {'class': self.c.student_class_id})
         self.assertNotContains(other, 'العلامات غير المدخلة — 6أ')
+
+
+class StandardColumnsAndGradesTests(TestCase):
+    def setUp(self):
+        self.upper = Class.objects.create(name='5أ')
+        self.lower = Class.objects.create(name='2أ')
+        self.u = make_student('u', 'طالب كبير', self.upper, '11')
+        self.l = make_student('l', 'طالب صغير', self.lower, '12')
+        for cls in (self.upper, self.lower):
+            MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=cls, subject='اللغة العربية',
+                                        exam_types='يومي أول' if cls == self.upper else '')
+
+    def test_upper_grades_always_show_qualitative_and_final(self):
+        StudentMark.objects.create(student=self.u, school_year='2026-2027', semester=1, subject='اللغة العربية',
+                                   exam_type='يومي أول', mark=5)
+        sub = marks.student_marks_tables(self.u)['semesters'][1]['subjects'][0]
+        self.assertEqual(sub['status'], 'partial')
+        self.assertIn('التقويم النوعي', sub['missing'])
+        self.assertIn('الاختبار النهائي', sub['missing'])
+
+    def test_lower_grades_store_text_grade_and_never_count_as_missing(self):
+        data = {'version': 1, 'mode': 'marks', 'school_year': '2026-2027', 'classes': [{'name': 'الثاني الأساسي أ', 'marks': {
+            'subjects': [{'semester': 1, 'subject': 'اللغة العربية', 'exam_types': []}],
+            'students': [{'name': 'طالب صغير', 'rows': [{'semester': 1, 'subject': 'اللغة العربية', 'exam_type': 'تقدير', 'exam_name': '', 'mark': 'ممتاز'}]}]}}]}
+        comparison = marks.compare_marks(data)
+        marks.apply_marks(comparison)
+        saved = StudentMark.objects.get(student=self.l)
+        self.assertEqual((saved.grade_text, saved.mark), ('ممتاز', None))
+        self.assertEqual(marks.compare_marks(data)['same'], 1)
+        report = marks.missing_for_class(self.lower, 1, '2026-2027')
+        self.assertEqual(report['subjects'], [])

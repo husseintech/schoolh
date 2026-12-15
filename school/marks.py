@@ -39,6 +39,29 @@ def type_key(value):
     return name_key(value)
 
 
+def standard_types(semester):
+    half = 'نصف الفصل الأول' if semester == 1 else 'نصف الفصل الثاني'
+    return ['يومي أول', half, 'يومي ثاني', 'التقويم النوعي', 'الاختبار النهائي']
+
+
+def expected_types(school_class, semester, listed):
+    """أنواع الامتحانات المتوقعة: ما عرّفه الإيسكول، ومعها الأعمدة المعتمدة من الصف الخامس فما فوق.
+
+    التقويم النوعي والاختبار النهائي لم يُعرَّفا بعد في دفاتر الإيسكول، فنعرضهما
+    «غير مدخلة» حتى تصل علامتاهما. الصفوف الأولى (1-4) لها تقدير لا علامات.
+    """
+    types = list(listed)
+    key = class_key(school_class.name) if school_class else None
+    if key and key[0] != 'تمهيدي' and key[0] >= 5:
+        have = {type_key(t) for t in types}
+        types += [t for t in standard_types(semester) if type_key(t) not in have]
+    return types
+
+
+def display_value(row):
+    return row.grade_text if row.grade_text else row.mark
+
+
 def current_year(default=''):
     """السنة الدراسية الأحدث المخزّنة، ليعرضها تقرير الطالب."""
     row = StudentMark.objects.order_by('-school_year').values_list('school_year', flat=True).first()
@@ -62,7 +85,7 @@ def compare_marks(data):
 
     existing = {}
     for m in StudentMark.objects.filter(school_year=year):
-        existing[(m.student_id, m.semester, m.subject, m.exam_type, m.exam_name)] = m.mark
+        existing[(m.student_id, m.semester, m.subject, m.exam_type, m.exam_name)] = (m.mark, m.grade_text)
 
     subjects, rows, problems, unmatched, per_class = [], [], [], [], []
     seen_students = set()
@@ -95,21 +118,27 @@ def compare_marks(data):
             seen_students.add(student.pk)
             stat['matched'] += 1
             for item in pupil.get('rows') or []:
-                mark = parse_mark(item.get('mark'))
+                raw_mark = squeeze(item.get('mark'))
+                mark = parse_mark(raw_mark)
+                grade_text = ''
                 subject = squeeze(item.get('subject'))
-                if mark is None or not subject:
-                    problems.append(f'{student.full_name}: علامة «{squeeze(item.get("mark"))}» في {subject} غير مفهومة')
+                if mark is None and raw_mark and len(raw_mark) <= 40 and subject:
+                    grade_text = raw_mark          # تقدير نصي (الصفوف 1-4)
+                elif mark is None or not subject:
+                    problems.append(f'{student.full_name}: علامة «{raw_mark}» في {subject} غير مفهومة')
                     continue
                 key = (student.pk, int(item.get('semester') or 1), subject,
                        squeeze(item.get('exam_type')), squeeze(item.get('exam_name')))
                 if key not in existing:
                     kind = 'new'
-                elif existing[key] != mark:
+                elif existing[key] != (mark, grade_text):
                     kind = 'changed'
                 else:
                     kind = 'same'
                 stat[kind] += 1
-                rows.append({'student': student, 'key': key, 'mark': mark, 'kind': kind, 'old': existing.get(key)})
+                rows.append({'student': student, 'key': key, 'mark': mark, 'grade_text': grade_text, 'kind': kind,
+                             'old': (existing[key][1] or existing[key][0]) if key in existing else None,
+                             'shown': grade_text or mark})
         per_class.append(stat)
     return {
         'year': year, 'subjects': subjects, 'rows': rows, 'problems': problems, 'unmatched': unmatched,
@@ -136,7 +165,8 @@ def apply_marks(comparison):
         student_id, semester, subject, exam_type, exam_name = row['key']
         StudentMark.objects.update_or_create(
             student_id=student_id, school_year=year, semester=semester, subject=subject,
-            exam_type=exam_type, exam_name=exam_name, defaults={'mark': row['mark']},
+            exam_type=exam_type, exam_name=exam_name,
+            defaults={'mark': row['mark'], 'grade_text': row['grade_text']},
         )
         if row['kind'] == 'new':
             added += 1
@@ -220,7 +250,7 @@ def student_marks_tables(student, year=None):
         table = []
         for name in list(listed) + [n for n in entered if n not in listed]:
             rows = entered.get(name, [])
-            expected = listed[name].exam_type_list() if name in listed else []
+            expected = expected_types(student.student_class, sem, listed[name].exam_type_list()) if name in listed else []
             have = {type_key(r.exam_type) for r in rows}
             missing = [t for t in expected if type_key(t) not in have]
             if not expected and not rows:
@@ -233,7 +263,7 @@ def student_marks_tables(student, year=None):
                 status = 'entered'
             table.append({
                 'subject': name, 'rows': rows, 'missing': missing, 'status': status,
-                'zero': any(r.mark == 0 for r in rows),
+                'zero': any(r.mark == 0 and not r.grade_text for r in rows),
             })
         semesters[sem] = {'label': SEMESTERS.get(sem, f'الفصل {sem}'), 'subjects': table}
     return {'year': year, 'semesters': semesters, 'has_marks': bool(marks)}
@@ -267,6 +297,11 @@ def my_marks(request):
 
 # ─── تقرير العلامات غير المدخلة ──────────────────────────────────────────────
 
+def students_have_numbers(school_class):
+    key = class_key(school_class.name)
+    return not (key and key[0] != 'تمهيدي' and key[0] < 5)
+
+
 def missing_for_class(school_class, semester, year):
     """لكل مبحث معرّف الامتحانات في الصف: من لم تُدخل له علامة، ومن علامته صفر."""
     subjects = MarksSubject.objects.filter(school_year=year, semester=semester, student_class=school_class)
@@ -276,8 +311,8 @@ def missing_for_class(school_class, semester, year):
         marks.setdefault((m.student_id, m.subject), []).append(m)
     undefined, report = [], []
     for subject in subjects:
-        expected = subject.exam_type_list()
-        if not expected:
+        expected = expected_types(school_class, semester, subject.exam_type_list())
+        if not expected or not students_have_numbers(school_class):
             undefined.append(subject.subject)
             continue
         none, zero, partial = [], [], []
@@ -290,7 +325,7 @@ def missing_for_class(school_class, semester, year):
             lacking = [t for t in expected if type_key(t) not in have]
             if lacking:
                 partial.append((student, lacking))
-            if all(r.mark == 0 for r in rows):
+            if all(r.mark == 0 and not r.grade_text for r in rows):
                 zero.append(student)
         total = len(students)
         report.append({
