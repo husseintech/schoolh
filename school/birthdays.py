@@ -25,13 +25,17 @@ def birthday_students(day):
     return [{'student': s, 'age': day.year - s.birth_date.year, 'short': short_name(s.full_name)} for s in students]
 
 
+def squeeze_name(full_name):
+    return ' '.join((full_name or '').split())
+
+
 def studio_text(rows, limit=1000):
     """نص قصير بلا رموز تعبيرية ليدخل في تصميم استوديو الإعلانات (الحد الأقصى 1200 حرف)."""
-    lines = ['تتقدم إدارة المدرسة وكادرها بأجمل التهاني لأبنائنا أصحاب أعياد الميلاد اليوم:']
+    lines = ['تهنئة من إدارة المدرسة لأبنائنا أصحاب أعياد الميلاد:']
     shown = 0
     for r in rows:
         place = f' - {r["student"].student_class.name}' if r['student'].student_class else ''
-        line = f'{r["short"]}{place}'
+        line = f'• {squeeze_name(r["student"].full_name)}{place}'
         if len('\n'.join(lines + [line])) > limit:
             break
         lines.append(line)
@@ -55,7 +59,7 @@ def studio_birthdays(request):
     rows = birthday_students(day)
     return JsonResponse({
         'date': day.isoformat(), 'count': len(rows),
-        'names': [{'name': r['short'], 'class': r['student'].student_class.name if r['student'].student_class else ''} for r in rows],
+        'names': [{'name': squeeze_name(r['student'].full_name), 'class': r['student'].student_class.name if r['student'].student_class else ''} for r in rows],
         'title': 'كل عام وأنتم بخير', 'text': studio_text(rows) if rows else '',
         'without_date': Student.objects.filter(birth_date__isnull=True).count(),
     })

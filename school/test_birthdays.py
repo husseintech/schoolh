@@ -38,7 +38,7 @@ class BirthdayTests(TestCase):
         self.student(1, 'محمد ايمن نعيم رشايدة', date(2015, 12, 15))
         data = self.client.get(reverse('studio_birthdays'), {'date': '2026-12-15'}).json()
         self.assertEqual(data['count'], 1)
-        self.assertIn('محمد رشايدة - 1أ', data['text'])
+        self.assertIn('• محمد ايمن نعيم رشايدة - 1أ', data['text'])
         self.assertLessEqual(len(data['text']), 1200)
         self.assertEqual(self.client.get(reverse('studio_birthdays'), {'date': '2026-01-01'}).json()['text'], '')
 

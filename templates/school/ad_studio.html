@@ -21,7 +21,7 @@
 <p class="hint" id="fitHint" role="status" style="color:#8a5a00"></p>
 <label for="noticeTitle">العنوان (يُقترح تلقائيًا ويمكنك تعديله)</label><input id="noticeTitle" maxlength="160">
 <div class="row">
-<div><label for="theme">التصميم</label><select id="theme"><option value="auto">تلقائي حسب النص</option><option value="honor">تهنئة وتفوق</option><option value="parents">أولياء الأمور</option><option value="exams">امتحانات</option><option value="activity">نشاط وفعالية</option><option value="national">مناسبة وطنية</option><option value="religious">مناسبة دينية</option><option value="general">إعلان مدرسي (فاتح)</option></select></div>
+<div><label for="theme">التصميم</label><select id="theme"><option value="auto">تلقائي حسب النص</option><option value="birthday">عيد ميلاد</option><option value="honor">تهنئة وتفوق</option><option value="parents">أولياء الأمور</option><option value="exams">امتحانات</option><option value="activity">نشاط وفعالية</option><option value="national">مناسبة وطنية</option><option value="religious">مناسبة دينية</option><option value="general">إعلان مدرسي (فاتح)</option></select></div>
 <div><label for="size">المقاس</label><select id="size"><option value="portrait">منشور طولي</option><option value="square">منشور مربع</option><option value="story">قصة (ستوري)</option></select></div>
 </div>
 <div class="actions"><button type="button" class="primary" id="download">تنزيل الصورة</button><button type="button" class="whatsapp" id="waShare">إرسال إلى واتساب</button><button type="button" class="secondary" id="aiBackground">خلفية بالذكاء الاصطناعي</button><button type="button" class="secondary" id="clear">إعلان جديد</button></div>
@@ -30,7 +30,7 @@
 </section>
 <section class="panel">
 <h2>أعياد ميلاد الطلاب</h2>
-<p class="hint">يدرج أسماء الطلاب الذين يوافق تاريخ ميلادهم اليوم المختار في نص الإعلان، ويختار تصميم التهنئة.</p>
+<p class="hint">يدرج الأسماء الكاملة للطلاب الذين يوافق تاريخ ميلادهم اليوم المختار، ويختار تصميم «عيد ميلاد» بصورة أطول تتسع لكل الأسماء.</p>
 <div class="row"><div><label for="bdDate">اليوم</label><input type="date" id="bdDate"></div></div>
 <div class="actions"><button type="button" class="secondary" id="bdFill">أدرج مواليد اليوم في الإعلان</button></div>
 <p class="hint" id="bdStatus" role="status" aria-live="polite"></p>
@@ -67,7 +67,7 @@
 </div>
 <section class="panel preview"><canvas id="poster" width="1080" height="1350" aria-label="معاينة الإعلان"></canvas></section>
 </main>
-<script src="{% static 'school/js/notice_studio.js' %}?v=7"></script>
+<script src="{% static 'school/js/notice_studio.js' %}?v=8"></script>
 <script>
 (function(){
   const d=document.getElementById('bdDate'),st=document.getElementById('bdStatus');
@@ -80,7 +80,7 @@
       if(!r.ok){st.textContent=j.error||'تعذر الجلب';return;}
       if(!j.count){st.textContent='لا يوجد طلاب تاريخ ميلادهم في هذا اليوم.'+(j.without_date?' ('+j.without_date+' طالباً بلا تاريخ ميلاد، حدّثها من مزامنة الإيسكول)':'');return;}
       const text=document.getElementById('noticeText'),title=document.getElementById('noticeTitle'),theme=document.getElementById('theme');
-      text.value=j.text;title.value=j.title;theme.value='honor';
+      text.value=j.text;title.value=j.title;theme.value='birthday';
       [text,title,theme].forEach(el=>el.dispatchEvent(new Event('input',{bubbles:true})));
       st.textContent='أُدرج '+j.count+' من الطلاب. راجع النص وعدّله إن أردت قبل التنزيل أو النشر.';
     }catch(e){st.textContent='تعذر الجلب، حاول مرة أخرى.';}
