@@ -468,7 +468,13 @@ def eschool_sync(request):
             data = parse_payload(raw)
             # قراءة يوم واحد لا تحوي غيره، فلا يُعرض منها «كل الأيام»
             read_day = str(data.get('day') or '')
-            chosen = read_day or request.POST.get('day', '').strip()
+            if read_day:
+                chosen = read_day
+            elif request.POST.get('all') == '1':
+                chosen = ''
+            else:
+                # العرض الافتراضي ليوم الفحص، ولو قُرئت كل الأيام
+                chosen = request.POST.get('day', '').strip() or timezone.localdate().isoformat()
             only_day = _parse_day(chosen) if chosen else None
             want_names = request.POST.get('want') == 'names' or data.get('mode') == 'names'
             if want_names:

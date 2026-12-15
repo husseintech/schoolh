@@ -43,7 +43,7 @@ class EschoolSyncTests(TestCase):
         self.assertEqual(name_key('عبد الله'), name_key('عبدالله'))
 
     def test_preview_saves_nothing(self):
-        response = self.client.post(reverse('eschool_sync'), {'payload': self.payload()})
+        response = self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': self.payload()})
         self.assertEqual(response.status_code, 200)
         totals = response.context['plan']['totals']
         self.assertEqual((totals['days'], totals['new'], totals['unmatched']), (2, 2, 0))
@@ -53,7 +53,7 @@ class EschoolSyncTests(TestCase):
         StudentAbsence.objects.create(student=self.student, absence_date=date(2026, 9, 28))
         StudentAbsence.objects.create(student=self.student, absence_date=date(2026, 9, 1))
         for _ in range(2):
-            self.client.post(reverse('eschool_sync'), {'payload': self.payload(), 'action': 'merge'})
+            self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': self.payload(), 'action': 'merge'})
         self.assertEqual(
             sorted(StudentAbsence.objects.values_list('absence_date', flat=True)),
             [date(2026, 9, 1), date(2026, 9, 28), date(2026, 10, 5)])
@@ -62,7 +62,7 @@ class EschoolSyncTests(TestCase):
         for count, expected in ((1, 0), (3, 1)):
             data = json.loads(self.payload())
             data['classes'][0]['students'][0]['count'] = count
-            response = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)})
+            response = self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': json.dumps(data)})
             self.assertEqual(len(response.context['plan']['problems']), expected)
 
     def test_single_day_shows_and_merges_only_that_day(self):
@@ -107,6 +107,14 @@ class EschoolSyncTests(TestCase):
         status = self.client.post(reverse('eschool_sync'), post).context['plan']['status']
         self.assertEqual(len(status['entered']), 1)
 
+    def test_display_defaults_to_today_even_after_reading_all_days(self):
+        data = json.loads(self.payload())
+        data['classes'][0]['students'][0]['absences'][0]['date'] = date.today().isoformat()
+        context = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)}).context
+        self.assertEqual(context['only_day'], date.today())
+        everything = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data), 'all': '1'}).context
+        self.assertIsNone(everything['only_day'])
+
     def test_bad_day_never_merges_everything(self):
         count = StudentAbsence.objects.count()
         post = {'payload': self.payload(), 'day': '2999-01-01', 'action': 'merge'}
@@ -122,16 +130,16 @@ class EschoolSyncTests(TestCase):
         data = json.loads(self.payload())
         entry = data['classes'][0]['students'][0]
         entry.update(name='اسم مكتوب خطأ', national_id=self.student.student_id)
-        plan = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data)}).context['plan']
+        plan = self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': json.dumps(data)}).context['plan']
         self.assertTrue(plan['rows'][0]['students'][0]['matched'])
 
     def test_after_merge_the_same_read_shows_nothing_new(self):
-        self.client.post(reverse('eschool_sync'), {'payload': self.payload(), 'action': 'merge'})
-        response = self.client.post(reverse('eschool_sync'), {'payload': self.payload()})
+        self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': self.payload(), 'action': 'merge'})
+        response = self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': self.payload()})
         self.assertEqual(response.context['plan']['totals']['new'], 0)
         matched = [s for r in response.context['plan']['rows'] for s in r['students'] if s['matched']]
         self.assertEqual(matched, [])
-        response = self.client.post(reverse('eschool_sync'), {'payload': self.payload(), 'show_all': '1'})
+        response = self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': self.payload(), 'show_all': '1'})
         self.assertTrue(response.context['plan']['rows'])
 
     def test_name_fixes_apply_only_what_was_chosen_and_reach_zero(self):
@@ -202,7 +210,7 @@ class EschoolSyncTests(TestCase):
                          [second.pk, self.student.pk, extra.pk])
 
     def test_unknown_student_is_not_imported(self):
-        self.client.post(reverse('eschool_sync'), {'payload': self.payload('طالب آخر'), 'action': 'merge'})
+        self.client.post(reverse('eschool_sync'), {'all': '1', 'payload': self.payload('طالب آخر'), 'action': 'merge'})
         self.assertEqual(StudentAbsence.objects.count(), 0)
 
     def test_bad_payload_redirects(self):
