@@ -21,6 +21,11 @@ from .eschool_sync import admin_only, class_key, name_key, normalize, parse_payl
 from .models import Class, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
 
 SEMESTERS = {1: 'الفصل الأول', 2: 'الفصل الثاني'}
+FINAL_TYPE = 'الاختبار النهائي'
+AVG_TYPE = 'معدل الفصل'          # معدل المبحث كما يحسبه الإيسكول، يُخزَّن كعلامة خاصة
+ARTS = 'الفنون والحرف'
+PE = 'التربية البدنية'
+GRADE_ORDER = ['ممتاز', 'جيد جدا', 'جيد', 'مقبول', 'ضعيف']
 _DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫', '01234567890123456789.')
 
 
@@ -58,8 +63,47 @@ def expected_types(school_class, semester, listed):
     return types
 
 
-def display_value(row):
-    return row.grade_text if row.grade_text else row.mark
+def grade_for(value):
+    """تقدير من معدل مئوي: ممتاز 90+، جيد جداً 80-89، جيد 70-79، مقبول 60-69، وغير ذلك ضعيف."""
+    if value is None:
+        return ''
+    value = Decimal(value)
+    if value >= 90:
+        return 'ممتاز'
+    if value >= 80:
+        return 'جيد جداً'
+    if value >= 70:
+        return 'جيد'
+    if value >= 60:
+        return 'مقبول'
+    return 'ضعيف'
+
+
+def grade_key(text):
+    return normalize(text).replace(' ', '')
+
+
+def is_excellent(text):
+    return grade_key(text) == 'ممتاز'
+
+
+def subject_summary(rows):
+    """يفصل صفوف المبحث: امتحانات فعلية، ومعدل الفصل. ويحسب التقدير فقط إن أُدخلت علامات.
+
+    تقدير نصي (الصفوف 1-4) يؤخذ كما هو. وفي الصفوف الأعلى من معدل الفصل، ولا يُحسب إلا
+    إذا وُجدت علامة امتحان واحدة على الأقل، لأن الإيسكول يعرض غير المدخل صفراً.
+    """
+    exams = [r for r in rows if r.exam_type != AVG_TYPE]
+    average = next((r.mark for r in rows if r.exam_type == AVG_TYPE and r.mark is not None), None)
+    text = next((r.grade_text for r in exams if r.grade_text), '')
+    if text:
+        grade = text
+    elif average is not None and any(type_key(r.exam_type) == type_key(FINAL_TYPE) for r in exams):
+        grade = grade_for(average)      # لا تقدير قبل الاختبار النهائي، فالمعدل قبله جزئي
+    else:
+        grade = ''
+    complete = bool(grade)
+    return {'exams': exams, 'average': average if complete else None, 'grade': grade}
 
 
 def current_year(default=''):
@@ -100,7 +144,10 @@ def compare_marks(data):
         if not school_class:
             problems.append(f'لم أجد صفاً مطابقاً في المنصة لـ «{eschool_class}»')
             continue
+        pending_averages = []
         for item in marks.get('subjects') or []:
+            for avg in item.get('averages') or []:
+                pending_averages.append((int(item.get('semester') or 1), squeeze(item.get('subject')), avg))
             subjects.append({
                 'class': school_class, 'semester': int(item.get('semester') or 1),
                 'subject': squeeze(item.get('subject')),
@@ -139,6 +186,18 @@ def compare_marks(data):
                 rows.append({'student': student, 'key': key, 'mark': mark, 'grade_text': grade_text, 'kind': kind,
                              'old': (existing[key][1] or existing[key][0]) if key in existing else None,
                              'shown': grade_text or mark})
+        # معدل الفصل لكل مبحث (للتقدير والترتيب) يُحفظ بنوع خاص ولا يظهر كامتحان
+        for semester, subject, avg in pending_averages:
+            candidates = names.get(name_key(avg.get('name')), [])
+            value = parse_mark(avg.get('value'))
+            if len(candidates) != 1 or value is None:
+                continue
+            student = candidates[0]
+            key = (student.pk, semester, subject, AVG_TYPE, '')
+            if key in existing and existing[key][0] == value:
+                continue
+            rows.append({'student': student, 'key': key, 'mark': value, 'grade_text': '',
+                         'kind': 'avg', 'old': None, 'shown': value})
         per_class.append(stat)
     return {
         'year': year, 'subjects': subjects, 'rows': rows, 'problems': problems, 'unmatched': unmatched,
@@ -146,6 +205,7 @@ def compare_marks(data):
         'new': sum(1 for r in rows if r['kind'] == 'new'),
         'changed': [r for r in rows if r['kind'] == 'changed'],
         'same': sum(1 for r in rows if r['kind'] == 'same'),
+        'averages': sum(1 for r in rows if r['kind'] == 'avg'),
         'matched': len(seen_students),
     }
 
@@ -161,6 +221,12 @@ def apply_marks(comparison):
     added = changed = 0
     for row in comparison['rows']:
         if row['kind'] == 'same':
+            continue
+        if row['kind'] == 'avg':
+            student_id, semester, subject, exam_type, exam_name = row['key']
+            StudentMark.objects.update_or_create(
+                student_id=student_id, school_year=year, semester=semester, subject=subject,
+                exam_type=exam_type, exam_name=exam_name, defaults={'mark': row['mark'], 'grade_text': ''})
             continue
         student_id, semester, subject, exam_type, exam_name = row['key']
         StudentMark.objects.update_or_create(
@@ -249,7 +315,8 @@ def student_marks_tables(student, year=None):
                 entered.setdefault(m.subject, []).append(m)
         table = []
         for name in list(listed) + [n for n in entered if n not in listed]:
-            rows = entered.get(name, [])
+            summary = subject_summary(entered.get(name, []))
+            rows = summary['exams']
             expected = expected_types(student.student_class, sem, listed[name].exam_type_list()) if name in listed else []
             have = {type_key(r.exam_type) for r in rows}
             missing = [t for t in expected if type_key(t) not in have]
@@ -263,17 +330,18 @@ def student_marks_tables(student, year=None):
                 status = 'entered'
             table.append({
                 'subject': name, 'rows': rows, 'missing': missing, 'status': status,
+                'grade': summary['grade'], 'average': summary['average'],
                 'zero': any(r.mark == 0 and not r.grade_text for r in rows),
             })
         semesters[sem] = {'label': SEMESTERS.get(sem, f'الفصل {sem}'), 'subjects': table}
-    return {'year': year, 'semesters': semesters, 'has_marks': bool(marks)}
+    return {'year': year, 'semesters': semesters, 'has_marks': any(m.exam_type != AVG_TYPE for m in marks)}
 
 
-def _render_student_marks(request, student, template):
+def _render_student_marks(request, student, template, show_numbers):
     tables = student_marks_tables(student)
     return render(request, template, {
         'student': student, 'tables': tables, 'info': SchoolInfo.objects.first(),
-        'today': timezone.localdate(),
+        'today': timezone.localdate(), 'show_numbers': show_numbers,
     })
 
 
@@ -284,7 +352,10 @@ def student_marks_report(request, student_id):
     if not can_view_marks(request.user, student):
         messages.error(request, 'ليس لديك صلاحية لعرض هذه العلامات')
         return redirect('dashboard')
-    return _render_student_marks(request, student, 'school/student_marks_report.html')
+    # الكشف الرسمي للأهل بالتقدير فقط، والعلامات للإدارة والمعلم بطلب صريح (?numbers=1)
+    staff = request.user.profile.role != 'student'
+    return _render_student_marks(request, student, 'school/student_marks_report.html',
+                                 staff and request.GET.get('numbers') == '1')
 
 
 @login_required
@@ -292,7 +363,7 @@ def my_marks(request):
     if request.user.profile.role != 'student' or not hasattr(request.user, 'student_profile'):
         messages.error(request, 'هذه الصفحة للطلاب')
         return redirect('dashboard')
-    return _render_student_marks(request, request.user.student_profile, 'school/my_marks.html')
+    return _render_student_marks(request, request.user.student_profile, 'school/my_marks.html', False)
 
 
 # ─── تقرير العلامات غير المدخلة ──────────────────────────────────────────────
@@ -307,7 +378,7 @@ def missing_for_class(school_class, semester, year):
     subjects = MarksSubject.objects.filter(school_year=year, semester=semester, student_class=school_class)
     students = list(Student.objects.filter(student_class=school_class).order_by('display_order', 'full_name', 'id'))
     marks = {}
-    for m in StudentMark.objects.filter(school_year=year, semester=semester, student__in=students):
+    for m in StudentMark.objects.filter(school_year=year, semester=semester, student__in=students).exclude(exam_type=AVG_TYPE):
         marks.setdefault((m.student_id, m.subject), []).append(m)
     undefined, report = [], []
     for subject in subjects:

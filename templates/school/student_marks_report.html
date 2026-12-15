@@ -41,6 +41,7 @@
 <div class="toolbar">
     <button type="button" onclick="window.print()">طباعة</button>
     <a href="{% url 'student_detail' student.id %}">العودة لملف الطالب</a>
+    {% if request.user.profile.role != 'student' %}{% if show_numbers %}<a href="?">التقدير فقط (للأهل)</a>{% else %}<a href="?numbers=1">إظهار العلامات (للإدارة)</a>{% endif %}{% endif %}
 </div>
 <div class="sheet"><div class="frame">
     <div class="gov">
@@ -62,7 +63,8 @@
     {% for sem, data in tables.semesters.items %}
     <h2>{{ data.label }}</h2>
     <table>
-        <thead><tr><th style="width:26%">المبحث</th><th>الامتحانات والعلامات</th></tr></thead>
+        {% if show_numbers %}
+        <thead><tr><th style="width:24%">المبحث</th><th>الامتحانات والعلامات</th><th style="width:10%">المعدل</th><th style="width:13%">التقدير</th></tr></thead>
         <tbody>
         {% for sub in data.subjects %}
         <tr>
@@ -72,12 +74,20 @@
                 {% for t in sub.missing %}<span class="none">{{ t }}: لم تُرصد</span>{% if not forloop.last %} &nbsp;|&nbsp; {% endif %}{% endfor %}
                 {% if not sub.rows and not sub.missing %}<span class="none">لا امتحانات معرّفة بعد</span>{% endif %}
             </td>
+            <td>{{ sub.average|floatformat:"-2"|default:"—" }}</td>
+            <td><b>{{ sub.grade|default:"—" }}</b></td>
         </tr>
         {% endfor %}
         </tbody>
+        {% else %}
+        <thead><tr><th style="width:60%">المبحث</th><th>التقدير</th></tr></thead>
+        <tbody>
+        {% for sub in data.subjects %}<tr><td class="s">{{ sub.subject }}</td><td><b>{% if sub.grade %}{{ sub.grade }}{% else %}<span class="none">لم يُرصد بعد</span>{% endif %}</b></td></tr>{% endfor %}
+        </tbody>
+        {% endif %}
     </table>
     {% endfor %}
-    <div class="note">العلامات منقولة من سجلات بيئة التواصل الإلكتروني المدرسي (الإيسكول). «لم تُرصد»: لا علامة مسجلة لهذا الامتحان حتى تاريخ الطباعة.</div>
+    <div class="note">التقديرات من سجلات بيئة التواصل الإلكتروني المدرسي (الإيسكول): ممتاز 90 فأكثر، جيد جداً 80-89، جيد 70-79، مقبول 60-69، وغير ذلك ضعيف. «لم يُرصد بعد»: لا علامة مسجلة حتى تاريخ الطباعة.</div>
     <div class="sign">
         <div>معلم الصف<div class="line">&nbsp;</div></div>
         <div>ختم المدرسة<div class="line">&nbsp;</div></div>

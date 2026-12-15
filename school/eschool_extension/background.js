@@ -87,7 +87,21 @@ async function readStep(info, grade, namesOnly, day, mode) {
           const types = header
             ? [...header.cells].slice(2).map(clean).filter((t) => t && t !== 'ملاحظات' && !t.startsWith('معدل'))
             : [];
-          subjects.push({semester: Number(semester), subject: subject.subject_name_ar, exam_types: types});
+          // معدل الفصل لكل طالب كما يحسبه الإيسكول (لتقدير الأهل وترتيب الأوائل)
+          const averages = [];
+          const bookTable = tables.find((t) => [...t.rows].some((r) => clean(r.cells[0]) === 'الرقم'));
+          if (header && bookTable) {
+            const cells = [...header.cells].map(clean);
+            const at = cells.findIndex((t) => t.startsWith('معدل'));
+            if (at >= 0) {
+              for (const row of [...bookTable.rows]) {
+                if (/^\d+$/.test(clean(row.cells[0])) && row.cells.length > at) {
+                  averages.push({name: clean(row.cells[1]), value: clean(row.cells[at])});
+                }
+              }
+            }
+          }
+          subjects.push({semester: Number(semester), subject: subject.subject_name_ar, exam_types: types, averages});
         }
       }
       const listText = await post({

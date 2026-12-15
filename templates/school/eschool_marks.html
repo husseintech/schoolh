@@ -6,6 +6,8 @@
     <div class="card-body">
         <div class="d-flex flex-wrap gap-2">
             <button type="button" id="eschool-marks" class="btn btn-primary" disabled><i class="bi bi-journal-text"></i> قراءة العلامات من الإيسكول</button>
+            <a class="btn btn-outline-secondary" href="{% url 'marks_top' %}"><i class="bi bi-trophy"></i> أوائل الصفوف 5 و6</a>
+            <a class="btn btn-outline-secondary" href="{% url 'marks_lower' %}"><i class="bi bi-stars"></i> تقدير الصفوف 1-4</a>
             <a class="btn btn-outline-secondary" href="{% url 'marks_missing' %}"><i class="bi bi-exclamation-triangle"></i> تقرير العلامات غير المدخلة</a>
             <a class="btn btn-outline-secondary" href="{% url 'eschool_sync' %}"><i class="bi bi-grid"></i> كل الأقسام</a>
         </div>
@@ -20,7 +22,7 @@
 {% if data %}
 <div class="card mt-3"><div class="card-body">
     <div class="alert alert-info">السنة الدراسية: <strong>{{ data.year|default:'—' }}</strong> · طلاب طابقتهم بالصف والاسم: <strong>{{ data.matched }}</strong>
-        · علامات جديدة: <strong>{{ data.new }}</strong> · معدّلة: <strong>{{ data.changed|length }}</strong> · دون تغيير: <strong>{{ data.same }}</strong></div>
+        · علامات جديدة: <strong>{{ data.new }}</strong> · معدّلة: <strong>{{ data.changed|length }}</strong> · دون تغيير: <strong>{{ data.same }}</strong> · معدلات مباحث جديدة أو متغيّرة: <strong>{{ data.averages }}</strong></div>
     {% for p in data.problems|slice:":15" %}<div class="alert alert-secondary py-2">{{ p }}</div>{% endfor %}
     {% if data.unmatched %}
     <details class="mb-3"><summary class="text-danger">طلاب لم أطابقهم ({{ data.unmatched|length }}) — صحّح الاسم من «مقارنة الأسماء» ثم أعد القراءة</summary>
@@ -37,7 +39,7 @@
         <tbody>{% for r in data.changed|slice:":60" %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.key.2 }}</td><td>{{ r.key.3 }}</td><td>{{ r.old|default_if_none:"" }}</td><td>{{ r.shown }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
-    {% if data.new or data.changed or data.subjects %}
+    {% if data.new or data.changed or data.averages or data.subjects %}
     <form method="post">{% csrf_token %}
         <input type="hidden" name="payload" value="{{ payload }}">
         <input type="hidden" name="action" value="apply">

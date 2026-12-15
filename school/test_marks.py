@@ -153,3 +153,69 @@ class StandardColumnsAndGradesTests(TestCase):
         self.assertEqual(marks.compare_marks(data)['same'], 1)
         report = marks.missing_for_class(self.lower, 1, '2026-2027')
         self.assertEqual(report['subjects'], [])
+
+
+class RankingAndGradeViewTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user('boss', password='x')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.admin = admin
+        self.five = Class.objects.create(name='5أ')
+        self.two = Class.objects.create(name='2أ')
+        self.s = [make_student(f's{i}', f'طالب {i}', self.five, str(100 + i)) for i in range(4)]
+        for subject in ('اللغة العربية', 'الفنون والحرف', 'التربية البدنية'):
+            MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.five, subject=subject, exam_types='يومي أول')
+        table = {  # عربي، فنون، بدنية
+            0: (95, 100, 100), 1: (99, 100, 100), 2: (100, 80, 100), 3: (70, 100, 100)}
+        for i, vals in table.items():
+            for subject, v in zip(('اللغة العربية', 'الفنون والحرف', 'التربية البدنية'), vals):
+                StudentMark.objects.create(student=self.s[i], school_year='2026-2027', semester=1, subject=subject, exam_type='يومي أول', mark=v)
+                StudentMark.objects.create(student=self.s[i], school_year='2026-2027', semester=1, subject=subject, exam_type='الاختبار النهائي', mark=v)
+                StudentMark.objects.create(student=self.s[i], school_year='2026-2027', semester=1, subject=subject, exam_type=marks.AVG_TYPE, mark=v)
+
+    def test_grade_scale(self):
+        self.assertEqual([marks.grade_for(v) for v in (95, 90, 89.99, 80, 70, 60, 59)],
+                         ['ممتاز', 'ممتاز', 'جيد جداً', 'جيد جداً', 'جيد', 'مقبول', 'ضعيف'])
+
+    def test_top_requires_full_arts_and_pe(self):
+        from . import marks_reports
+        report = marks_reports.top_students(self.five, 1, '2026-2027', 4)
+        names = [r['student'].full_name for r in report['top']]
+        self.assertEqual(names, ['طالب 1', 'طالب 0', 'طالب 3'])      # طالب 2 دونه في الفنون
+        self.assertTrue(any('الفنون' in x for r in report['others'] for x in r['reasons']))
+
+    def test_student_view_shows_grade_without_numbers_and_staff_can_toggle(self):
+        self.client.force_login(self.s[0].user)
+        page = self.client.get(reverse('my_marks'))
+        self.assertContains(page, 'ممتاز')
+        self.assertNotContains(page, 'يومي أول')
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(reverse('student_marks_report', args=[self.s[0].id])), 'يومي أول')
+        self.assertContains(self.client.get(reverse('student_marks_report', args=[self.s[0].id]), {'numbers': '1'}), 'يومي أول')
+        self.assertContains(self.client.get(reverse('marks_top')), 'طالب 1')
+
+    def test_lower_grades_report(self):
+        from . import marks_reports
+        subjects = ('اللغة العربية', 'الرياضيات', 'التربية الوطنية و الحياتية')
+        for subject in subjects:
+            MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.two, subject=subject)
+        a, b = make_student('a', 'طالب ممتاز', self.two, '201'), make_student('b', 'طالب تنشئة', self.two, '202')
+        for student, grades in ((a, ('ممتاز', 'ممتاز', 'ممتاز')), (b, ('ممتاز', 'ممتاز', 'جيد'))):
+            for subject, g in zip(subjects, grades):
+                StudentMark.objects.create(student=student, school_year='2026-2027', semester=1, subject=subject, exam_type='تقدير', grade_text=g)
+        report = marks_reports.lower_grades(self.two, 1, '2026-2027')
+        self.assertEqual([s.full_name for s in report['all_excellent']], ['طالب ممتاز'])
+        self.assertEqual([n['student'].full_name for n in report['near']], ['طالب تنشئة'])
+        self.assertTrue(report['near'][0]['upbringing_lacks'])
+        self.assertEqual([m['student'].full_name for m in report['mismatch']], ['طالب تنشئة'])
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('marks_lower')), 'طالب تنشئة')
+
+
+    def test_no_grade_before_final_exam(self):
+        student = make_student('early', 'مبكر', self.five, '300')
+        for t, v in (('يومي أول', 3), (marks.AVG_TYPE, 3)):
+            StudentMark.objects.create(student=student, school_year='2026-2027', semester=1, subject='اللغة العربية', exam_type=t, mark=v)
+        rows = list(StudentMark.objects.filter(student=student))
+        summary = marks.subject_summary(rows)
+        self.assertEqual((summary['grade'], summary['average']), ('', None))
