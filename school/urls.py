@@ -306,6 +306,7 @@ urlpatterns = [
     path('absence/eschool-sync/', eschool_sync.eschool_hub, name='eschool_sync'),
     path('absence/eschool-sync/absence/', eschool_sync.eschool_sync, {'section': 'absence'}, name='eschool_absence'),
     path('absence/eschool-sync/names/', eschool_sync.eschool_sync, {'section': 'names'}, name='eschool_names'),
+    path('absence/eschool-sync/students/', eschool_sync.eschool_students, name='eschool_students'),
     path('absence/eschool-sync/extension.zip', eschool_sync.eschool_extension_download, name='eschool_extension_download'),
     path('absence/frequent/', attendance_followup.frequent_absence_report, name='frequent_absence_report'),
 

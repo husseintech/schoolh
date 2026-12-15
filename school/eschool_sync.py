@@ -458,6 +458,110 @@ def names_page(request, raw, data):
     })
 
 
+DATA_FIELDS = (
+    ('birth_date', 'تاريخ الميلاد'),
+    ('parent_name', 'اسم ولي الأمر'),
+    ('address', 'مكان السكن'),
+)
+
+
+def parse_birth_date(value):
+    """يقبل yyyy-mm-dd أو dd/mm/yyyy بأرقام عربية أو لاتينية، وإلا يعيد None."""
+    text = ''.join(str(int(c)) if c.isdecimal() else c for c in str(value or '')).strip()
+    found = re.fullmatch(r'(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})', text)
+    if found:
+        year, month, day = map(int, found.groups())
+    else:
+        found = re.fullmatch(r'(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})', text)
+        if not found:
+            return None
+        day, month, year = map(int, found.groups())
+    try:
+        result = date(year, month, day)
+    except ValueError:
+        return None
+    return result if 1990 <= year and result < timezone.localdate() else None
+
+
+def compare_student_data(data):
+    """يقارن بيانات الإيسكول ببيانات المنصة (بالهوية فقط). لا يغير شيئاً."""
+    by_id = {id_key(s.student_id): s for s in Student.objects.select_related('student_class') if id_key(s.student_id)}
+    rows, problems, matched, unmatched, seen = [], [], 0, 0, set()
+    for entry in data['classes']:
+        for item in entry.get('roster') or []:
+            student = by_id.get(id_key(item.get('national_id')))
+            if not student or student.pk in seen:
+                unmatched += 1
+                continue
+            seen.add(student.pk)
+            matched += 1
+            raw_date = squeeze(item.get('birth_date'))
+            new_values = {
+                'birth_date': parse_birth_date(raw_date) if raw_date else None,
+                'parent_name': squeeze(item.get('guardian')),
+                'address': squeeze(item.get('address')),
+            }
+            if raw_date and new_values['birth_date'] is None:
+                problems.append(f'{student.full_name}: تاريخ الميلاد «{raw_date}» غير مفهوم')
+            for field, label in DATA_FIELDS:
+                new, old = new_values[field], getattr(student, field)
+                if not new or new == old or (field == 'parent_name' and len(new) > 200):
+                    continue
+                old_text = squeeze(old) if field != 'birth_date' else (old.isoformat() if old else '')
+                if field == 'birth_date':
+                    new_text = new.isoformat()
+                else:
+                    new_text = new
+                kind = 'fill' if not old_text else 'diff'
+                rows.append({'student': student, 'field': field, 'label': label,
+                             'old': old_text, 'new': new, 'new_text': new_text, 'kind': kind,
+                             'key': f'{student.pk}:{field}'})
+    return {
+        'rows': rows, 'fill': [r for r in rows if r['kind'] == 'fill'],
+        'diff': [r for r in rows if r['kind'] == 'diff'], 'problems': problems,
+        'matched': matched, 'unmatched': unmatched,
+    }
+
+
+@transaction.atomic
+def apply_student_data(comparison, chosen):
+    wanted = {r['key']: r for r in comparison['rows']}
+    done = []
+    for key in sorted(chosen):
+        row = wanted.get(key)
+        if not row:
+            continue
+        setattr(row['student'], row['field'], row['new'])
+        row['student'].save(update_fields=[row['field']])
+        done.append(f"{row['student'].full_name}: {row['label']} ← {row['new_text']}")
+    return done
+
+
+@never_cache
+@admin_only
+def eschool_students(request):
+    context = {'today': timezone.localdate()}
+    if request.method == 'POST':
+        raw = request.POST.get('payload', '')
+        try:
+            data = parse_payload(raw)
+            comparison = compare_student_data(data)
+        except (ValueError, AttributeError, TypeError):
+            messages.error(request, 'تعذرت قراءة البيانات القادمة من الإضافة')
+            return redirect(request.path)
+        if request.POST.get('action') == 'apply':
+            done = apply_student_data(comparison, set(request.POST.getlist('fix')))
+            if done:
+                from .views import log_action
+                log_action(request.user, 'تحديث بيانات الطلاب من الإيسكول', '\n'.join(done))
+                messages.success(request, f'تم تحديث {len(done)} بياناً')
+                comparison = compare_student_data(data)
+            else:
+                messages.error(request, 'لم تختر أي تعديل')
+        context.update({'data': comparison, 'payload': raw})
+    return render(request, 'school/eschool_student_data.html', context)
+
+
 @admin_only
 def eschool_hub(request):
     return render(request, 'school/eschool_hub.html')

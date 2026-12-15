@@ -1,0 +1,78 @@
+{% extends 'school/base.html' %}
+{% block title %}بيانات الطلاب من الإيسكول{% endblock %}
+{% block page_heading %}بيانات الطلاب من الإيسكول{% endblock %}
+{% block content %}
+<div class="card d-print-none">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="eschool-students" class="btn btn-primary" disabled><i class="bi bi-person-vcard"></i> قراءة بيانات الطلاب من الإيسكول</button>
+            <a class="btn btn-outline-secondary" href="{% url 'eschool_sync' %}"><i class="bi bi-grid"></i> كل الأقسام</a>
+        </div>
+        <div id="eschool-status" class="alert alert-info mt-3 mb-0">الإضافة غير مثبتة في هذا المتصفح.</div>
+        <form id="eschool-form" method="post">{% csrf_token %}
+            <input type="hidden" name="payload" id="eschool-payload">
+        </form>
+    </div>
+</div>
+
+{% if data %}
+<div class="card mt-3"><div class="card-body">
+    <div class="alert alert-info">طلاب طابقتهم برقم الهوية: <strong>{{ data.matched }}</strong>
+        {% if data.unmatched %} · غير موجودين في المنصة أو مكررون: <strong>{{ data.unmatched }}</strong> (راجع «مقارنة الأسماء»){% endif %}</div>
+    {% for p in data.problems %}<div class="alert alert-secondary py-2">{{ p }}</div>{% endfor %}
+    {% if data.rows %}
+    <form method="post">{% csrf_token %}
+        <input type="hidden" name="payload" value="{{ payload }}">
+        <input type="hidden" name="action" value="apply">
+        {% if data.fill %}
+        <h6>بيانات ناقصة في المنصة ({{ data.fill|length }})</h6>
+        <div class="table-responsive"><table class="table table-sm table-bordered">
+            <thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('.fill-box').forEach(b => b.checked = this.checked)" checked></th><th>الطالب</th><th>الصف</th><th>البيان</th><th>القيمة في الإيسكول</th></tr></thead>
+            <tbody>{% for r in data.fill %}<tr><td><input class="fill-box" type="checkbox" name="fix" value="{{ r.key }}" checked></td><td>{{ r.student.full_name }}</td><td>{{ r.student.student_class.name|default:'' }}</td><td>{{ r.label }}</td><td>{{ r.new_text }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+        {% if data.diff %}
+        <h6 class="mt-4">بيانات تختلف عمّا في المنصة ({{ data.diff|length }}) — غير محددة، اختر ما تريد استبداله</h6>
+        <div class="table-responsive"><table class="table table-sm table-bordered">
+            <thead><tr><th></th><th>الطالب</th><th>الصف</th><th>البيان</th><th>في المنصة</th><th>في الإيسكول</th></tr></thead>
+            <tbody>{% for r in data.diff %}<tr><td><input type="checkbox" name="fix" value="{{ r.key }}"></td><td>{{ r.student.full_name }}</td><td>{{ r.student.student_class.name|default:'' }}</td><td>{{ r.label }}</td><td>{{ r.old }}</td><td>{{ r.new_text }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+        <button class="btn btn-success mt-2"><i class="bi bi-check2-circle"></i> تحديث المنصة بما اخترته</button>
+    </form>
+    {% else %}
+    <div class="alert alert-success mb-0">لا يوجد ناقص ولا اختلاف في البيانات.</div>
+    {% endif %}
+</div></div>
+{% endif %}
+
+<script>
+(function () {
+    const button = document.getElementById('eschool-students');
+    const status = document.getElementById('eschool-status');
+    const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: 'students', day: ''}, window.location.origin);
+    window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (event.source !== window || !msg || msg.source !== 'schoolhh-extension') return;
+        if (msg.type === 'ready') {
+            button.disabled = false;
+            status.textContent = 'الإضافة جاهزة. تأكد أنك مسجل الدخول إلى الإيسكول.';
+        } else if (msg.type === 'progress') {
+            status.textContent = msg.text;
+        } else if (msg.type === 'error') {
+            button.disabled = false;
+            status.textContent = msg.text;
+        } else if (msg.type === 'done') {
+            document.getElementById('eschool-payload').value = JSON.stringify(msg.data);
+            document.getElementById('eschool-form').submit();
+        }
+    });
+    button.addEventListener('click', () => {
+        button.disabled = true;
+        status.textContent = 'جارٍ القراءة من الإيسكول...';
+        send('start');
+    });
+    send('ping');
+})();
+</script>
+{% endblock %}

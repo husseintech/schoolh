@@ -67,8 +67,23 @@ async function readStep(info, grade, namesOnly, day) {
       module: 'reports', page: 'studentInClass_PopUpReport',
       school_id: info.schoolId, grade_id: grade.id, year: info.listYear,
     });
+    // أعمدة التقرير تُقرأ بأسمائها لا بمواضعها، وتخرج البيانات الإضافية مع كل طالب
+    let columns = {};
+    for (const table of list.querySelectorAll('table')) {
+      const head = [...table.rows].find((r) => [...r.cells].some((c) => clean(c) === 'رقم هوية الطالب'));
+      if (head) { [...head.cells].forEach((c, i) => { if (!(clean(c) in columns)) columns[clean(c)] = i; }); break; }
+    }
+    const field = (row, title, fallback) => {
+      const at = title in columns ? columns[title] : fallback;
+      return at === undefined ? '' : clean(row.cells[at]);
+    };
     for (const row of rowsUnder(list, 'رقم هوية الطالب') || []) {
-      roster.push({name: clean(row.cells[1]), national_id: clean(row.cells[2])});
+      roster.push({
+        name: field(row, 'اسم الطالب', 1), national_id: field(row, 'رقم هوية الطالب', 2),
+        gender: field(row, 'الجنس'), birth_date: field(row, 'تاريخ الميلاد'),
+        guardian: field(row, 'ولي الأمر'), guardian_id: field(row, 'رقم هوية ولي الأمر'),
+        birth_place: field(row, 'مكان الولادة'), address: field(row, 'مكان السكن الحالي'),
+      });
     }
     if (!roster.length) errors.push(`${grade.name}: لم أتمكن من قراءة أرقام الهوية، وستكون المطابقة بالاسم`);
     if (namesOnly) {
@@ -132,13 +147,13 @@ async function runStep(tabId, info, grade, namesOnly, day = '') {
   return {error: problem};
 }
 
-async function readAll(say, namesOnly, day) {
+async function readAll(say, namesOnly, day, mode) {
   // تبويب خاص بالإضافة حتى لا يقطع تصفّح المدير القراءة
   const tab = await chrome.tabs.create({url: REPORTS, active: false});
   try {
     const info = await runStep(tab.id, null, null, namesOnly, day);
     if (info.error) throw new Error(info.error);
-    const result = {version: 1, mode: namesOnly ? 'names' : 'absence', school_year: info.yearText, day, classes: [], errors: []};
+    const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: []};
     for (let i = 0; i < info.grades.length; i++) {
       const grade = info.grades[i];
       say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
@@ -162,8 +177,10 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener(async (message) => {
     try {
       const data = await readAll(
-        (text) => send({type: 'progress', text}), Boolean(message && message.mode === 'names'),
-        (message && message.mode !== 'names' && message.day) || '');
+        (text) => send({type: 'progress', text}),
+        Boolean(message && (message.mode === 'names' || message.mode === 'students')),
+        (message && message.mode !== 'names' && message.mode !== 'students' && message.day) || '',
+        (message && message.mode) || '');
       send({type: 'done', data});
     } catch (e) {
       send({type: 'error', text: 'تعذرت القراءة: ' + e.message});

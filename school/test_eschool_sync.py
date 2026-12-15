@@ -224,9 +224,50 @@ class EschoolSyncTests(TestCase):
         response = self.client.post(reverse('eschool_absence'), {'payload': 'x'})
         self.assertEqual(response.status_code, 302)
 
+    def student_payload(self, **item):
+        row = {'name': 'محمد ايمن نعيم رشايدة', 'national_id': '000000001', 'birth_date': '15/03/2015',
+               'guardian': 'ايمن رشايدة', 'address': 'يطا'}
+        row.update(item)
+        return json.dumps({'mode': 'students', 'classes': [{'name': 'الأول الأساسي أ', 'roster': [row]}]})
+
+    def test_student_data_preview_changes_nothing(self):
+        self.student.student_id = '000000001'
+        self.student.save()
+        response = self.client.post(reverse('eschool_students'), {'payload': self.student_payload()})
+        self.assertContains(response, 'بيانات ناقصة')
+        self.student.refresh_from_db()
+        self.assertIsNone(self.student.birth_date)
+        self.assertEqual(self.student.parent_name, '')
+
+    def test_student_data_apply_only_chosen(self):
+        self.student.student_id = '000000001'
+        self.student.save()
+        key = f'{self.student.pk}:birth_date'
+        self.client.post(reverse('eschool_students'), {'payload': self.student_payload(), 'action': 'apply', 'fix': [key]})
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.birth_date, date(2015, 3, 15))
+        self.assertEqual(self.student.parent_name, '')
+
+    def test_student_data_never_overwrites_without_choice(self):
+        self.student.student_id = '000000001'
+        self.student.birth_date = date(2014, 1, 1)
+        self.student.save()
+        response = self.client.post(reverse('eschool_students'), {'payload': self.student_payload()})
+        self.assertContains(response, 'تختلف عمّا في المنصة')
+        self.client.post(reverse('eschool_students'), {'payload': self.student_payload(), 'action': 'apply', 'fix': []})
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.birth_date, date(2014, 1, 1))
+
+    def test_birth_date_formats(self):
+        from .eschool_sync import parse_birth_date
+        self.assertEqual(parse_birth_date('2015-03-15'), date(2015, 3, 15))
+        self.assertEqual(parse_birth_date('١٥/٠٣/٢٠١٥'), date(2015, 3, 15))
+        self.assertIsNone(parse_birth_date('31/02/2015'))
+        self.assertIsNone(parse_birth_date('غير معروف'))
+
     def test_only_admin(self):
         self.client.force_login(self.make_user('t', 'teacher'))
-        for name in ('eschool_sync', 'eschool_absence', 'eschool_names', 'eschool_extension_download'):
+        for name in ('eschool_sync', 'eschool_absence', 'eschool_names', 'eschool_students', 'eschool_extension_download'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 302)
 
     def test_download_has_extension_files(self):
