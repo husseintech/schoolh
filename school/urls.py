@@ -303,7 +303,9 @@ urlpatterns = [
     # Absence
     path('absence/', views.absence_list, name='absence_list'),
     path('absence/report/', views.absence_report, name='absence_report'),
-    path('absence/eschool-sync/', eschool_sync.eschool_sync, name='eschool_sync'),
+    path('absence/eschool-sync/', eschool_sync.eschool_hub, name='eschool_sync'),
+    path('absence/eschool-sync/absence/', eschool_sync.eschool_sync, {'section': 'absence'}, name='eschool_absence'),
+    path('absence/eschool-sync/names/', eschool_sync.eschool_sync, {'section': 'names'}, name='eschool_names'),
     path('absence/eschool-sync/extension.zip', eschool_sync.eschool_extension_download, name='eschool_extension_download'),
     path('absence/frequent/', attendance_followup.frequent_absence_report, name='frequent_absence_report'),
 

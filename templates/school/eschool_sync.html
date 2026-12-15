@@ -1,32 +1,26 @@
 {% extends 'school/base.html' %}
-{% block title %}مزامنة غياب الإيسكول{% endblock %}
-{% block page_heading %}مزامنة الغياب من الإيسكول{% endblock %}
+{% block title %}{% if section == 'names' %}مقارنة أسماء الإيسكول{% else %}غياب الإيسكول{% endif %}{% endblock %}
+{% block page_heading %}{% if section == 'names' %}مقارنة الأسماء مع الإيسكول{% else %}غياب الطلاب من الإيسكول{% endif %}{% endblock %}
 {% block content %}
 <div class="card d-print-none">
     <div class="card-body">
         <div class="d-flex flex-wrap gap-2">
+            {% if section == 'names' %}
+            <button type="button" id="eschool-names" class="btn btn-primary" disabled><i class="bi bi-people"></i> مقارنة الأسماء</button>
+            {% else %}
             <button type="button" id="eschool-start" class="btn btn-primary" disabled><i class="bi bi-arrow-repeat"></i> قراءة الغياب من الإيسكول</button>
-            <button type="button" id="eschool-names" class="btn btn-outline-primary" disabled><i class="bi bi-people"></i> مقارنة الأسماء</button>
-            <a class="btn btn-outline-secondary" href="{% url 'eschool_extension_download' %}"><i class="bi bi-download"></i> تنزيل إضافة المزامنة</a>
+            {% endif %}
+            <a class="btn btn-outline-secondary" href="{% url 'eschool_sync' %}"><i class="bi bi-grid"></i> كل الأقسام</a>
         </div>
         <div id="eschool-status" class="alert alert-info mt-3 mb-0">الإضافة غير مثبتة في هذا المتصفح.</div>
-        <details class="mt-3">
-            <summary>طريقة التثبيت (مرة واحدة على كل حاسوب)</summary>
-            <ol class="mt-2 mb-0">
-                <li>نزّل الإضافة وفك الضغط عنها.</li>
-                <li>افتح في Chrome العنوان <code dir="ltr">chrome://extensions</code> وفعّل «وضع المطوّر».</li>
-                <li>اضغط Load unpacked واختر مجلد <code dir="ltr">schoolhh-eschool-sync</code>.</li>
-                <li>أعد تحميل هذه الصفحة، وسجّل الدخول إلى الإيسكول بحساب المدرسة.</li>
-            </ol>
-        </details>
         <form id="eschool-form" method="post">{% csrf_token %}
             <input type="hidden" name="payload" id="eschool-payload">
             <input type="hidden" name="want" id="eschool-want">
-            <label class="form-label mt-3" for="eschool-day">يوم الغياب (اتركه فارغاً لكل الأيام)</label>
+            {% if section != 'names' %}<label class="form-label mt-3" for="eschool-day">يوم الغياب (اتركه فارغاً لكل الأيام)</label>
             <div class="d-flex flex-wrap gap-2">
                 <input type="date" name="day" id="eschool-day" class="form-control w-auto" max="{{ today|date:'Y-m-d' }}" value="{{ today|date:'Y-m-d' }}">
                 <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('eschool-day').value='{{ today|date:'Y-m-d' }}'">اليوم</button>
-            </div>
+            </div>{% endif %}
         </form>
     </div>
 </div>
@@ -194,12 +188,12 @@ document.querySelectorAll('.eschool-all').forEach((all) => all.addEventListener(
     all.closest('table').querySelectorAll('input[name=fix]').forEach((box) => { box.checked = all.checked; });
 }));
 (function () {
-    const button = document.getElementById('eschool-start');
+    const button = document.getElementById('eschool-start') || {};
     const status = document.getElementById('eschool-status');
-    const namesButton = document.getElementById('eschool-names');
+    const namesButton = document.getElementById('eschool-names') || {};
     const want = document.getElementById('eschool-want');
     const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: want.value,
-        day: document.getElementById('eschool-day').value}, window.location.origin);
+        day: (document.getElementById('eschool-day') || {}).value || ''}, window.location.origin);
     window.addEventListener('message', (event) => {
         const msg = event.data;
         if (event.source !== window || !msg || msg.source !== 'schoolhh-extension') return;
@@ -222,8 +216,8 @@ document.querySelectorAll('.eschool-all').forEach((all) => all.addEventListener(
         status.textContent = 'جارٍ القراءة من الإيسكول...';
         send('start');
     };
-    button.addEventListener('click', () => read(''));
-    namesButton.addEventListener('click', () => read('names'));
+    if (button.addEventListener) button.addEventListener('click', () => read(''));
+    if (namesButton.addEventListener) namesButton.addEventListener('click', () => read('names'));
     send('ping');
 })();
 </script>

@@ -454,14 +454,19 @@ def names_page(request, raw, data):
         elif action == 'apply':
             messages.error(request, 'لم تختر أي تعديل')
     return render(request, 'school/eschool_sync.html', {
-        'names': comparison, 'payload': raw, 'today': timezone.localdate(),
+        'names': comparison, 'payload': raw, 'today': timezone.localdate(), 'section': 'names',
     })
+
+
+@admin_only
+def eschool_hub(request):
+    return render(request, 'school/eschool_hub.html')
 
 
 @never_cache
 @admin_only
-def eschool_sync(request):
-    context = {}
+def eschool_sync(request, section='absence'):
+    context = {'section': section}
     if request.method == 'POST':
         raw = request.POST.get('payload', '')
         try:
@@ -481,12 +486,12 @@ def eschool_sync(request):
                 return names_page(request, raw, data)
             if chosen and only_day is None:
                 messages.error(request, 'التاريخ المختار غير صالح أو في المستقبل')
-                return redirect('eschool_sync')
+                return redirect(request.path)
             show_all = request.POST.get('show_all') == '1'
             plan = build_plan(data, only_day, only_new=not show_all)
         except (ValueError, AttributeError, TypeError):
             messages.error(request, 'تعذرت قراءة البيانات القادمة من الإضافة')
-            return redirect('eschool_sync')
+            return redirect(request.path)
 
         if request.POST.get('action') == 'merge':
             before = StudentAbsence.objects.count()
@@ -498,9 +503,9 @@ def eschool_sync(request):
             from .views import log_action
             log_action(request.user, 'دمج غياب من الإيسكول', f'{added} يوم غياب')
             messages.success(request, f'تم إدخال {added} يوم غياب إلى المنصة')
-            return redirect('eschool_sync')
+            return redirect(request.path)
 
-        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all, 'read_day': read_day}
+        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all, 'read_day': read_day, 'section': section}
     context['today'] = timezone.localdate()
     return render(request, 'school/eschool_sync.html', context)
 
