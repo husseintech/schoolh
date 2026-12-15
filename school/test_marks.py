@@ -179,7 +179,7 @@ class RankingAndGradeViewTests(TestCase):
 
     def test_top_requires_full_arts_and_pe(self):
         from . import marks_reports
-        report = marks_reports.top_students(self.five, 1, '2026-2027', 4)
+        report = marks_reports.top_students(self.five, 1, '2026-2027', 4)          # الأعلى في الصف
         names = [r['student'].full_name for r in report['top']]
         self.assertEqual(names, ['طالب 1', 'طالب 0', 'طالب 3'])      # طالب 2 دونه في الفنون
         self.assertTrue(any('الفنون' in x for r in report['others'] for x in r['reasons']))

@@ -25,15 +25,23 @@ def _rows_by_student(school_class, semester, year):
     return students, grouped
 
 
-def top_students(school_class, semester, year, count=4, threshold=Decimal('100')):
+def top_students(school_class, semester, year, count=4, threshold=None):
     """ترتيب طلاب صف (5 فما فوق) بمعدل مباحثهم. شرط الأوائل أن تبلغ علامتا الفنون والبدنية الحدّ المطلوب."""
     subjects = [s.subject for s in MarksSubject.objects.filter(school_year=year, semester=semester, student_class=school_class)]
     students, grouped = _rows_by_student(school_class, semester, year)
     ranked = []
+    per_student = {}
+    for student in students:
+        per_student[student.pk] = {sub: subject_summary(grouped.get((student.pk, sub), []))['average'] for sub in subjects}
+    # الحد المطلوب للفنون والبدنية: رقم يحدده المدير، وإلا أعلى علامة في الصف نفسه
+    limits = {}
+    for special in (ARTS, PE):
+        values = [v[special] for v in per_student.values() if v.get(special) is not None]
+        limits[special] = threshold if threshold is not None else (max(values) if values else None)
     for student in students:
         averages, missing = {}, []
         for subject in subjects:
-            avg = subject_summary(grouped.get((student.pk, subject), []))['average']
+            avg = per_student[student.pk][subject]
             if avg is None:
                 missing.append(subject)
             else:
@@ -42,8 +50,9 @@ def top_students(school_class, semester, year, count=4, threshold=Decimal('100')
         if missing:
             reasons.append('علامات غير مكتملة: ' + '، '.join(missing))
         for special in (ARTS, PE):
-            if special in subjects and averages.get(special, Decimal('-1')) < threshold:
-                reasons.append(f'{special} دون {threshold:g}')
+            limit = limits[special]
+            if special in subjects and limit is not None and averages.get(special, Decimal('-1')) < limit:
+                reasons.append(f'{special} دون {limit:g}')
         overall = (sum(averages.values()) / len(averages)).quantize(Decimal('0.01')) if averages and not missing else None
         ranked.append({'student': student, 'averages': averages, 'overall': overall, 'reasons': reasons,
                        'eligible': not reasons and overall is not None})
@@ -51,7 +60,7 @@ def top_students(school_class, semester, year, count=4, threshold=Decimal('100')
     for place, row in enumerate(eligible, 1):
         row['place'] = place
     others = [r for r in ranked if not r['eligible']]
-    return {'class': school_class, 'subjects': subjects, 'eligible': eligible, 'top': eligible[:count],
+    return {'class': school_class, 'subjects': subjects, 'limits': limits, 'eligible': eligible, 'top': eligible[:count],
             'others': others, 'students': len(students)}
 
 
@@ -61,9 +70,10 @@ def marks_top(request):
     try:
         semester = int(request.GET.get('semester', '1'))
         count = max(1, min(int(request.GET.get('count', '4')), 20))
-        threshold = Decimal(request.GET.get('threshold', '100'))
+        raw = request.GET.get('threshold', '').strip()
+        threshold = Decimal(raw) if raw else None
     except (ValueError, ArithmeticError):
-        semester, count, threshold = 1, 4, Decimal('100')
+        semester, count, threshold = 1, 4, None
     classes = [c for c in Class.objects.all().order_by('name') if class_level(c) >= 5]
     chosen = request.GET.get('class', '')
     reports = []

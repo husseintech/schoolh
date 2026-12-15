@@ -11,14 +11,15 @@
         <div class="col-md-2"><label class="form-label">الفصل</label>
             <select name="semester" class="form-select" onchange="this.form.submit()">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
         <div class="col-md-2"><label class="form-label">عدد الأوائل</label><input type="number" name="count" min="1" max="20" value="{{ count }}" class="form-control"></div>
-        <div class="col-md-3"><label class="form-label">أدنى علامة للفنون والبدنية</label><input type="number" name="threshold" step="0.5" value="{{ threshold|floatformat:'-2' }}" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label">علامة الفنون والبدنية المطلوبة</label><input type="number" name="threshold" step="0.5" value="{% if threshold %}{{ threshold|floatformat:'-2' }}{% endif %}" placeholder="فارغ = الأعلى في الصف" class="form-control"></div>
         <div class="col-auto"><button class="btn btn-primary">عرض</button> <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button></div>
     </form>
-    <p class="text-muted small mt-2 mb-0">شرط الأوائل: أن تبلغ علامتا «الفنون والحرف» و«التربية البدنية» الحدّ المطلوب (100 افتراضياً، أي العلامة النهائية الكاملة) ليكون التنافس في بقية المواد. المعدل هو متوسط معدلات المباحث كما يحسبها الإيسكول، ولا يُحسب إلا لمن اكتملت علاماته في كل المباحث.</p>
+    <p class="text-muted small mt-2 mb-0">شرط الأوائل: أن تكون علامتا «الفنون والحرف» و«التربية البدنية» هما العلامة النهائية نفسها (الأعلى في الصف، أو رقم تحدده أنت) ليكون التنافس في بقية المواد. المعدل هو متوسط معدلات المباحث كما يحسبها الإيسكول، ولا يُحسب إلا لمن اكتملت علاماته في كل المباحث.</p>
 </div></div>
 
 {% for r in reports %}
 <div class="card mt-3 top-class"><div class="card-header">{{ info.name_ar }} — أوائل {{ r.class.name }} — {{ semesters|get_item:semester }} {{ year }}</div><div class="card-body">
+    <p class="text-muted small">المطلوب: الفنون {{ r.limits|get_item:'الفنون والحرف'|default:'—' }} · التربية البدنية {{ r.limits|get_item:'التربية البدنية'|default:'—' }}</p>
     {% if r.top %}
     <table class="table table-bordered align-middle"><thead class="table-light"><tr><th>الترتيب</th><th>الاسم</th><th>المعدل</th><th>التقدير</th></tr></thead>
         <tbody>{% for row in r.top %}<tr><td>{{ row.place }}</td><td class="fw-bold">{{ row.student.full_name }}</td><td>{{ row.overall|floatformat:"-2" }}</td><td>{{ row.grade }}</td></tr>{% endfor %}</tbody></table>
