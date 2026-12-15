@@ -1123,7 +1123,7 @@ def student_report(request, student_id):
     if request.user.profile.role == 'admin':
         principal_name = request.user.first_name or request.user.username
         principal_phone = request.user.profile.phone
-    return render(request, 'school/student_report.html', {
+    return render(request, 'school/student_full_report.html', {
         'student': student,
         'leaves': leaves,
         'notes': notes,
