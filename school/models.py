@@ -1961,3 +1961,48 @@ class ParentMessage(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+class MarksSubject(models.Model):
+    """مبحث معرّف لصف في فصل دراسي كما يظهر في دفتر العلامات بالإيسكول، مع أنواع امتحاناته."""
+    school_year = models.CharField('السنة الدراسية', max_length=9)
+    semester = models.PositiveSmallIntegerField('الفصل')
+    student_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='marks_subjects', verbose_name='الصف')
+    subject = models.CharField('المبحث', max_length=120)
+    exam_types = models.TextField('أنواع الامتحانات', blank=True, help_text='أنواع الامتحانات مفصولة بسطر جديد')
+    synced_at = models.DateTimeField('آخر مزامنة', auto_now=True)
+
+    class Meta:
+        verbose_name = 'مبحث علامات'
+        verbose_name_plural = 'مباحث العلامات'
+        constraints = [models.UniqueConstraint(
+            fields=['school_year', 'semester', 'student_class', 'subject'], name='unique_marks_subject')]
+        ordering = ['school_year', 'semester', 'student_class__name', 'id']
+
+    def exam_type_list(self):
+        return [line for line in self.exam_types.splitlines() if line.strip()]
+
+    def __str__(self):
+        return f'{self.student_class} - {self.subject} - ف{self.semester}'
+
+
+class StudentMark(models.Model):
+    """علامة امتحان مدخلة للطالب في الإيسكول. الصفر المدخل يُحفظ، وغير المدخل لا سجل له."""
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='marks', verbose_name='الطالب')
+    school_year = models.CharField('السنة الدراسية', max_length=9)
+    semester = models.PositiveSmallIntegerField('الفصل')
+    subject = models.CharField('المبحث', max_length=120)
+    exam_type = models.CharField('نوع الامتحان', max_length=120, blank=True)
+    exam_name = models.CharField('اسم الامتحان', max_length=160, blank=True)
+    mark = models.DecimalField('العلامة', max_digits=6, decimal_places=2)
+    synced_at = models.DateTimeField('آخر مزامنة', auto_now=True)
+
+    class Meta:
+        verbose_name = 'علامة طالب'
+        verbose_name_plural = 'علامات الطلاب'
+        constraints = [models.UniqueConstraint(
+            fields=['student', 'school_year', 'semester', 'subject', 'exam_type', 'exam_name'], name='unique_student_mark')]
+        ordering = ['school_year', 'semester', 'subject', 'exam_type', 'exam_name', 'id']
+
+    def __str__(self):
+        return f'{self.student} - {self.subject} - {self.exam_type}: {self.mark}'

@@ -18,7 +18,7 @@ function loaded(tabId) {
 
 // تعمل داخل صفحة الإيسكول، لذلك لا تعتمد على أي متغير من خارجها.
 // كل استدعاء قصير: إما قائمة الصفوف (grade = null) أو غياب صف واحد.
-async function readStep(info, grade, namesOnly, day) {
+async function readStep(info, grade, namesOnly, day, mode) {
   const load = async (params) => {
     const url = '/index.php?' + new URLSearchParams(params);
     const response = await fetch(url, {credentials: 'same-origin'});
@@ -48,11 +48,74 @@ async function readStep(info, grade, namesOnly, day) {
       const year = options.find((o) => clean(o) === header) || options.find((o) => /\d{4}-\d{4}/.test(o.text));
       const listYears = form.getElementById('select_year');
       const listYear = listYears && [...listYears.options].find((o) => clean(o) === clean(year));
+      const markYears = form.getElementById('markBook_schoolYear');
+      const markYear = markYears && [...markYears.options].find((o) => clean(o) === clean(year));
       return {
         schoolId: schoolId.value, year: year.value, yearText: clean(year),
+        markYear: markYear ? markYear.value : year.value,
         listYear: listYear ? listYear.value : '',
         grades: [...grades.options].filter((o) => Number(o.value) > 0).map((o) => ({id: o.value, name: clean(o)})),
       };
+    }
+
+    if (mode === 'marks') {
+      // علامات صف كاملة: المباحث وأنواع امتحاناتها من دفتر العلامات، والعلامات المُدخلة من كشف كل طالب
+      const post = async (params) => {
+        const response = await fetch('/index.php', {
+          method: 'POST', credentials: 'same-origin',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams(params),
+        });
+        if (!response.ok) throw new Error('خطأ من الإيسكول ' + response.status);
+        return response.text();
+      };
+      const subjects = [];
+      for (const semester of ['1', '2']) {
+        let list = [];
+        try {
+          list = JSON.parse(await post({
+            module: 'reports', page: 'reportsHandler', handlerType: 'GetSubjectsBySchoolAndGrade',
+            year: info.markYear, school: info.schoolId, grade: grade.id, semester,
+          }));
+        } catch (e) { list = []; }
+        for (const subject of Array.isArray(list) ? list : []) {
+          const book = await load({
+            module: 'reports', page: 'bookMarkReport_PopUp', year: info.markYear, semester,
+            grade: grade.id, subject: subject.subject_id, school: info.schoolId, subSubject: '0',
+          });
+          const tables = [...book.querySelectorAll('table')];
+          const header = tables.reverse().map((t) => [...t.rows].find((r) => clean(r.cells[0]) === 'الرقم')).find(Boolean);
+          const types = header
+            ? [...header.cells].slice(2).map(clean).filter((t) => t && t !== 'ملاحظات' && !t.startsWith('معدل'))
+            : [];
+          subjects.push({semester: Number(semester), subject: subject.subject_name_ar, exam_types: types});
+        }
+      }
+      const listText = await post({
+        module: 'reports', page: 'reportsHandler', handlerType: 'getStudentsByGrade',
+        school_id: info.schoolId, grade_id: grade.id, year: info.markYear,
+      });
+      let pupils = [];
+      try { pupils = JSON.parse(listText); } catch (e) { return {error: grade.name + ': تعذرت قراءة قائمة الطلاب'}; }
+      const marksOf = async (pupil) => {
+        const doc = await load({
+          module: 'reports', page: 'studentMarks_PopUp', year: info.markYear,
+          school_id: info.schoolId, grade_id: grade.id, student_id: pupil.student_id,
+        });
+        const table = [...doc.querySelectorAll('table')].reverse().find((t) => [...t.rows].some((r) => clean(r.cells[0]) === 'الرقم'));
+        const rows = table ? [...table.rows].filter((r) => /^\d+$/.test(clean(r.cells[0])) && r.cells.length >= 8) : [];
+        return {
+          name: clean({textContent: pupil.name_ar}),
+          rows: rows.map((r) => ({
+            semester: /الثاني/.test(clean(r.cells[1])) ? 2 : 1, subject: clean(r.cells[4]),
+            exam_type: clean(r.cells[5]), exam_name: clean(r.cells[6]), mark: clean(r.cells[7]),
+          })),
+        };
+      };
+      const students = [];
+      for (let i = 0; i < pupils.length; i += 5) {
+        students.push(...await Promise.all(pupils.slice(i, i + 5).map(marksOf)));
+      }
+      return {students: [], errors: [], roster: [], marks: {subjects, students}};
     }
 
     const base = {
@@ -128,13 +191,13 @@ async function readStep(info, grade, namesOnly, day) {
 }
 
 // ينفذ خطوة واحدة في التبويب الخاص بالإضافة، مع محاولة ثانية إن لم تصل نتيجة
-async function runStep(tabId, info, grade, namesOnly, day = '') {
+async function runStep(tabId, info, grade, namesOnly, day = '', mode = '') {
   let problem = 'لم تصل نتيجة من صفحة الإيسكول';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await loaded(tabId);
       const [frame] = await chrome.scripting.executeScript({
-        target: {tabId}, func: readStep, args: [info, grade, namesOnly, day],
+        target: {tabId}, func: readStep, args: [info, grade, namesOnly, day, mode],
       });
       if (frame && frame.result) return frame.result;
       if (frame && frame.error) problem = frame.error.message || String(frame.error);
@@ -155,26 +218,26 @@ async function readAll(say, namesOnly, day, mode) {
     if (info.error) throw new Error(info.error);
     const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: []};
     // في المقارنة وبيانات الطلاب كل صف طلب واحد، فنقرأ عدة صفوف معاً (الغياب يوازي داخل الصف نفسه)
-    const parallel = namesOnly ? 5 : 1;
+    const parallel = mode === 'marks' ? 3 : (namesOnly ? 5 : 1);
     const steps = new Array(info.grades.length);
     let next = 0, finished = 0, failure = null;
     const worker = async () => {
       while (!failure && next < info.grades.length) {
         const i = next++;
         const grade = info.grades[i];
-        if (!namesOnly) say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
-        const step = await runStep(tab.id, info, grade, namesOnly, day);
+        if (!namesOnly && mode !== 'marks') say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
+        const step = await runStep(tab.id, info, grade, namesOnly, day, mode);
         // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
         if (step.error) { failure = failure || `${grade.name}: ${step.error}`; return; }
         steps[i] = step;
         finished++;
-        if (namesOnly) say(`تمت قراءة ${finished} من ${info.grades.length} صفاً...`);
+        if (namesOnly || mode === 'marks') say(`تمت قراءة ${finished} من ${info.grades.length} صفاً...`);
       }
     };
     await Promise.all(Array.from({length: parallel}, worker));
     if (failure) throw new Error(failure);
     info.grades.forEach((grade, i) => {
-      result.classes.push({name: grade.name, students: steps[i].students, roster: steps[i].roster});
+      result.classes.push({name: grade.name, students: steps[i].students, roster: steps[i].roster, marks: steps[i].marks});
       result.errors.push(...steps[i].errors);
     });
     return result;

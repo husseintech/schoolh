@@ -1,0 +1,349 @@
+"""علامات الطلاب من دفاتر العلامات في الإيسكول.
+
+الإضافة تقرأ في متصفح المدير (قراءة فقط): مباحث كل صف مع أنواع امتحاناتها من
+دفتر العلامات، والعلامات المُدخلة لكل طالب من كشف علاماته. لا يُحفظ شيء قبل
+ضغط «دمج»، والدمج يضيف العلامات ويعدّل المتغيّر منها ولا يحذف شيئاً.
+
+ملاحظة عن «غير المدخل»: دفتر الإيسكول يعرض العلامة غير المدخلة «0» تماماً
+كالصفر الحقيقي، أما كشف الطالب فلا يسرد إلا الامتحانات التي لها علامة. لذلك
+يُعدّ المبحث/الامتحان «غير مدخل» إذا لم يكن له سجل، و«صفراً» إذا سُجّلت له 0.
+"""
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+
+from .eschool_sync import admin_only, class_key, name_key, normalize, parse_payload, squeeze
+from .models import Class, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
+
+SEMESTERS = {1: 'الفصل الأول', 2: 'الفصل الثاني'}
+_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫', '01234567890123456789.')
+
+
+def parse_mark(value):
+    text = str(value or '').translate(_DIGITS).replace(',', '.').strip()
+    try:
+        number = Decimal(text)
+    except InvalidOperation:
+        return None
+    if number < 0 or number > 1000:
+        return None
+    return number.quantize(Decimal('0.01'))
+
+
+def type_key(value):
+    return name_key(value)
+
+
+def current_year(default=''):
+    """السنة الدراسية الأحدث المخزّنة، ليعرضها تقرير الطالب."""
+    row = StudentMark.objects.order_by('-school_year').values_list('school_year', flat=True).first()
+    return row or default
+
+
+# ─── المقارنة والدمج ─────────────────────────────────────────────────────────
+
+def compare_marks(data):
+    """يطابق الصفوف والطلاب (بالصف ثم الاسم) ويحسب الجديد والمتغيّر. لا يغير شيئاً."""
+    year = squeeze(data.get('school_year'))
+    classes = {}
+    for cls in Class.objects.all():
+        key = class_key(cls.name)
+        if key:
+            classes.setdefault(key, []).append(cls)
+    students = list(Student.objects.select_related('student_class'))
+    by_class = {}
+    for s in students:
+        by_class.setdefault(s.student_class_id, {}).setdefault(name_key(s.full_name), []).append(s)
+
+    existing = {}
+    for m in StudentMark.objects.filter(school_year=year):
+        existing[(m.student_id, m.semester, m.subject, m.exam_type, m.exam_name)] = m.mark
+
+    subjects, rows, problems, unmatched, per_class = [], [], [], [], []
+    seen_students = set()
+    for entry in data['classes']:
+        eschool_class = squeeze(entry.get('name'))
+        marks = entry.get('marks')
+        if not marks:
+            problems.append(f'لم تصل علامات «{eschool_class}»')
+            continue
+        found = classes.get(class_key(eschool_class), [])
+        school_class = found[0] if len(found) == 1 else None
+        if not school_class:
+            problems.append(f'لم أجد صفاً مطابقاً في المنصة لـ «{eschool_class}»')
+            continue
+        for item in marks.get('subjects') or []:
+            subjects.append({
+                'class': school_class, 'semester': int(item.get('semester') or 1),
+                'subject': squeeze(item.get('subject')),
+                'exam_types': [squeeze(t) for t in item.get('exam_types') or [] if squeeze(t)],
+            })
+        stat = {'class': school_class, 'students': 0, 'matched': 0, 'new': 0, 'changed': 0, 'same': 0}
+        names = by_class.get(school_class.id, {})
+        for pupil in marks.get('students') or []:
+            stat['students'] += 1
+            candidates = names.get(name_key(pupil.get('name')), [])
+            if len(candidates) != 1 or candidates[0].pk in seen_students:
+                unmatched.append(f'{school_class.name}: {squeeze(pupil.get("name"))}')
+                continue
+            student = candidates[0]
+            seen_students.add(student.pk)
+            stat['matched'] += 1
+            for item in pupil.get('rows') or []:
+                mark = parse_mark(item.get('mark'))
+                subject = squeeze(item.get('subject'))
+                if mark is None or not subject:
+                    problems.append(f'{student.full_name}: علامة «{squeeze(item.get("mark"))}» في {subject} غير مفهومة')
+                    continue
+                key = (student.pk, int(item.get('semester') or 1), subject,
+                       squeeze(item.get('exam_type')), squeeze(item.get('exam_name')))
+                if key not in existing:
+                    kind = 'new'
+                elif existing[key] != mark:
+                    kind = 'changed'
+                else:
+                    kind = 'same'
+                stat[kind] += 1
+                rows.append({'student': student, 'key': key, 'mark': mark, 'kind': kind, 'old': existing.get(key)})
+        per_class.append(stat)
+    return {
+        'year': year, 'subjects': subjects, 'rows': rows, 'problems': problems, 'unmatched': unmatched,
+        'per_class': per_class,
+        'new': sum(1 for r in rows if r['kind'] == 'new'),
+        'changed': [r for r in rows if r['kind'] == 'changed'],
+        'same': sum(1 for r in rows if r['kind'] == 'same'),
+        'matched': len(seen_students),
+    }
+
+
+@transaction.atomic
+def apply_marks(comparison):
+    year = comparison['year']
+    for item in comparison['subjects']:
+        MarksSubject.objects.update_or_create(
+            school_year=year, semester=item['semester'], student_class=item['class'], subject=item['subject'],
+            defaults={'exam_types': '\n'.join(item['exam_types'])},
+        )
+    added = changed = 0
+    for row in comparison['rows']:
+        if row['kind'] == 'same':
+            continue
+        student_id, semester, subject, exam_type, exam_name = row['key']
+        StudentMark.objects.update_or_create(
+            student_id=student_id, school_year=year, semester=semester, subject=subject,
+            exam_type=exam_type, exam_name=exam_name, defaults={'mark': row['mark']},
+        )
+        if row['kind'] == 'new':
+            added += 1
+        else:
+            changed += 1
+    return added, changed
+
+
+@never_cache
+@admin_only
+def eschool_marks(request):
+    context = {'today': timezone.localdate()}
+    if request.method == 'POST':
+        raw = request.POST.get('payload', '')
+        try:
+            data = parse_payload(raw)
+            comparison = compare_marks(data)
+        except (ValueError, AttributeError, TypeError):
+            messages.error(request, 'تعذرت قراءة البيانات القادمة من الإضافة')
+            return redirect(request.path)
+        if request.POST.get('action') == 'apply':
+            if not comparison['year']:
+                messages.error(request, 'لم تصل السنة الدراسية من الإيسكول')
+                return redirect(request.path)
+            added, changed = apply_marks(comparison)
+            from .views import log_action
+            log_action(request.user, 'دمج علامات من الإيسكول', f'{added} علامة جديدة، {changed} معدّلة')
+            messages.success(request, f'تم دمج العلامات: {added} جديدة و{changed} معدّلة')
+            return redirect(request.path)
+        context.update({'data': comparison, 'payload': raw})
+    context['stored'] = StudentMark.objects.count()
+    return render(request, 'school/eschool_marks.html', context)
+
+
+# ─── الصلاحيات ───────────────────────────────────────────────────────────────
+
+def can_view_marks(user, student):
+    role = user.profile.role
+    if role == 'admin':
+        return True
+    if role == 'student':
+        return getattr(user, 'student_profile', None) == student
+    if role == 'teacher':
+        try:
+            return user.teacher_profile.classes.filter(pk=student.student_class_id).exists()
+        except Teacher.DoesNotExist:
+            return False
+    return False
+
+
+def teacher_classes(user):
+    role = user.profile.role
+    if role == 'admin':
+        return Class.objects.all().order_by('name')
+    if role == 'teacher':
+        try:
+            return user.teacher_profile.classes.all().order_by('name')
+        except Teacher.DoesNotExist:
+            return Class.objects.none()
+    return Class.objects.none()
+
+
+# ─── عرض علامات الطالب ───────────────────────────────────────────────────────
+
+def student_marks_tables(student, year=None):
+    """علامات الطالب مجمّعة: فصل ← مبحث ← امتحانات، مع المباحث الناقصة.
+
+    كل مبحث: rows (المُدخل)، missing (أنواع امتحانات لا سجل لها)، status:
+    entered / partial / none، وzero إن وُجدت علامة صفر.
+    """
+    year = year or current_year()
+    marks = list(StudentMark.objects.filter(student=student, school_year=year))
+    subjects = list(MarksSubject.objects.filter(school_year=year, student_class=student.student_class))
+    semesters = {}
+    for sem in sorted({m.semester for m in marks} | {s.semester for s in subjects}):
+        listed = {s.subject: s for s in subjects if s.semester == sem}
+        entered = {}
+        for m in marks:
+            if m.semester == sem:
+                entered.setdefault(m.subject, []).append(m)
+        table = []
+        for name in list(listed) + [n for n in entered if n not in listed]:
+            rows = entered.get(name, [])
+            expected = listed[name].exam_type_list() if name in listed else []
+            have = {type_key(r.exam_type) for r in rows}
+            missing = [t for t in expected if type_key(t) not in have]
+            if not expected and not rows:
+                status = 'undefined'      # المبحث بلا امتحانات معرّفة بعد
+            elif not rows:
+                status = 'none'
+            elif missing:
+                status = 'partial'
+            else:
+                status = 'entered'
+            table.append({
+                'subject': name, 'rows': rows, 'missing': missing, 'status': status,
+                'zero': any(r.mark == 0 for r in rows),
+            })
+        semesters[sem] = {'label': SEMESTERS.get(sem, f'الفصل {sem}'), 'subjects': table}
+    return {'year': year, 'semesters': semesters, 'has_marks': bool(marks)}
+
+
+def _render_student_marks(request, student, template):
+    tables = student_marks_tables(student)
+    return render(request, template, {
+        'student': student, 'tables': tables, 'info': SchoolInfo.objects.first(),
+        'today': timezone.localdate(),
+    })
+
+
+@login_required
+def student_marks_report(request, student_id):
+    """كشف علامات رسمي للطباعة."""
+    student = get_object_or_404(Student.objects.select_related('student_class'), pk=student_id)
+    if not can_view_marks(request.user, student):
+        messages.error(request, 'ليس لديك صلاحية لعرض هذه العلامات')
+        return redirect('dashboard')
+    return _render_student_marks(request, student, 'school/student_marks_report.html')
+
+
+@login_required
+def my_marks(request):
+    if request.user.profile.role != 'student' or not hasattr(request.user, 'student_profile'):
+        messages.error(request, 'هذه الصفحة للطلاب')
+        return redirect('dashboard')
+    return _render_student_marks(request, request.user.student_profile, 'school/my_marks.html')
+
+
+# ─── تقرير العلامات غير المدخلة ──────────────────────────────────────────────
+
+def missing_for_class(school_class, semester, year):
+    """لكل مبحث معرّف الامتحانات في الصف: من لم تُدخل له علامة، ومن علامته صفر."""
+    subjects = MarksSubject.objects.filter(school_year=year, semester=semester, student_class=school_class)
+    students = list(Student.objects.filter(student_class=school_class).order_by('display_order', 'full_name', 'id'))
+    marks = {}
+    for m in StudentMark.objects.filter(school_year=year, semester=semester, student__in=students):
+        marks.setdefault((m.student_id, m.subject), []).append(m)
+    undefined, report = [], []
+    for subject in subjects:
+        expected = subject.exam_type_list()
+        if not expected:
+            undefined.append(subject.subject)
+            continue
+        none, zero, partial = [], [], []
+        for student in students:
+            rows = marks.get((student.pk, subject.subject), [])
+            if not rows:
+                none.append(student)
+                continue
+            have = {type_key(r.exam_type) for r in rows}
+            lacking = [t for t in expected if type_key(t) not in have]
+            if lacking:
+                partial.append((student, lacking))
+            if all(r.mark == 0 for r in rows):
+                zero.append(student)
+        total = len(students)
+        report.append({
+            'subject': subject.subject, 'expected': expected, 'none': none, 'zero': zero, 'partial': partial,
+            'whole_class': bool(total) and len(none) + len(zero) == total,
+            'total': total,
+        })
+    return {'class': school_class, 'semester': semester, 'subjects': report, 'undefined': undefined,
+            'students': len(students)}
+
+
+@login_required
+def marks_missing(request):
+    """تقرير منفصل للصف كاملاً أو لطالب واحد."""
+    role = request.user.profile.role
+    if role not in ('admin', 'teacher'):
+        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
+        return redirect('dashboard')
+    classes = teacher_classes(request.user)
+    year = current_year()
+    try:
+        semester = int(request.GET.get('semester', '1'))
+    except ValueError:
+        semester = 1
+    scope = request.GET.get('scope', 'class')
+    class_id = request.GET.get('class', '')
+    context = {
+        'classes': classes, 'year': year, 'semester': semester, 'semesters': SEMESTERS,
+        'scope': scope, 'selected_class': class_id, 'today': timezone.localdate(),
+        'info': SchoolInfo.objects.first(),
+    }
+    school_class = classes.filter(pk=class_id).first() if class_id.isdigit() else None
+    if school_class:
+        context['school_class'] = school_class
+        context['class_students'] = Student.objects.filter(student_class=school_class).order_by('display_order', 'full_name', 'id')
+        if scope == 'student':
+            sid = request.GET.get('student', '')
+            student = context['class_students'].filter(pk=sid).first() if sid.isdigit() else None
+            context['selected_student'] = student
+            if student:
+                full = missing_for_class(school_class, semester, year)
+                items = []
+                for sub in full['subjects']:
+                    state = None
+                    if student in sub['none']:
+                        state = 'none'
+                    elif student in sub['zero']:
+                        state = 'zero'
+                    lacking = next((l for s, l in sub['partial'] if s == student), [])
+                    if state or lacking:
+                        items.append({'subject': sub['subject'], 'state': state, 'lacking': lacking})
+                context['student_items'] = items
+                context['undefined'] = full['undefined']
+        else:
+            context['class_report'] = missing_for_class(school_class, semester, year)
+    return render(request, 'school/marks_missing.html', context)
