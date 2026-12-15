@@ -6,7 +6,7 @@ from . import student_assistant_views
 from . import curriculum_assistant_views
 from . import social_committee_views
 from . import attendance_followup
-from . import eschool_sync
+from . import eschool_sync, birthdays
 from . import registers_views
 from . import exam_writer_views
 from . import level_analytics_views
@@ -153,6 +153,7 @@ urlpatterns = [
 
     # Announcements
     path('announcements/', views.announcement_list, name='announcement_list'),
+    path('announcements/birthdays/', birthdays.birthdays, name='birthdays'),
     path('announcements/add/', views.add_announcement, name='add_announcement'),
     path('announcements/<int:announcement_id>/delete/', views.delete_announcement, name='delete_announcement'),
 
