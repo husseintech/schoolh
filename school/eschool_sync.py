@@ -290,6 +290,23 @@ def apply_fixes(comparison, chosen, user):
     return done
 
 
+def class_status(data, day):
+    """صفوف الإيسكول في يوم محدد: فيها غياب مسجل، أو بلا غياب مسجل.
+
+    الإيسكول لا يحفظ «أُدخل الغياب» للصف الذي كل طلابه حاضرون، فالصف الذي لا
+    غياب فيه يعتبر غير مسجل، وقد يكون أُدخل وكلهم حاضرون."""
+    entered, missing = [], []
+    for entry in data['classes']:
+        names = []
+        for item in entry.get('students', []):
+            if any(_parse_day(a.get('date')) == day for a in item.get('absences', [])):
+                names.append(str(item.get('name', '')))
+        row = {'name': str(entry.get('name', '')), 'students': names}
+        (entered if names else missing).append(row)
+    return {'entered': entered, 'missing': missing,
+            'absent': sum(len(r['students']) for r in entered)}
+
+
 def build_plan(data, only_day=None, only_new=False):
     classes = {}
     for cls in Class.objects.all():
@@ -385,9 +402,11 @@ def build_plan(data, only_day=None, only_new=False):
             })
 
     problems.extend(str(e) for e in data.get('errors', []))
+    status = class_status(data, only_day) if only_day else None
     all_students = [s for r in rows for s in r['students']]
     return {
         'rows': rows,
+        'status': status,
         'problems': problems,
         'to_create': to_create,
         'totals': {

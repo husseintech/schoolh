@@ -84,6 +84,23 @@ class EschoolSyncTests(TestCase):
         context = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data), 'day': ''}).context
         self.assertEqual(context['only_day'], date.fromisoformat(day))
 
+    def test_class_status_splits_entered_and_missing(self):
+        data = json.loads(self.payload())
+        day = data['classes'][0]['students'][0]['absences'][0]['date']
+        data['classes'].append({'name': 'الثاني الأساسي أ', 'students': []})
+        status = self.client.post(reverse('eschool_sync'), {'payload': json.dumps(data), 'day': day}).context['plan']['status']
+        self.assertEqual([r['name'] for r in status['entered']], [data['classes'][0]['name']])
+        self.assertEqual([r['name'] for r in status['missing']], ['الثاني الأساسي أ'])
+        self.assertGreaterEqual(status['absent'], 1)
+
+    def test_class_status_survives_after_merge(self):
+        data = json.loads(self.payload())
+        day = data['classes'][0]['students'][0]['absences'][0]['date']
+        post = {'payload': json.dumps(data), 'day': day}
+        self.client.post(reverse('eschool_sync'), {**post, 'action': 'merge'})
+        status = self.client.post(reverse('eschool_sync'), post).context['plan']['status']
+        self.assertEqual(len(status['entered']), 1)
+
     def test_bad_day_never_merges_everything(self):
         count = StudentAbsence.objects.count()
         post = {'payload': self.payload(), 'day': '2999-01-01', 'action': 'merge'}
