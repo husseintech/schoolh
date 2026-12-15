@@ -28,6 +28,13 @@
 <p class="hint" id="shareStatus" role="status" aria-live="polite"></p>
 <p class="hint" id="aiStatus" role="status" aria-live="polite"></p>
 </section>
+<section class="panel">
+<h2>أعياد ميلاد الطلاب</h2>
+<p class="hint">يدرج أسماء الطلاب الذين يوافق تاريخ ميلادهم اليوم المختار في نص الإعلان، ويختار تصميم التهنئة.</p>
+<div class="row"><div><label for="bdDate">اليوم</label><input type="date" id="bdDate"></div></div>
+<div class="actions"><button type="button" class="secondary" id="bdFill">أدرج مواليد اليوم في الإعلان</button></div>
+<p class="hint" id="bdStatus" role="status" aria-live="polite"></p>
+</section>
 {% if can_publish %}
 <section class="panel">
 <h2>٢. انشر على صفحة المدرسة</h2>
@@ -61,4 +68,23 @@
 <section class="panel preview"><canvas id="poster" width="1080" height="1350" aria-label="معاينة الإعلان"></canvas></section>
 </main>
 <script src="{% static 'school/js/notice_studio.js' %}?v=7"></script>
+<script>
+(function(){
+  const d=document.getElementById('bdDate'),st=document.getElementById('bdStatus');
+  const t=new Date();d.value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  document.getElementById('bdFill').addEventListener('click',async()=>{
+    st.textContent='جارٍ البحث...';
+    try{
+      const r=await fetch("{% url 'studio_birthdays' %}?date="+encodeURIComponent(d.value),{credentials:'same-origin'});
+      const j=await r.json();
+      if(!r.ok){st.textContent=j.error||'تعذر الجلب';return;}
+      if(!j.count){st.textContent='لا يوجد طلاب تاريخ ميلادهم في هذا اليوم.'+(j.without_date?' ('+j.without_date+' طالباً بلا تاريخ ميلاد، حدّثها من مزامنة الإيسكول)':'');return;}
+      const text=document.getElementById('noticeText'),title=document.getElementById('noticeTitle'),theme=document.getElementById('theme');
+      text.value=j.text;title.value=j.title;theme.value='honor';
+      [text,title,theme].forEach(el=>el.dispatchEvent(new Event('input',{bubbles:true})));
+      st.textContent='أُدرج '+j.count+' من الطلاب. راجع النص وعدّله إن أردت قبل التنزيل أو النشر.';
+    }catch(e){st.textContent='تعذر الجلب، حاول مرة أخرى.';}
+  });
+})();
+</script>
 </body></html>

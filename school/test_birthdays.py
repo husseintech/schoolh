@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from .birthdays import birthday_students, post_text, short_name
+from .birthdays import birthday_students, short_name
 from .models import Class, Profile, Student
 
 
@@ -34,18 +34,56 @@ class BirthdayTests(TestCase):
         self.assertEqual(len(birthday_students(date(2027, 2, 28))), 1)
         self.assertEqual(len(birthday_students(date(2028, 2, 28))), 0)
 
-    def test_post_text(self):
+    def test_studio_json_and_text(self):
         self.student(1, 'محمد ايمن نعيم رشايدة', date(2015, 12, 15))
-        text = post_text(date(2026, 12, 15), birthday_students(date(2026, 12, 15)))
-        self.assertIn('محمد رشايدة – 1أ', text)
-        self.assertEqual(short_name('سالم'), 'سالم')
-        self.assertEqual(post_text(date(2026, 12, 15), []), '')
+        data = self.client.get(reverse('studio_birthdays'), {'date': '2026-12-15'}).json()
+        self.assertEqual(data['count'], 1)
+        self.assertIn('محمد رشايدة - 1أ', data['text'])
+        self.assertLessEqual(len(data['text']), 1200)
+        self.assertEqual(self.client.get(reverse('studio_birthdays'), {'date': '2026-01-01'}).json()['text'], '')
 
-    def test_page_admin_only(self):
-        self.student(1, 'محمد ايمن نعيم رشايدة', date(2015, 12, 15))
-        self.assertContains(self.client.get(reverse('birthdays'), {'date': '2026-12-15'}), 'محمد رشايدة')
+    def test_studio_text_stays_under_limit(self):
+        from .birthdays import studio_text
+        for n in range(80):
+            self.student(100 + n, f'طالب{n} اسم ثاني ثالث عائلة{n}', date(2015, 12, 15))
+        rows = birthday_students(date(2026, 12, 15))
+        self.assertLessEqual(len(studio_text(rows)), 1200)
+        self.assertIn('آخرون', studio_text(rows))
+
+    def test_studio_denied_without_permission(self):
         self.client.logout()
         teacher = User.objects.create_user('t', password='x')
         Profile.objects.update_or_create(user=teacher, defaults={'role': 'teacher'})
         self.client.force_login(teacher)
-        self.assertEqual(self.client.get(reverse('birthdays')).status_code, 302)
+        self.assertEqual(self.client.get(reverse('studio_birthdays')).status_code, 403)
+
+    def test_studio_page_has_birthday_panel_and_announcements_does_not(self):
+        from pathlib import Path
+        self.assertIn('bdFill', (Path(__file__).resolve().parent.parent / 'templates/school/ad_studio.html').read_text(encoding='utf-8'))
+        self.assertNotContains(self.client.get(reverse('announcement_list')), 'أعياد ميلاد')
+
+
+class StudentReportTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user('boss', password='x')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        cls = Class.objects.create(name='1أ')
+        user = User.objects.create_user('s1', password='x')
+        Profile.objects.update_or_create(user=user, defaults={'role': 'student'})
+        Student.objects.create(user=user, student_id='1', full_name='محمد ايمن', student_class=cls,
+                               parent_name='ايمن', address='يطا', plain_password='secret99', birth_date=date(2015, 3, 15))
+
+    def test_report_has_details_without_password_by_default(self):
+        response = self.client.get(reverse('student_report'))
+        for text in ('محمد ايمن', 'ايمن', 'يطا', '2015/03/15'):
+            self.assertContains(response, text)
+        self.assertNotContains(response, 'secret99')
+        self.assertContains(self.client.get(reverse('student_report'), {'passwords': '1'}), 'secret99')
+
+    def test_student_list_has_report_button_and_teacher_cannot_see_passwords(self):
+        self.assertContains(self.client.get(reverse('student_list')), reverse('student_report'))
+        teacher = User.objects.create_user('t', password='x')
+        Profile.objects.update_or_create(user=teacher, defaults={'role': 'teacher'})
+        self.client.force_login(teacher)
+        self.assertNotContains(self.client.get(reverse('student_report'), {'passwords': '1'}), 'secret99')
