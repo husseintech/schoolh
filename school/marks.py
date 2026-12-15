@@ -337,11 +337,18 @@ def student_marks_tables(student, year=None):
     return {'year': year, 'semesters': semesters, 'has_marks': any(m.exam_type != AVG_TYPE for m in marks)}
 
 
-def _render_student_marks(request, student, template, show_numbers):
+def shows_numbers(student):
+    """الصفوف 5 فما فوق: علامات بأرقام. الصفوف 1-4: تقدير فقط."""
+    cls = student.student_class
+    key = class_key(cls.name) if cls else None
+    return not (key and key[0] != 'تمهيدي' and key[0] < 5)
+
+
+def _render_student_marks(request, student, template, show_numbers=None):
     tables = student_marks_tables(student)
     return render(request, template, {
         'student': student, 'tables': tables, 'info': SchoolInfo.objects.first(),
-        'today': timezone.localdate(), 'show_numbers': show_numbers,
+        'today': timezone.localdate(), 'show_numbers': shows_numbers(student),
     })
 
 
@@ -352,10 +359,7 @@ def student_marks_report(request, student_id):
     if not can_view_marks(request.user, student):
         messages.error(request, 'ليس لديك صلاحية لعرض هذه العلامات')
         return redirect('dashboard')
-    # الكشف الرسمي للأهل بالتقدير فقط، والعلامات للإدارة والمعلم بطلب صريح (?numbers=1)
-    staff = request.user.profile.role != 'student'
-    return _render_student_marks(request, student, 'school/student_marks_report.html',
-                                 staff and request.GET.get('numbers') == '1')
+    return _render_student_marks(request, student, 'school/student_marks_report.html')
 
 
 @login_required
@@ -363,7 +367,7 @@ def my_marks(request):
     if request.user.profile.role != 'student' or not hasattr(request.user, 'student_profile'):
         messages.error(request, 'هذه الصفحة للطلاب')
         return redirect('dashboard')
-    return _render_student_marks(request, request.user.student_profile, 'school/my_marks.html', False)
+    return _render_student_marks(request, request.user.student_profile, 'school/my_marks.html')
 
 
 # ─── تقرير العلامات غير المدخلة ──────────────────────────────────────────────

@@ -184,14 +184,19 @@ class RankingAndGradeViewTests(TestCase):
         self.assertEqual(names, ['طالب 1', 'طالب 0', 'طالب 3'])      # طالب 2 دونه في الفنون
         self.assertTrue(any('الفنون' in x for r in report['others'] for x in r['reasons']))
 
-    def test_student_view_shows_grade_without_numbers_and_staff_can_toggle(self):
+    def test_upper_grades_show_numbers_lower_grades_show_text_grade_only(self):
         self.client.force_login(self.s[0].user)
         page = self.client.get(reverse('my_marks'))
-        self.assertContains(page, 'ممتاز')
-        self.assertNotContains(page, 'يومي أول')
+        self.assertContains(page, 'يومي أول')
+        self.assertContains(page, '95')
+        low = make_student('low', 'صغير', self.two, '400')
+        MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.two, subject='اللغة العربية')
+        StudentMark.objects.create(student=low, school_year='2026-2027', semester=1, subject='اللغة العربية', exam_type='تقدير', grade_text='جيد جدا')
+        self.client.force_login(low.user)
+        page = self.client.get(reverse('my_marks'))
+        self.assertContains(page, 'جيد جدا')
+        self.assertNotContains(page, 'الامتحانات والعلامات')
         self.client.force_login(self.admin)
-        self.assertNotContains(self.client.get(reverse('student_marks_report', args=[self.s[0].id])), 'يومي أول')
-        self.assertContains(self.client.get(reverse('student_marks_report', args=[self.s[0].id]), {'numbers': '1'}), 'يومي أول')
         self.assertContains(self.client.get(reverse('marks_top')), 'طالب 1')
 
     def test_lower_grades_report(self):
