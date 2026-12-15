@@ -87,3 +87,19 @@ class StudentReportTests(TestCase):
         Profile.objects.update_or_create(user=teacher, defaults={'role': 'teacher'})
         self.client.force_login(teacher)
         self.assertNotContains(self.client.get(reverse('student_report'), {'passwords': '1'}), 'secret99')
+
+
+class StudentFullReportTests(TestCase):
+    """التقرير الشامل لطالب واحد يجب أن يبقى بقالبه الخاص، لا بقالب طباعة كل الطلاب."""
+
+    def test_single_student_report_renders_own_template(self):
+        admin = User.objects.create_user('boss2', password='x')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        cls = Class.objects.create(name='2أ')
+        user = User.objects.create_user('s2', password='x')
+        Profile.objects.update_or_create(user=user, defaults={'role': 'student'})
+        student = Student.objects.create(user=user, student_id='22', full_name='خالد سامر', student_class=cls)
+        response = self.client.get(reverse('student_report', args=[student.id]))
+        self.assertTemplateUsed(response, 'school/student_full_report.html')
+        self.assertContains(response, 'خالد سامر')
