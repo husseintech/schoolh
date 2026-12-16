@@ -1968,6 +1968,23 @@ class ParentMessageSettings(models.Model):
     enabled = models.BooleanField('مفعّل', default=False)
 
 
+class ResultsSheet(models.Model):
+    """جدول النتائج المدرسية لشعبة في عام دراسي، محفوظ بعد التعديل للطباعة متى شاء المدير."""
+    student_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='results_sheets', verbose_name='الصف')
+    school_year = models.CharField('السنة الدراسية', max_length=9)
+    data = models.JSONField('بيانات الجدول', default=dict)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    updated_at = models.DateTimeField('آخر تعديل', auto_now=True)
+
+    class Meta:
+        verbose_name = 'جدول نتائج مدرسية'
+        verbose_name_plural = 'جداول النتائج المدرسية'
+        constraints = [models.UniqueConstraint(fields=['student_class', 'school_year'], name='unique_results_sheet')]
+
+    def __str__(self):
+        return f'{self.student_class} - {self.school_year}'
+
+
 class MarksSubject(models.Model):
     """مبحث معرّف لصف في فصل دراسي كما يظهر في دفتر العلامات بالإيسكول، مع أنواع امتحاناته."""
     school_year = models.CharField('السنة الدراسية', max_length=9)

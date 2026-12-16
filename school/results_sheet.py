@@ -1,0 +1,268 @@
+"""جدول النتائج المدرسية الأساسية بتصميم الإيسكول نفسه، قابل للتعديل والحفظ والطباعة.
+
+- المباحث في أعلى الجدول تختلف حسب المرحلة كما في الإيسكول: الصفوف 1-2، والصفوف 3-4،
+  والصف الخامس فما فوق (تصميم موحد، ومعه أعمدة فحص الإكمال).
+- يُنشأ الجدول أول مرة معبّأً من المنصة: بيانات الطلاب، ومعدل كل مبحث في كل فصل من مزامنة
+  الإيسكول، والمعدل السنوي، وأيام الحضور (184 ناقص أيام الغياب المسجلة).
+- كل خانة قابلة للتعديل، ويُحفظ الجدول كما هو حتى يُطبع متى شاء المدير.
+- تواريخ التوقيع في أسفل الصفحة تُدخل مرة واحدة وتتكرر في كل الصفحات.
+"""
+import json
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.contrib import messages
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from .eschool_sync import admin_only, class_key
+from .marks import current_year, subject_summary
+from .marks_reports import class_level, family, plain
+from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence, StudentMark
+
+SCHOOL_DAYS = 184
+PER_PAGE = 25
+
+# أسماء المباحث وترتيبها كما في جدول النتائج في الإيسكول
+SUBJECTS = {
+    'early': ['التربية الدينية', 'اللغة العربية', 'اللغة الإنجليزية', 'الرياضيات',
+              'التربية الوطنية و الحياتية', 'التربية الرياضية'],
+    'middle': ['التربية الدينية', 'اللغة العربية', 'اللغة الإنجليزية', 'الرياضيات', 'العلوم والحياة',
+               'التنشئة الوطنية الاجتماعية', 'التربية الرياضية'],
+    'upper': ['التربية الدينية', 'اللغة العربية', 'اللغة الإنجليزية', 'الرياضيات', 'العلوم والحياة',
+              'الدراسات الاجتماعية', 'الفنون والحرف', 'التربية البدنية', 'التربية التكنولوجية والبرمجة'],
+}
+ORDINAL = {1: 'الأول', 2: 'الثاني', 3: 'الثالث', 4: 'الرابع', 5: 'الخامس', 6: 'السادس',
+           7: 'السابع', 8: 'الثامن', 9: 'التاسع', 10: 'العاشر'}
+FOOTER_KEYS = ['guardian_1', 'guardian_2', 'guardian_c', 'principal_1', 'principal_2', 'principal_c',
+               'director_1', 'director_2', 'director_c']
+ROW_TEXT_KEYS = ['name', 'national_id', 'nationality', 'birth_place', 'day', 'month', 'year',
+                 'respect', 'attendance', 'repeated', 'result']
+
+
+def stage(level):
+    if level and level <= 2:
+        return 'early'
+    if level and level <= 4:
+        return 'middle'
+    return 'upper'
+
+
+def section_letter(school_class):
+    last = school_class.name.strip()[-1:]
+    return '' if last.isdigit() else last
+
+
+def year_range(school_year):
+    try:
+        start = int(str(school_year)[:4])
+    except ValueError:
+        start = date.today().year
+    return date(start, 8, 1), date(start + 1, 7, 31)
+
+
+def show(value):
+    if value is None or value == '':
+        return ''
+    if isinstance(value, Decimal):
+        value = value.normalize()
+        return f'{value:f}'
+    return str(value)
+
+
+def annual(first, second):
+    """المعدل السنوي كما في الإيسكول: متوسط الفصلين مقرّباً إلى أقرب عدد صحيح (56.5 ← 57)."""
+    try:
+        a, b = Decimal(str(first)), Decimal(str(second))
+    except Exception:
+        return ''
+    return show(((a + b) / 2).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+
+def suggested_result(marks):
+    """«ناجح ويرفع» إذا اكتمل المعدل السنوي لكل المباحث ولم يقل أي منها عن 50."""
+    values = []
+    for triple in marks.values():
+        try:
+            values.append(Decimal(str(triple[2])))
+        except Exception:
+            return ''
+    return 'ناجح ويرفع' if values and all(v >= 50 for v in values) else ''
+
+
+def _match(subject, synced):
+    """اسم المبحث في الجدول ← اسمه في علامات الإيسكول المزامنة (بالاسم نفسه، ثم بنوع المبحث)."""
+    key = plain(subject)
+    for name in synced:
+        if plain(name) == key:
+            return name
+    fam = family(subject)
+    return next((name for name in synced if fam and family(name) == fam), None)
+
+
+def student_row(student, subjects, marks_by_subject, absences):
+    birth = student.birth_date
+    marks = {}
+    for subject in subjects:
+        source = _match(subject, marks_by_subject)
+        values = []
+        for semester in (1, 2):
+            rows = marks_by_subject.get(source, {}).get(semester, []) if source else []
+            summary = subject_summary(rows)
+            values.append(show(summary['average']) or summary['grade'] or '')
+        values.append(annual(values[0], values[1]) if values[0] and values[1] else '')
+        marks[subject] = values
+    return {
+        'student': student.pk, 'name': student.full_name, 'national_id': student.student_id,
+        'nationality': 'فلسطينية', 'birth_place': '',
+        'day': f'{birth.day:02d}' if birth else '', 'month': f'{birth.month:02d}' if birth else '',
+        'year': str(birth.year) if birth else '',
+        'marks': marks, 'respect': '', 'attendance': str(max(SCHOOL_DAYS - absences, 0)),
+        'repeated': '', 'completion': [['', ''], ['', ''], ['', '']], 'result': suggested_result(marks),
+    }
+
+
+def platform_rows(school_class, school_year, subjects):
+    students = list(Student.objects.filter(student_class=school_class).order_by('display_order', 'full_name', 'id'))
+    grouped = {}
+    for m in StudentMark.objects.filter(school_year=school_year, student__in=students):
+        grouped.setdefault(m.student_id, {}).setdefault(m.subject, {}).setdefault(m.semester, []).append(m)
+    start, end = year_range(school_year)
+    absences = {}
+    for sid in StudentAbsence.objects.filter(student__in=students, absence_date__range=(start, end)).values_list('student_id', flat=True):
+        absences[sid] = absences.get(sid, 0) + 1
+    return [student_row(s, subjects, grouped.get(s.pk, {}), absences.get(s.pk, 0)) for s in students]
+
+
+def new_sheet_data(school_class, school_year):
+    level = class_level(school_class)
+    subjects = SUBJECTS[stage(level)]
+    info = SchoolInfo.objects.first()
+    school_name = (info.name_ar if info else '').replace('مدرسة', '').strip()
+    guardian = school_class.guardian.full_name if school_class.guardian_id else ''
+    return {
+        'stage': stage(level), 'subjects': subjects,
+        'header': {
+            'title': 'جدول النتائج المدرسية الأساسية', 'year': school_year.replace('-', '\\'),
+            'grade': f'الصف {ORDINAL.get(level, level)} الأساسي', 'section': section_letter(school_class),
+            'directorate': 'مديرية يطا', 'school': school_name or 'ذكور المنصور الاساسيه',
+            'national_number': (info.national_number if info else '') or '23112023',
+            'address': 'الخليل/يطا', 'guardian': guardian,
+        },
+        'footer': {k: '' for k in FOOTER_KEYS},
+        'rows': platform_rows(school_class, school_year, subjects),
+    }
+
+
+def fill_empty(data, school_class, school_year):
+    """يعبّئ الخانات الفارغة فقط من المنصة ويضيف الطلاب الجدد، ولا يمس ما عدّله المدير."""
+    fresh = {r['student']: r for r in platform_rows(school_class, school_year, data['subjects'])}
+    seen = set()
+    added = filled = 0
+    for row in data['rows']:
+        source = fresh.get(row.get('student'))
+        if not source:
+            continue
+        seen.add(row['student'])
+        for key in ROW_TEXT_KEYS:
+            if not str(row.get(key, '')).strip() and source.get(key):
+                row[key] = source[key]
+                filled += 1
+        marks = row.setdefault('marks', {})
+        for subject, triple in source['marks'].items():
+            current = marks.setdefault(subject, ['', '', ''])
+            for i in range(3):
+                if not str(current[i]).strip() and triple[i]:
+                    current[i] = triple[i]
+                    filled += 1
+    for sid, source in fresh.items():
+        if sid not in seen:
+            data['rows'].append(source)
+            added += 1
+    return added, filled
+
+
+def clean_data(raw, subjects):
+    """يقبل من المتصفح نصوصاً قصيرة فقط وبالبنية المعروفة."""
+    def text(value, limit=60):
+        return str(value if value is not None else '').strip()[:limit]
+
+    header = {k: text(v, 120) for k, v in (raw.get('header') or {}).items() if isinstance(k, str)}
+    footer = {k: text((raw.get('footer') or {}).get(k), 40) for k in FOOTER_KEYS}
+    rows = []
+    for item in (raw.get('rows') or [])[:200]:
+        if not isinstance(item, dict):
+            continue
+        row = {k: text(item.get(k), 120 if k in ('name', 'result') else 40) for k in ROW_TEXT_KEYS}
+        sid = item.get('student')
+        row['student'] = sid if isinstance(sid, int) else None
+        marks = item.get('marks') or {}
+        row['marks'] = {s: [text(v, 12) for v in (list(marks.get(s) or []) + ['', '', ''])[:3]] for s in subjects}
+        completion = list(item.get('completion') or [])
+        row['completion'] = [[text(p[0] if len(p) > 0 else '', 40), text(p[1] if len(p) > 1 else '', 12)]
+                             for p in (completion + [[], [], []])[:3] if isinstance(p, list)] or [['', '']] * 3
+        rows.append(row)
+    return {'header': header, 'footer': footer, 'rows': rows}
+
+
+@admin_only
+def results_sheets(request):
+    year = current_year() or ''
+    classes = [c for c in Class.objects.select_related('guardian').order_by('name') if class_level(c) >= 1]
+    saved = {s.student_class_id: s for s in ResultsSheet.objects.filter(school_year=year)}
+    items = [{'class': c, 'sheet': saved.get(c.pk), 'stage': stage(class_level(c)),
+              'students': c.students.count()} for c in classes]
+    return render(request, 'school/results_sheets.html', {'items': items, 'year': year})
+
+
+@admin_only
+def results_sheet(request, class_id):
+    school_class = get_object_or_404(Class.objects.select_related('guardian'), pk=class_id)
+    year = current_year() or ''
+    if not year:
+        messages.error(request, 'لا توجد علامات مزامنة بعد لتحديد السنة الدراسية.')
+        return redirect('results_sheets')
+    sheet, created = ResultsSheet.objects.get_or_create(
+        student_class=school_class, school_year=year,
+        defaults={'data': new_sheet_data(school_class, year), 'updated_by': request.user})
+    return render(request, 'school/results_sheet.html', {
+        'sheet': sheet, 'data': sheet.data, 'school_class': school_class, 'created': created,
+        'per_page': PER_PAGE, 'logo': '/static/images/palestine_logo.png',
+    })
+
+
+@admin_only
+@require_POST
+def results_sheet_save(request, class_id):
+    sheet = get_object_or_404(ResultsSheet, student_class_id=class_id, school_year=current_year() or '')
+    action = request.POST.get('action', 'save')
+    data = sheet.data
+    if action == 'save':
+        try:
+            raw = json.loads(request.POST.get('data', '{}'))
+        except ValueError:
+            return JsonResponse({'ok': False, 'error': 'بيانات غير مفهومة'}, status=400)
+        cleaned = clean_data(raw, data['subjects'])
+        data['header'].update(cleaned['header'])
+        data['footer'] = cleaned['footer']
+        data['rows'] = cleaned['rows']
+        message = 'تم حفظ الجدول.'
+    elif action == 'fill':
+        added, filled = fill_empty(data, sheet.student_class, sheet.school_year)
+        message = f'عُبّئت {filled} خانة فارغة من المنصة، وأضيف {added} طالباً جديداً.'
+    elif action == 'reset':
+        data = new_sheet_data(sheet.student_class, sheet.school_year)
+        data['footer'] = sheet.data.get('footer') or data['footer']
+        message = 'أعيد إنشاء الجدول من بيانات المنصة.'
+    else:
+        return JsonResponse({'ok': False, 'error': 'إجراء غير معروف'}, status=400)
+    with transaction.atomic():
+        sheet.data = data
+        sheet.updated_by = request.user
+        sheet.save()
+    if request.headers.get('x-requested-with') == 'fetch':
+        return JsonResponse({'ok': True, 'message': message, 'saved': sheet.updated_at.strftime('%Y/%m/%d %H:%M')})
+    messages.success(request, message)
+    return redirect('results_sheet', class_id=class_id)

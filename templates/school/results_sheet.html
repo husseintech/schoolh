@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جدول النتائج — {{ school_class.name }}</title>
+<style>
+@page { size: A4 landscape; margin: 6mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: #e9edf2; color: #000; font-family: Tahoma, 'Arial', sans-serif; font-size: 11px; }
+.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+  padding: 10px; background: #1e3a5f; color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+.toolbar button, .toolbar a { font: inherit; font-size: 13px; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; text-decoration: none; }
+.b-save { background: #16a34a; color: #fff; } .b-print { background: #fff; color: #1e3a5f; }
+.b-soft { background: #2c5282; color: #fff; } .b-back { background: transparent; color: #cbd5e1; border: 1px solid #64748b !important; }
+.status { font-size: 12px; color: #cbd5e1; min-width: 160px; text-align: center; }
+.status.dirty { color: #fde68a; font-weight: 700; }
+.hint { text-align: center; color: #475569; font-size: 12px; margin: 8px; }
+.page { background: #fff; width: max-content; min-width: 287mm; min-height: 198mm; margin: 10px auto; padding: 5mm; box-shadow: 0 3px 14px rgba(0,0,0,.15); page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.head { display: flex; align-items: flex-start; }
+.logo { text-align: center; font-weight: 700; font-size: 11px; line-height: 1.5; width: 130px; }
+.logo img { height: 52px; display: block; margin: 2px auto; }
+.title { flex: 1; text-align: center; font-weight: 700; font-size: 13px; line-height: 1.6; padding-left: 130px; }
+.info { display: flex; justify-content: space-between; font-weight: 700; margin: 6px 4px 4px; font-size: 11px; }
+table.data { width: 100%; border-collapse: collapse; border: 1px solid #000; table-layout: auto; }
+table.data th, table.data td { border: 1px solid #000; text-align: center; vertical-align: middle; padding: 1px 2px; white-space: nowrap; }
+table.data th { font-weight: 700; background: #fff; }
+th.rot { height: 92px; padding: 3px 0; }
+th.rot > span { writing-mode: vertical-rl; transform: rotate(180deg); display: inline-block; white-space: nowrap; }
+th.rot.wide > span { white-space: normal; max-height: 90px; line-height: 1.2; }
+td.nm { text-align: right; padding-right: 4px; min-width: 150px; }
+th.wrap { white-space: normal !important; }
+td.avg, th.avg { font-weight: 700; }
+tr.stu td { height: 18px; }
+.low { display: inline-block; border: 1.5px solid #d00; border-radius: 50%; padding: 0 3px; color: #d00; }
+[contenteditable] { outline: none; min-width: 12px; display: inline-block; }
+[contenteditable]:focus { background: #fff7cc; box-shadow: 0 0 0 2px #f59e0b; }
+.ed:hover { background: #eef6ff; }
+td.res { min-width: 80px; }
+.del { display: none; }
+@media screen { tr.stu:hover .del { display: inline-block; position: absolute; margin-right: -26px; border: 0; background: #fee2e2; color: #b91c1c; border-radius: 4px; cursor: pointer; font-size: 11px; } }
+table.foot { width: 100%; border-collapse: collapse; margin-top: 4px; font-weight: 700; }
+table.foot td { padding: 3px 6px; vertical-align: top; white-space: nowrap; }
+table.foot td.lbl { width: 9%; }
+.dt:empty::before { content: '\00a0\00a0\00a0/\00a0\00a0\00a0/ 20م'; }
+.note { font-weight: 700; padding-top: 4px; }
+.upper table.data { font-size: 9.5px; }
+@media print {
+  body { background: #fff; }
+  .toolbar, .hint, .del, .no-print { display: none !important; }
+  .page { box-shadow: none; margin: 0; width: auto; min-width: 0; min-height: 0; padding: 0; }
+  [contenteditable]:focus { background: none; box-shadow: none; }
+  .upper table.data { font-size: 8.5px; }
+  table.data { font-size: 9.5px; }
+  .logo { font-size: 10px; line-height: 1.3; }
+  .logo img { height: 38px; }
+  .title { font-size: 12px; line-height: 1.35; }
+  .info { margin: 3px 4px 3px; font-size: 10px; }
+  th.rot { height: 70px; padding: 2px 0; }
+  th.rot.wide > span { max-height: 68px; }
+  tr.stu td { height: 15px; padding: 0 2px; }
+  table.foot { font-size: 9.5px; margin-top: 2px; }
+  table.foot td { padding: 1px 4px; }
+  .upper table.data { font-size: 6.9px; }
+  .upper table.data th, .upper table.data td { padding: 0 1px; }
+  .upper td.nm { min-width: 0; }
+  .upper td.res { min-width: 0; }
+  .upper th.rot.wide > span { max-height: 64px; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <a class="b-back" href="{% url 'results_sheets' %}">→ كل الصفوف</a>
+  <button type="button" class="b-save" id="save">💾 حفظ التعديلات</button>
+  <button type="button" class="b-print" id="print">🖨 طباعة</button>
+  <button type="button" class="b-soft" id="add">＋ إضافة طالب</button>
+  <form method="post" action="{% url 'results_sheet_save' school_class.id %}" style="display:inline" onsubmit="return confirmLeave(this)">{% csrf_token %}
+    <input type="hidden" name="action" value="fill"><button class="b-soft" title="لا يغيّر أي خانة فيها قيمة">↻ تعبئة الفارغ من المنصة</button></form>
+  <form method="post" action="{% url 'results_sheet_save' school_class.id %}" style="display:inline" onsubmit="return confirm('سيُعاد إنشاء الجدول من بيانات المنصة وتضيع كل التعديلات اليدوية (عدا تواريخ التوقيع). هل أنت متأكد؟') && confirmLeave(this)">{% csrf_token %}
+    <input type="hidden" name="action" value="reset"><button class="b-soft" style="background:#7f1d1d">⟲ إعادة الإنشاء</button></form>
+  <span class="status" id="status">آخر حفظ: {{ sheet.updated_at|date:'Y/m/d H:i' }}</span>
+</div>
+{% if messages %}<div class="hint">{% for m in messages %}{{ m }} {% endfor %}</div>{% endif %}
+<div class="hint">اضغط على أي خانة لتعديلها، ثم «حفظ التعديلات». تواريخ التوقيع في أسفل الصفحة الأولى تتكرر تلقائياً في كل الصفحات. المعدل السنوي يُحسب تلقائياً عند تعديل علامتي الفصلين.</div>
+<div id="sheet" class="{{ data.stage }}"></div>
+
+{{ data|json_script:"sheet-data" }}
+<script>
+(function () {
+  var DATA = JSON.parse(document.getElementById('sheet-data').textContent);
+  var PER = {{ per_page }}, LOGO = '{{ logo }}';
+  var upper = DATA.stage === 'upper';
+  var S = DATA.subjects, END = upper ? 10 : 4;
+  var dirty = false, root = document.getElementById('sheet'), status = document.getElementById('status');
+
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    for (var k in (attrs || {})) n.setAttribute(k, attrs[k]);
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+  function edit(cell, value, bind) {   // خانة قابلة للتعديل مربوطة بمكانها في البيانات
+    var span = el('span', {contenteditable: 'true', 'class': 'ed'}, value || '');
+    span.addEventListener('input', function () { bind(span.textContent.trim(), span); markDirty(); });
+    span.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); span.blur(); } });
+    cell.appendChild(span);
+    return span;
+  }
+  function markDirty() { dirty = true; status.textContent = 'تعديلات غير محفوظة'; status.className = 'status dirty'; }
+  function num(v) { v = String(v || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); return /^\d+(\.\d+)?$/.test(v) ? parseFloat(v) : null; }
+  function annual(a, b) { a = num(a); b = num(b); return a === null || b === null ? '' : String(Math.floor((a + b) / 2 + 0.5)); }
+  function lowMark(span) { var v = num(span.textContent); span.classList.toggle('low', v !== null && v < 50); }
+  function mirror(selector, value, except) {
+    root.querySelectorAll(selector).forEach(function (n) { if (n !== except) n.textContent = value; });
+  }
+
+  function header(page) {
+    var h = DATA.header;
+    var head = el('div', {'class': 'head'});
+    var logo = el('div', {'class': 'logo'});
+    logo.append('بسم الله الرحمن الرحيم', el('img', {src: LOGO, alt: ''}), 'دولة فلسطين', el('br'), 'وزارة التربية والتعليم العالي');
+    var title = el('div', {'class': 'title'});
+    var parts = [['title', h.title], ['year', 'العام الدراسي ' + h.year + ' م'], ['grade', h.grade], ['section', 'الشعبة ( ' + h.section + ' )']];
+    parts.forEach(function (p, i) {
+      var line = el('div');
+      if (p[0] === 'title' || p[0] === 'grade') {
+        var s = edit(line, h[p[0]], function (v, me) { DATA.header[p[0]] = v; mirror('[data-h="' + p[0] + '"]', v, me); });
+        s.dataset.h = p[0];
+      } else { line.textContent = p[1]; }
+      title.appendChild(line);
+    });
+    head.append(logo, title);
+    var info = el('div', {'class': 'info'});
+    [['directorate', 'المديرية: '], ['school', 'المدرسة: '], ['national_number', 'الرقم الوطني: '], ['address', 'عنوان المدرسة: '], ['guardian', 'اسم مربي/ـة الصف: ']].forEach(function (f) {
+      var item = el('span', {}, f[1]);
+      var s = edit(item, h[f[0]], function (v, me) { DATA.header[f[0]] = v; mirror('[data-h="' + f[0] + '"]', v, me); });
+      s.dataset.h = f[0];
+      info.appendChild(item);
+    });
+    page.append(head, info);
+  }
+
+  function tableHead(table) {
+    var thead = el('thead');
+    var r1 = el('tr'), r2 = el('tr'), r3 = el('tr'), r4 = el('tr');
+    r1.append(el('th', {rowspan: 4}, 'الرقم المتسلسل'), el('th', {colspan: 7}, 'بيانات الطالب'));
+    S.forEach(function (s) { r1.appendChild(el('th', {colspan: 3, rowspan: 2}, s)); });
+    r1.appendChild(el('th', {colspan: END, rowspan: 2, 'class': 'wrap'}, 'يتم تعبئة البيانات المطلوبة في هذه الحقول نهاية العام الدراسي'));
+    ['اسم الطالب', 'رقم الهوية', 'الجنسية', 'مكان الولادة'].forEach(function (t) { r2.appendChild(el('th', {rowspan: 3}, t)); });
+    r2.appendChild(el('th', {colspan: 3, rowspan: 2}, 'تاريخ الولادة'));
+    function rot(text, attrs, wide) { var th = el('th', attrs || {}); th.className = 'rot' + (wide ? ' wide' : ''); th.appendChild(el('span', {}, text)); return th; }
+    S.forEach(function () {
+      r3.append(rot('الفصل الأول'), rot('الفصل الثاني'));
+      var a = rot('المعدل السنوي'); a.classList.add('avg'); r3.appendChild(a);
+    });
+    r3.append(rot('احترام النظام', {rowspan: 2}), rot('عدد أيام حضور الطالب/ـة من (184)', {rowspan: 2}, true), rot('الصف/ الصفوف التي أعادها الطالب/ة', {rowspan: 2}, true));
+    if (upper) r3.appendChild(el('th', {colspan: 6}, 'نتائج فحص الإكمال'));
+    r3.appendChild(rot('النتيجة السنوية', {rowspan: 2}));
+    ['يوم', 'شهر', 'سنة'].forEach(function (t) { r4.appendChild(el('th', {}, t)); });
+    S.forEach(function () { for (var i = 0; i < 3; i++) r4.appendChild(el('th', {}, '100')); });
+    if (upper) for (var j = 0; j < 3; j++) r4.append(el('th', {}, 'اسم المبحث'), el('th', {}, 'العلامة'));
+    thead.append(r1, r2, r3, r4);
+    table.appendChild(thead);
+  }
+
+  function studentRow(tbody, index) {
+    var row = DATA.rows[index], tr = el('tr', {'class': 'stu'});
+    var serial = el('td', {}, String(index + 1));
+    if (row) {
+      var del = el('button', {type: 'button', 'class': 'del', title: 'حذف السطر من الجدول'}, '✕');
+      del.onclick = function () { if (confirm('حذف «' + (row.name || 'السطر') + '» من الجدول؟')) { DATA.rows.splice(index, 1); markDirty(); render(); } };
+      serial.prepend(del);
+    }
+    tr.appendChild(serial);
+    function cell(key, cls) {
+      var td = el('td', cls ? {'class': cls} : {});
+      if (row) edit(td, row[key], function (v) { row[key] = v; });
+      tr.appendChild(td);
+    }
+    cell('name', 'nm'); cell('national_id'); cell('nationality'); cell('birth_place'); cell('day'); cell('month'); cell('year');
+    S.forEach(function (s) {
+      var spans = [];
+      for (var i = 0; i < 3; i++) (function (i) {
+        var td = el('td', i === 2 ? {'class': 'avg'} : {});
+        if (row) {
+          row.marks = row.marks || {};
+          var triple = row.marks[s] = row.marks[s] || ['', '', ''];
+          spans[i] = edit(td, triple[i], function (v, me) {
+            triple[i] = v; lowMark(me);
+            if (i < 2) { var a = annual(triple[0], triple[1]); if (a) { triple[2] = a; spans[2].textContent = a; lowMark(spans[2]); } }
+          });
+          if (i === 2) lowMark(spans[i]);
+        }
+        tr.appendChild(td);
+      })(i);
+    });
+    cell('respect'); cell('attendance'); cell('repeated');
+    if (upper) for (var c = 0; c < 3; c++) (function (c) {
+      for (var j = 0; j < 2; j++) (function (j) {
+        var td = el('td');
+        if (row) {
+          row.completion = row.completion || [['', ''], ['', ''], ['', '']];
+          edit(td, (row.completion[c] || [])[j], function (v) { row.completion[c][j] = v; });
+        }
+        tr.appendChild(td);
+      })(j);
+    })(c);
+    cell('result', 'res');
+    tbody.appendChild(tr);
+  }
+
+  function footer(page) {
+    var t = el('table', {'class': 'foot'}), F = DATA.footer || (DATA.footer = {});
+    var rowsN = upper ? 3 : 2;
+    var labels = [['الفصل الأول', '1'], ['الفصل الثاني', '2'], ['فحص الإكمال', 'c']].slice(0, rowsN);
+    function dateCell(who, suffix, label) {
+      var td = el('td', {}, label + '.............. التاريخ: ');
+      var key = who + '_' + suffix;
+      var s = edit(td, F[key] || '', function (v, me) { F[key] = v; mirror('[data-f="' + key + '"]', v, me); });
+      s.dataset.f = key; s.classList.add('dt');
+      return td;
+    }
+    labels.forEach(function (lab, i) {
+      var tr = el('tr');
+      if (i === 0) tr.appendChild(el('td', {rowspan: rowsN, 'class': 'lbl'}, 'توقيع مربي/ـة الصف'));
+      tr.appendChild(dateCell('guardian', lab[1], lab[0]));
+      if (i === 0) tr.appendChild(el('td', {rowspan: rowsN, 'class': 'lbl'}, 'توقيع مدير/ـة المدرسة'));
+      tr.appendChild(dateCell('principal', lab[1], lab[0]));
+      if (i === 0) {
+        var stamp = el('td', {rowspan: rowsN, style: 'width:14%;text-align:center'}, 'خاتم المدرسة الرسمي');
+        tr.append(stamp, el('td', {rowspan: rowsN, 'class': 'lbl', style: 'width:12%'}, 'مصدق مدير عام التربية والتعليم'));
+      }
+      tr.appendChild(dateCell('director', lab[1], lab[0]));
+      t.appendChild(tr);
+    });
+    var note = el('tr'), td = el('td', {colspan: 7, 'class': 'note'});
+    td.textContent = 'تنبيهات: 1- تكون علامة النجاح لكل مبحث (50%) من نهايته العظمى' + (upper ? '  2- توضع دائرة بالحبر الأحمر حول معدل علامتي الفصلين الدراسين لكل مبحث مقصر فيه الطالب' : '');
+    note.appendChild(td); t.appendChild(note);
+    page.appendChild(t);
+  }
+
+  function render() {
+    root.innerHTML = '';
+    var pages = Math.max(1, Math.ceil(DATA.rows.length / PER));
+    for (var p = 0; p < pages; p++) {
+      var page = el('div', {'class': 'page'});
+      header(page);
+      var table = el('table', {'class': 'data'});
+      tableHead(table);
+      var tbody = el('tbody');
+      for (var i = p * PER; i < (p + 1) * PER; i++) studentRow(tbody, i < DATA.rows.length ? i : -1 - i);
+      var sign = el('tr');
+      sign.appendChild(el('td', {colspan: 8, style: 'font-weight:700'}, 'توقيع معلم/ـة المبحث'));
+      for (var k = 0; k < S.length * 3; k++) sign.appendChild(el('td'));
+      sign.appendChild(el('td', {colspan: END, style: 'font-weight:700;white-space:normal;font-size:.9em;line-height:1.2'}, 'أسماء وتواقيع لجنة التدقيق ومقابلة الجداول في المديرية'));
+      tbody.appendChild(sign);
+      table.appendChild(tbody);
+      page.appendChild(table);
+      footer(page);
+      root.appendChild(page);
+    }
+  }
+  // الأسطر الفارغة (لإكمال 25 في الصفحة) تُمرَّر برقم سالب: رقم متسلسل فقط
+  var baseRow = studentRow;
+  studentRow = function (tbody, index) {
+    if (index < 0) {
+      var tr = el('tr', {'class': 'stu'}), n = -index;
+      tr.appendChild(el('td', {}, String(n)));
+      var cols = 7 + S.length * 3 + END;
+      for (var c = 0; c < cols; c++) tr.appendChild(el('td'));
+      tbody.appendChild(tr);
+      return;
+    }
+    baseRow(tbody, index);
+  };
+
+  render();
+
+  document.getElementById('print').onclick = function () { window.print(); };
+  document.getElementById('add').onclick = function () {
+    var marks = {}; S.forEach(function (s) { marks[s] = ['', '', '']; });
+    DATA.rows.push({student: null, name: '', national_id: '', nationality: 'فلسطينية', birth_place: '', day: '', month: '', year: '',
+      marks: marks, respect: '', attendance: '', repeated: '', completion: [['', ''], ['', ''], ['', '']], result: ''});
+    markDirty(); render();
+    var last = root.querySelectorAll('td.nm [contenteditable]'); if (last.length) last[DATA.rows.length - 1].focus();
+  };
+  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  document.getElementById('save').onclick = function () {
+    var btn = this; btn.disabled = true; status.textContent = 'جارٍ الحفظ...';
+    var body = new URLSearchParams({action: 'save', data: JSON.stringify(DATA)});
+    fetch('{% url "results_sheet_save" school_class.id %}', {method: 'POST', body: body,
+      headers: {'X-CSRFToken': csrf, 'X-Requested-With': 'fetch'}, credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) throw new Error(j.error || 'تعذر الحفظ');
+        dirty = false; status.className = 'status'; status.textContent = 'تم الحفظ: ' + j.saved;
+      })
+      .catch(function (e) { status.className = 'status dirty'; status.textContent = 'تعذر الحفظ: ' + e.message; })
+      .finally(function () { btn.disabled = false; });
+  };
+  window.confirmLeave = function () { return !dirty || confirm('لديك تعديلات غير محفوظة ستضيع. متابعة؟'); };
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); document.getElementById('save').click(); } });
+})();
+</script>
+</body>
+</html>

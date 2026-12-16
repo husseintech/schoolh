@@ -1,0 +1,26 @@
+{% extends 'school/base.html' %}
+{% block title %}الجدول المدرسي (جدول النتائج){% endblock %}
+{% block page_heading %}الجدول المدرسي — جدول النتائج المدرسية الأساسية{% endblock %}
+{% block content %}
+<div class="card mb-3"><div class="card-body small text-muted">
+  بتصميم الإيسكول نفسه: ورقة عرضية فيها 25 طالباً. المباحث في أعلى الجدول حسب المرحلة: الصفوف 1-2، والصفوف 3-4، والخامس فما فوق.
+  يُنشأ الجدول أول مرة من بيانات المنصة (العلامات المزامنة وأيام الغياب)، ثم تعدّل أي خانة وتحفظه لتطبعه متى شئت.
+  السنة الدراسية: <b>{{ year|default:'—' }}</b>
+</div></div>
+<div class="row g-3">
+{% for it in items %}
+  <div class="col-sm-6 col-lg-4 col-xl-3">
+    <a class="card h-100 text-decoration-none" href="{% url 'results_sheet' it.class.id %}"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <h5 class="mb-1">{{ it.class.name }}</h5>
+        {% if it.sheet %}<span class="badge text-bg-success">محفوظ</span>{% else %}<span class="badge text-bg-secondary">لم يُنشأ</span>{% endif %}
+      </div>
+      <div class="small text-muted">{{ it.students }} طالباً ·
+        {% if it.stage == 'early' %}تصميم الصفوف 1-2{% elif it.stage == 'middle' %}تصميم الصفوف 3-4{% else %}تصميم الخامس فما فوق{% endif %}</div>
+      <div class="small text-muted">مربي الصف: {{ it.class.guardian.full_name|default:'—' }}</div>
+      {% if it.sheet %}<div class="small mt-1">آخر تعديل: {{ it.sheet.updated_at|date:'Y/m/d H:i' }}</div>{% endif %}
+    </div></a>
+  </div>
+{% empty %}<div class="alert alert-info">لا صفوف بعد.</div>{% endfor %}
+</div>
+{% endblock %}
