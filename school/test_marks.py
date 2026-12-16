@@ -224,3 +224,18 @@ class RankingAndGradeViewTests(TestCase):
         rows = list(StudentMark.objects.filter(student=student))
         summary = marks.subject_summary(rows)
         self.assertEqual((summary['grade'], summary['average']), ('', None))
+
+
+class StudentDashboardMarksTests(TestCase):
+    def test_student_sees_marks_table_on_dashboard(self):
+        five = Class.objects.create(name='5ب')
+        st = make_student('dash', 'طالب لوحة', five, '777')
+        MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=five, subject='الرياضيات', exam_types='يومي أول')
+        StudentMark.objects.create(student=st, school_year='2026-2027', semester=1, subject='الرياضيات', exam_type='يومي أول', mark=18)
+        self.client.force_login(st.user)
+        page = self.client.get(reverse('dashboard'))
+        self.assertContains(page, 'id="myMarks"')
+        self.assertContains(page, 'mk-table')
+        self.assertContains(page, '>18<')
+        self.assertContains(page, 'الاختبار النهائي')      # عمود معتمد يظهر ولو لم يُرصد
+        self.assertNotContains(page, 'غير مدخلة')         # الطالب يرى «—» لا حالة الإدخال

@@ -1,39 +1,75 @@
-{# جداول علامات الطالب. المتغيرات: tables، show_numbers (False للطالب والأهل: التقدير فقط) #}
+{# جداول علامات الطالب. المتغيرات: tables، show_numbers (الصفوف 5 فما فوق: علامات؛ 1-4: تقدير فقط) #}
+<style>
+.mk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.mk-tab{border:1px solid #d6deea;background:#fff;color:#334155;border-radius:999px;padding:6px 16px;font-weight:700;font-size:.9rem}
+.mk-tab.active{background:#1e3a8a;border-color:#1e3a8a;color:#fff}
+.mk-wrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:14px;-webkit-overflow-scrolling:touch}
+.mk-table{width:100%;border-collapse:separate;border-spacing:0;font-size:.92rem;min-width:520px}
+.mk-table th,.mk-table td{padding:10px 8px;text-align:center;border-bottom:1px solid #edf1f6;border-left:1px solid #edf1f6;white-space:nowrap}
+.mk-table thead th{background:#f1f5fb;color:#1e293b;font-weight:800;font-size:.82rem;position:sticky;top:0;white-space:normal;min-width:74px}
+.mk-table th.mk-sub,.mk-table td.mk-sub{position:sticky;right:0;background:#fff;text-align:right;font-weight:800;min-width:130px;z-index:1;box-shadow:-2px 0 0 #e2e8f0}
+.mk-table thead th.mk-sub{background:#f1f5fb;z-index:2}
+.mk-table tbody tr:nth-child(even) td{background:#fafcff}
+.mk-table tbody tr:hover td{background:#f0f6ff}
+.mk-table tbody tr:last-child td{border-bottom:0}
+.mk-num{font-weight:800;font-size:1rem;color:#0f172a}
+.mk-name{display:block;font-size:.72rem;color:#64748b}
+.mk-none{color:#b6c0cd}
+.mk-miss{background:#fff7e0;color:#9a6700;border-radius:6px;padding:2px 6px;font-size:.75rem;font-weight:700}
+.mk-avg{background:#eef4ff!important;font-weight:900;color:#1e3a8a}
+.mk-grade{display:inline-block;border-radius:999px;padding:4px 12px;font-weight:800;font-size:.85rem}
+.mk-g1{background:#dcfce7;color:#166534}.mk-g2{background:#dbeafe;color:#1e40af}.mk-g3{background:#e0f2fe;color:#075985}
+.mk-g4{background:#fef3c7;color:#92400e}.mk-g5{background:#fee2e2;color:#991b1b}
+.mk-lower{max-width:560px}
+.mk-lower td{padding:12px 14px}
+@media print{.mk-tabs{display:none}.mk-pane{display:block!important}.mk-wrap{overflow:visible;border:0}.mk-table th.mk-sub,.mk-table td.mk-sub{position:static;box-shadow:none}}
+</style>
 {% if not tables.has_marks %}
-<div class="alert alert-secondary mb-0">لم تُرصد علامات لهذا الطالب بعد.</div>
+<div class="alert alert-secondary mb-0"><i class="bi bi-hourglass-split"></i> لم تُرصد علامات بعد.</div>
 {% else %}
+<div class="mk" data-mk>
+{% if tables.semesters|length > 1 %}<div class="mk-tabs" role="tablist">{% for sem, data in tables.semesters.items %}<button type="button" class="mk-tab{% if forloop.last %} active{% endif %}" data-mk-tab="{{ sem }}">{{ data.label }}</button>{% endfor %}</div>{% endif %}
 {% for sem, data in tables.semesters.items %}
-<h6 class="mt-3 mb-2">{{ data.label }} — {{ tables.year }}</h6>
+<div class="mk-pane" data-mk-pane="{{ sem }}"{% if not forloop.last %} style="display:none"{% endif %}>
+<div class="small text-muted mb-2"><i class="bi bi-calendar3"></i> {{ data.label }} — {{ tables.year }}</div>
 {% if show_numbers %}
-<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0">
-    <thead class="table-light"><tr><th style="width:24%">المبحث</th><th>الامتحانات والعلامات</th><th style="width:10%">المعدل</th><th style="width:13%">الحالة</th></tr></thead>
-    <tbody>
-    {% for sub in data.subjects %}
-    <tr>
-        <td class="fw-bold">{{ sub.subject }}</td>
-        <td>
-            {% for r in sub.rows %}<span class="badge text-bg-light border me-1 mb-1">{{ r.exam_type|default:'—' }}{% if r.exam_name %} ({{ r.exam_name }}){% endif %}: <strong>{% if r.grade_text %}{{ r.grade_text }}{% else %}{{ r.mark|floatformat:"-2" }}{% endif %}</strong></span>{% endfor %}
-            {% for t in sub.missing %}<span class="badge text-bg-warning me-1 mb-1">{{ t }}: غير مدخلة</span>{% endfor %}
-            {% if not sub.rows and not sub.missing %}<span class="text-muted">لا امتحانات معرّفة بعد</span>{% endif %}
-        </td>
-        <td>{{ sub.average|floatformat:"-2"|default:"—" }}</td>
-        <td>
-            {% if sub.status == 'entered' %}<span class="badge text-bg-success">مدخلة</span>
-            {% elif sub.status == 'partial' %}<span class="badge text-bg-warning">ناقصة</span>
-            {% elif sub.status == 'none' %}<span class="badge text-bg-danger">غير مدخلة</span>
-            {% else %}<span class="badge text-bg-secondary">غير معرّفة</span>{% endif %}
-            {% if sub.zero %}<span class="badge text-bg-dark">فيها صفر</span>{% endif %}
-        </td>
-    </tr>
-    {% endfor %}
-    </tbody>
+<div class="mk-wrap"><table class="mk-table">
+  <thead><tr><th class="mk-sub">المبحث</th>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}<th class="mk-avg">المعدل</th><th>التقدير</th>{% if user.profile.role != 'student' %}<th>الحالة</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for sub in data.subjects %}
+  <tr>
+    <td class="mk-sub">{{ sub.subject }}</td>
+    {% for cell in sub.cells %}<td>
+      {% if cell.state == 'mark' %}{% for r in cell.rows %}<span class="mk-num">{% if r.grade_text %}{{ r.grade_text }}{% else %}{{ r.mark|floatformat:"-2" }}{% endif %}</span>{% if r.exam_name %}<span class="mk-name">{{ r.exam_name }}</span>{% endif %}{% endfor %}
+      {% elif cell.state == 'missing' %}{% if user.profile.role == 'student' %}<span class="mk-none" title="لم تُرصد بعد">—</span>{% else %}<span class="mk-miss">غير مدخلة</span>{% endif %}
+      {% else %}<span class="mk-none">·</span>{% endif %}
+    </td>{% endfor %}
+    <td class="mk-avg">{{ sub.average|floatformat:"-2"|default:"—" }}</td>
+    <td>{% include 'school/_marks_grade.html' with g=sub.grade %}</td>
+    {% if user.profile.role != 'student' %}<td>
+      {% if sub.status == 'entered' %}<span class="badge text-bg-success">مكتملة</span>{% elif sub.status == 'partial' %}<span class="badge text-bg-warning">ناقصة</span>{% elif sub.status == 'none' %}<span class="badge text-bg-danger">غير مدخلة</span>{% else %}<span class="badge text-bg-secondary">غير معرّفة</span>{% endif %}
+      {% if sub.zero %}<span class="badge text-bg-dark">فيها صفر</span>{% endif %}
+    </td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
 </table></div>
-<p class="text-muted small mt-2 mb-0">«فيها صفر»: علامة مسجلة صفراً في الإيسكول، وقد تكون صفراً حقيقياً أو غير مرصودة بعد.</p>
+<p class="text-muted small mt-2 mb-0">«—» لم تُرصد بعد{% if user.profile.role != 'student' %} • «فيها صفر»: علامة مسجلة صفراً في الإيسكول، قد تكون حقيقية أو غير مرصودة{% endif %} • يظهر المعدل والتقدير بعد رصد الاختبار النهائي.</p>
 {% else %}
-<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0">
-    <thead class="table-light"><tr><th style="width:60%">المبحث</th><th>التقدير</th></tr></thead>
-    <tbody>{% for sub in data.subjects %}<tr><td class="fw-bold">{{ sub.subject }}</td><td>{% if sub.grade %}<span class="badge text-bg-primary fs-6">{{ sub.grade }}</span>{% else %}<span class="text-muted">لم يُرصد بعد</span>{% endif %}</td></tr>{% endfor %}</tbody>
+<div class="mk-wrap mk-lower"><table class="mk-table" style="min-width:0">
+  <thead><tr><th class="mk-sub">المبحث</th><th>التقدير</th></tr></thead>
+  <tbody>{% for sub in data.subjects %}<tr><td class="mk-sub">{{ sub.subject }}</td><td>{% include 'school/_marks_grade.html' with g=sub.grade %}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endif %}
+</div>
 {% endfor %}
+</div>
+<script>
+document.querySelectorAll('[data-mk]').forEach(function(box){
+  box.querySelectorAll('[data-mk-tab]').forEach(function(b){b.onclick=function(){
+    box.querySelectorAll('[data-mk-tab]').forEach(function(x){x.classList.toggle('active',x===b)});
+    box.querySelectorAll('[data-mk-pane]').forEach(function(p){p.style.display=p.dataset.mkPane===b.dataset.mkTab?'':'none'});
+  }});
+});
+</script>
 {% endif %}

@@ -730,8 +730,17 @@ def dashboard(request):
                     group for group in student.student_class.whatsapp_groups.all()
                     if group.link and group.link.strip().startswith(('https://', 'http://'))
                 ]
+            from django.db import DatabaseError
+            from .marks import shows_numbers, student_marks_tables
+            try:
+                with transaction.atomic():
+                    marks_tables = student_marks_tables(student)
+            except DatabaseError:
+                marks_tables = None
             return render(request, 'school/student_dashboard.html', {
                 'student': student,
+                'marks_tables': marks_tables,
+                'show_numbers': shows_numbers(student),
                 'notes': notes,
                 'unread_messages': unread_messages,
                 'absence_count': absence_count,

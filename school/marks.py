@@ -329,11 +329,26 @@ def student_marks_tables(student, year=None):
             else:
                 status = 'entered'
             table.append({
-                'subject': name, 'rows': rows, 'missing': missing, 'status': status,
+                'subject': name, 'rows': rows, 'missing': missing, 'status': status, 'expected': expected,
                 'grade': summary['grade'], 'average': summary['average'],
                 'zero': any(r.mark == 0 and not r.grade_text for r in rows),
             })
-        semesters[sem] = {'label': SEMESTERS.get(sem, f'الفصل {sem}'), 'subjects': table}
+        # أعمدة الجدول: أنواع الامتحانات بترتيب ظهورها، وكل مبحث خلية لكل عمود
+        columns, keys = [], []
+        for sub in table:
+            names = sub['expected'] + [r.exam_type for r in sub['rows']]
+            for t in names:
+                if type_key(t) not in keys:
+                    keys.append(type_key(t))
+                    columns.append(t or '—')
+        for sub in table:
+            expected_keys = {type_key(t) for t in sub['expected']}
+            sub['cells'] = []
+            for k in keys:
+                found = [r for r in sub['rows'] if type_key(r.exam_type) == k]
+                state = 'mark' if found else ('missing' if k in expected_keys else 'na')
+                sub['cells'].append({'rows': found, 'state': state})
+        semesters[sem] = {'label': SEMESTERS.get(sem, f'الفصل {sem}'), 'subjects': table, 'columns': columns}
     return {'year': year, 'semesters': semesters, 'has_marks': any(m.exam_type != AVG_TYPE for m in marks)}
 
 
