@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>جدول النتائج — {{ school_class.name }}</title>
 <style>
-@page { size: A4 landscape; margin: 8mm; }
+@page { size: A4 landscape; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; background: #e9edf2; color: #000; font-family: Tahoma, 'Arial', sans-serif; font-size: 11px; }
 .toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
@@ -50,7 +50,7 @@ table.foot td.lbl { width: 9%; }
 .note { font-weight: 700; padding-top: 4px; }
 .upper table.data { font-size: 9.5px; }
 /* شكل الطباعة: يُطبَّق عند الطباعة وفي «معاينة الطباعة»، ثم يُكبَّر أو يُصغَّر كل صفحة لتملأ الورقة بالضبط */
-body.printing .page { box-shadow: none; min-width: 0; min-height: 0; padding: 0; margin: 0 auto; }
+body.printing .page { box-shadow: none; min-width: 0; min-height: 0; padding: 0; margin: 0 auto; overflow: hidden; }
 body.printing table.data { font-size: 9.5px; }
 body.printing .upper table.data { font-size: 8.5px; }
 body.printing .logo { font-size: 10px; line-height: 1.3; }
@@ -65,7 +65,7 @@ body.printing td.nm, body.printing td.res { min-width: 0; }
 body.printing table.foot { font-size: 9.5px; margin-top: 2px; }
 body.printing table.foot td { padding: 1px 4px; }
 body.printing .dt { border-bottom: 0; }
-@media screen { body.printing #sheet { padding: 12px 0; } body.printing .page { background: #fff; outline: 1px dashed #94a3b8; outline-offset: 0; margin: 14px auto; box-shadow: 0 0 0 14px #fff, 0 3px 18px 14px rgba(0,0,0,.18); } }
+@media screen { body.printing #sheet { padding: 12px 0; } body.printing .page { background: #fff; margin: 18px auto; box-shadow: 0 3px 18px rgba(0,0,0,.25); } }
 .toolbar select { font: inherit; font-size: 13px; border-radius: 8px; padding: 6px 8px; border: 0; }
 .toolbar label { font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .b-prev.on { background: #f59e0b; color: #1f2937; }
@@ -97,7 +97,7 @@ body.printing .dt { border-bottom: 0; }
   <span class="status" id="status">آخر حفظ: {{ sheet.updated_at|date:'Y/m/d H:i' }}</span>
 </div>
 {% if messages %}<div class="hint">{% for m in messages %}{{ m }} {% endfor %}</div>{% endif %}
-<div class="hint">للطباعة: «ملاءمة تلقائية للصفحة» تجعل كل صفحة تملأ ورقة A4 عرضية بالضبط. في نافذة الطباعة اترك «الهوامش: افتراضي» و«المقياس: افتراضي».<br>اضغط على أي خانة لتعديلها، ثم «حفظ التعديلات». تواريخ التوقيع في أسفل الصفحة الأولى تتكرر تلقائياً في كل الصفحات. المعدل السنوي يُحسب تلقائياً عند تعديل علامتي الفصلين.</div>
+<div class="hint">للطباعة: «ملاءمة تلقائية للصفحة» تجعل كل صفحة تملأ ورقة A4 عرضية بالضبط. في نافذة الطباعة اترك «الهوامش: افتراضي» و«المقياس: افتراضي» (الهوامش مضبوطة داخل الصفحة).<br>اضغط على أي خانة لتعديلها، ثم «حفظ التعديلات». تواريخ التوقيع في أسفل الصفحة الأولى تتكرر تلقائياً في كل الصفحات. المعدل السنوي يُحسب تلقائياً عند تعديل علامتي الفصلين.</div>
 <div id="sheet" class="{{ data.stage }}"></div>
 
 {{ data|json_script:"sheet-data" }}
@@ -309,33 +309,38 @@ body.printing .dt { border-bottom: 0; }
 
   render();
 
-  // ملاءمة الطباعة: ورقة A4 عرضية بهامش 8 مم، فالمساحة المتاحة 281 × 194 مم
-  var MM = 96 / 25.4, AW = 281 * MM, AH = 194 * MM - 4;
+  // ملاءمة الطباعة: ورقة A4 عرضية كاملة (297 × 210 مم) والهوامش من الصفحة نفسها لا من إعدادات الطابعة:
+  // 12 مم يميناً ويساراً و10 مم أعلى وأسفل، ثم يُكبَّر الجدول أو يُصغَّر ويُطوَّل ليملأ ما بينها
+  var MM = 96 / 25.4, PW = 297 * MM, PH = 210 * MM, MX = 12 * MM, MY = 10 * MM;
+  var CW = PW - 2 * MX, CH = PH - 2 * MY - 3;
   var scaleBox = document.getElementById('scale'), previewBtn = document.getElementById('preview'), previewing = false;
   try { scaleBox.value = localStorage.getItem('rs-scale') || 'auto'; } catch (e) {}
   function fit() {
     var manual = scaleBox.value === 'auto' ? null : parseFloat(scaleBox.value);
     root.querySelectorAll('.page').forEach(function (page) {
-      page.style.zoom = 1; page.style.width = AW + 'px'; page.style.height = 'auto';
       page.querySelectorAll('tr.stu').forEach(function (tr) { tr.style.height = ''; });
+      page.style.zoom = 1; page.style.padding = '0'; page.style.height = 'auto'; page.style.width = CW + 'px';
       var z = manual;
       if (!z) {
-        z = Math.min(1, AW / page.scrollWidth);
-        page.style.width = (AW / z) + 'px';
+        z = Math.min(1, CW / page.scrollWidth);
+        page.style.width = (CW / z) + 'px';
         var h = page.scrollHeight;
-        if (h * z > AH) { z = AH / h; page.style.width = (AW / z) + 'px'; }
-      } else { page.style.width = (AW / z) + 'px'; }
-      page.style.zoom = z;
-      // ملء ارتفاع الورقة: تُطوَّل أسطر الطلاب بالتساوي حتى يصل الجدول إلى أسفل الصفحة
-      var rows = page.querySelectorAll('tr.stu'), spare = AH / z - page.scrollHeight - 2;
+        if (h * z > CH) { z = CH / h; page.style.width = (CW / z) + 'px'; }
+      } else { page.style.width = (CW / z) + 'px'; }
+      // ملء ارتفاع الورقة: تُطوَّل أسطر الطلاب بالتساوي حتى يصل الجدول إلى الهامش السفلي
+      var rows = page.querySelectorAll('tr.stu'), spare = CH / z - page.scrollHeight;
       if (rows.length && spare > 0) {
         var add = spare / rows.length;
-        rows.forEach(function (tr) { tr.style.height = (tr.getBoundingClientRect().height / z + add) + 'px'; });
+        rows.forEach(function (tr) { tr.style.height = (tr.getBoundingClientRect().height + add) + 'px'; });
       }
+      page.style.padding = (MY / z) + 'px ' + (MX / z) + 'px';
+      page.style.width = (PW / z) + 'px';
+      page.style.height = ((PH - 2) / z) + 'px';
+      page.style.zoom = z;
     });
   }
   function clearFit() {
-    root.querySelectorAll('.page').forEach(function (page) { page.style.zoom = ''; page.style.width = ''; page.style.height = ''; });
+    root.querySelectorAll('.page').forEach(function (page) { page.style.zoom = ''; page.style.width = ''; page.style.height = ''; page.style.padding = ''; });
     root.querySelectorAll('tr.stu').forEach(function (tr) { tr.style.height = ''; });
   }
   function printMode(on) {
