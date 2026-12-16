@@ -1,8 +1,20 @@
 {% extends 'school/base.html' %}
-{% block title %}رسائل الأهل{% endblock %}
-{% block page_heading %}رسائل الأهل في يوم المعلم{% endblock %}
+{% block title %}رسائل التهنئة{% endblock %}
+{% block page_heading %}رسائل التهنئة{% endblock %}
 {% block content %}
-<form method="post" class="mb-3">{% csrf_token %}<button name="action" value="approve_all" class="btn btn-success">اعتماد الكل</button></form>
+<div class="card mb-3"><div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div><strong>نظام التهنئة:</strong>
+    {% if enabled %}<span class="badge text-bg-success">مفعّل</span><br><small class="text-muted">يظهر في الصفحة الرئيسية ولوحة التحكم ويستقبل الرسائل.</small>
+    {% else %}<span class="badge text-bg-secondary">معطّل</span><br><small class="text-muted">مخفي من جميع الصفحات ولا يستقبل رسائل.</small>{% endif %}</div>
+  <form method="post">{% csrf_token %}
+    {% if enabled %}<button name="action" value="disable" class="btn btn-outline-secondary">عدم التفعيل</button>
+    {% else %}<button name="action" value="enable" class="btn btn-success">تفعيل</button>{% endif %}
+  </form>
+</div></div>
+{% if rows %}<form method="post" class="mb-3 d-flex gap-2 flex-wrap">{% csrf_token %}
+  <button name="action" value="approve_all" class="btn btn-success">اعتماد الكل</button>
+  <button name="action" value="delete_all" class="btn btn-danger" onclick="return confirm('حذف جميع الرسائل نهائياً؟')">حذف جميع الرسائل</button>
+</form>{% endif %}
 {% for m in rows %}
 <div class="card mb-2"><div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
   <div>{{ m.emoji }} {{ m.body }}<br><small class="text-muted">{{ m.sender_name }}{% if m.teacher_name %} • إلى {{ m.teacher_name }}{% endif %} • {% if m.is_approved %}منشورة{% else %}بانتظار الموافقة{% endif %}</small></div>

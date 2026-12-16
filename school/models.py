@@ -1950,7 +1950,7 @@ class SupportLessonExecution(models.Model):
 
 
 class ParentMessage(models.Model):
-    """رسالة تهنئة قصيرة من الأهل في يوم المعلم الفلسطيني (تُحذف يوم 17/12)."""
+    """رسالة تهنئة قصيرة من الأهل في يوم المعلم الفلسطيني."""
     sender_name = models.CharField('اسم المرسل', max_length=30)
     teacher_name = models.CharField('إلى المعلم', max_length=30, blank=True, default='')
     body = models.CharField('الرسالة', max_length=140)
@@ -1961,6 +1961,11 @@ class ParentMessage(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+class ParentMessageSettings(models.Model):
+    """حالة نظام التهنئة (سطر واحد)، معطّل ما لم تفعّله الإدارة."""
+    enabled = models.BooleanField('مفعّل', default=False)
 
 
 class MarksSubject(models.Model):

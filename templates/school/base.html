@@ -858,11 +858,6 @@
         </a>
         {% endif %}
         {% if user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
-        <a href="{% url 'parent_messages_manage' %}" class="nav-link {% if request.resolver_match.url_name == 'parent_messages_manage' %}active{% endif %}">
-            <i class="bi bi-envelope-heart-fill"></i> رسائل الأهل
-        </a>
-        {% endif %}
-        {% if user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
         <a href="{% url 'directorate_report' %}" class="nav-link {% if request.resolver_match.url_name == 'directorate_report' %}active{% endif %}">
             <i class="bi bi-building"></i> تقارير المديرية
         </a>
@@ -1228,11 +1223,16 @@
         </a>
         {% endif %}
 
-        {% if 'settings_accounts' in user_perms or 'settings_whatsapp' in user_perms or 'settings_links' in user_perms or user.profile.role == 'admin' %}
+        {% if 'settings_accounts' in user_perms or 'settings_whatsapp' in user_perms or 'settings_links' in user_perms or user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
         <button class="nav-section nav-toggle" type="button" data-target="collapse-settings" aria-expanded="false">
             <span class="nav-section-label"><span class="section-icon"><i class="bi bi-sliders"></i></span><span>الإعدادات</span></span><i class="bi bi-chevron-down"></i>
         </button>
         <div class="nav-collapse" id="collapse-settings">
+        {% endif %}
+        {% if user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
+        <a href="{% url 'parent_messages_manage' %}" class="nav-link {% if request.resolver_match.url_name == 'parent_messages_manage' %}active{% endif %}">
+            <i class="bi bi-envelope-heart-fill"></i> رسائل التهنئة
+        </a>
         {% endif %}
         {% if 'settings_links' in user_perms or user.profile.role == 'admin' %}
         <a href="{% url 'lesson_link_list' %}" class="nav-link {% if 'lesson_link' in request.resolver_match.url_name %}active{% endif %}">
@@ -1279,7 +1279,7 @@
             <i class="bi bi-clock-history"></i> تقرير آخر دخول
         </a>
         {% endif %}
-        {% if 'settings_accounts' in user_perms or 'settings_whatsapp' in user_perms or 'settings_links' in user_perms or user.profile.role == 'admin' %}
+        {% if 'settings_accounts' in user_perms or 'settings_whatsapp' in user_perms or 'settings_links' in user_perms or user.profile.role == 'admin' or user.profile.role == 'vice_principal' %}
         </div>
         {% endif %}
 
