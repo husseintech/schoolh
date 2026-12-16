@@ -19,11 +19,29 @@ function loaded(tabId) {
 // تعمل داخل صفحة الإيسكول، لذلك لا تعتمد على أي متغير من خارجها.
 // كل استدعاء قصير: إما قائمة الصفوف (grade = null) أو غياب صف واحد.
 async function readStep(info, grade, namesOnly, day, mode) {
+  // كل طلب يمر من هنا: مهلة قصيرة بين الطلبات، وعند رفض الإيسكول بسبب كثرة الطلبات (429)
+  // أو انشغاله (502/503/504) ننتظر ثم نعيد المحاولة بدل إيقاف القراءة كلها.
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const request = async (url, options) => {
+    const waits = [3, 6, 12, 20, 30, 45];          // ثوانٍ، نحو دقيقتين كحد أقصى
+    for (let attempt = 0; ; attempt++) {
+      const gap = window.__schoolhhGap || Promise.resolve();
+      window.__schoolhhGap = gap.then(() => pause(150));
+      await gap;
+      let response = null;
+      try { response = await fetch(url, options); } catch (e) { response = null; }
+      if (response && response.ok) return response.text();
+      const status = response ? response.status : 0;
+      const busy = !response || status === 429 || status === 502 || status === 503 || status === 504;
+      if (!busy || attempt >= waits.length) throw new Error('خطأ من الإيسكول ' + (status || 'في الاتصال'));
+      const asked = Number(response && response.headers.get('Retry-After'));
+      await pause(1000 * (asked > 0 && asked <= 120 ? asked : waits[attempt]));
+    }
+  };
   const load = async (params) => {
     const url = '/index.php?' + new URLSearchParams(params);
-    const response = await fetch(url, {credentials: 'same-origin'});
-    if (!response.ok) throw new Error('خطأ من الإيسكول ' + response.status);
-    return new DOMParser().parseFromString(await response.text(), 'text/html');
+    const text = await request(url, {credentials: 'same-origin'});
+    return new DOMParser().parseFromString(text, 'text/html');
   };
   const clean = (node) => (node ? node.textContent : '').replace(/\s+/g, ' ').trim();
   // صفوف الجدول الذي يحتوي عنوانه على النص المطلوب
@@ -60,14 +78,10 @@ async function readStep(info, grade, namesOnly, day, mode) {
 
     if (mode === 'marks') {
       // علامات صف كاملة: المباحث وأنواع امتحاناتها من دفتر العلامات، والعلامات المُدخلة من كشف كل طالب
-      const post = async (params) => {
-        const response = await fetch('/index.php', {
-          method: 'POST', credentials: 'same-origin',
-          headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams(params),
-        });
-        if (!response.ok) throw new Error('خطأ من الإيسكول ' + response.status);
-        return response.text();
-      };
+      const post = (params) => request('/index.php', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams(params),
+      });
       const subjects = [];
       for (const semester of ['1', '2']) {
         let list = [];
@@ -126,8 +140,9 @@ async function readStep(info, grade, namesOnly, day, mode) {
         };
       };
       const students = [];
-      for (let i = 0; i < pupils.length; i += 5) {
-        students.push(...await Promise.all(pupils.slice(i, i + 5).map(marksOf)));
+      // ثلاثة طلاب معاً (كانت خمسة) حتى لا يرفض الإيسكول الطلبات لكثرتها
+      for (let i = 0; i < pupils.length; i += 3) {
+        students.push(...await Promise.all(pupils.slice(i, i + 3).map(marksOf)));
       }
       return {students: [], errors: [], roster: [], marks: {subjects, students}};
     }
@@ -232,7 +247,7 @@ async function readAll(say, namesOnly, day, mode) {
     if (info.error) throw new Error(info.error);
     const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: []};
     // في المقارنة وبيانات الطلاب كل صف طلب واحد، فنقرأ عدة صفوف معاً (الغياب يوازي داخل الصف نفسه)
-    const parallel = mode === 'marks' ? 3 : (namesOnly ? 5 : 1);
+    const parallel = mode === 'marks' ? 2 : (namesOnly ? 5 : 1);   // العلامات: صفان معاً (كانت ثلاثة)
     const steps = new Array(info.grades.length);
     let next = 0, finished = 0, failure = null;
     const worker = async () => {
