@@ -1092,13 +1092,15 @@
             <i class="bi bi-cloud-download-fill"></i> مزامنة العلامات من الإيسكول
         </a>
         {% endif %}
+        {% if user.profile.role == 'admin' or user.teacher_profile.guardian_class %}
+        <a href="{% url 'results_sheets' %}" class="nav-link {% if request.resolver_match.url_name == 'results_sheets' or request.resolver_match.url_name == 'results_sheet' %}active{% endif %}">
+            <i class="bi bi-table"></i> الجدول المدرسي
+        </a>
+        {% endif %}
         <a href="{% url 'marks_missing' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_missing' %}active{% endif %}">
             <i class="bi bi-exclamation-triangle-fill"></i> العلامات غير المدخلة
         </a>
         {% if user.profile.role == 'admin' %}
-        <a href="{% url 'results_sheets' %}" class="nav-link {% if request.resolver_match.url_name == 'results_sheets' or request.resolver_match.url_name == 'results_sheet' %}active{% endif %}">
-            <i class="bi bi-table"></i> الجدول المدرسي
-        </a>
         <a href="{% url 'marks_lower' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_lower' %}active{% endif %}">
             <i class="bi bi-stars"></i> تدقيق تقديرات الصفوف 1-4
         </a>

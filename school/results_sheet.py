@@ -12,12 +12,12 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .eschool_sync import admin_only, class_key
 from .marks import current_year, subject_summary
 from .marks_reports import class_level, family, plain
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence, StudentMark
@@ -40,6 +40,21 @@ FOOTER_KEYS = ['guardian_1', 'guardian_2', 'guardian_c', 'principal_1', 'princip
                'director_1', 'director_2', 'director_c']
 ROW_TEXT_KEYS = ['name', 'national_id', 'nationality', 'birth_place', 'day', 'month', 'year',
                  'respect', 'attendance', 'repeated', 'result']
+
+
+def is_admin(user):
+    return getattr(getattr(user, 'profile', None), 'role', None) == 'admin'
+
+
+def guardian_class_id(user):
+    """الصف الذي يربيه المعلم، أو None."""
+    teacher = getattr(user, 'teacher_profile', None)
+    cls = getattr(teacher, 'guardian_class', None) if teacher else None
+    return cls.pk if cls else None
+
+
+def can_edit(user, school_class):
+    return is_admin(user) or (guardian_class_id(user) is not None and guardian_class_id(user) == school_class.pk)
 
 
 def stage(level):
@@ -102,7 +117,7 @@ def _match(subject, synced):
     return next((name for name in synced if fam and family(name) == fam), None)
 
 
-def student_row(student, subjects, marks_by_subject, absences):
+def student_row(student, subjects, marks_by_subject, absences, days=SCHOOL_DAYS):
     birth = student.birth_date
     marks = {}
     for subject in subjects:
@@ -119,12 +134,20 @@ def student_row(student, subjects, marks_by_subject, absences):
         'nationality': 'فلسطينية', 'birth_place': student.birth_place,
         'day': f'{birth.day:02d}' if birth else '', 'month': f'{birth.month:02d}' if birth else '',
         'year': str(birth.year) if birth else '',
-        'marks': marks, 'respect': '', 'attendance': str(max(SCHOOL_DAYS - absences, 0)),
+        'marks': marks, 'respect': '', 'attendance': str(max(days - absences, 0)),
         'repeated': '', 'completion': [['', ''], ['', ''], ['', '']], 'result': suggested_result(marks),
     }
 
 
-def platform_rows(school_class, school_year, subjects):
+def school_days(data):
+    try:
+        days = int(str((data or {}).get('header', {}).get('days') or SCHOOL_DAYS))
+    except ValueError:
+        days = SCHOOL_DAYS
+    return days if 1 <= days <= 366 else SCHOOL_DAYS
+
+
+def platform_rows(school_class, school_year, subjects, days=SCHOOL_DAYS):
     students = list(Student.objects.filter(student_class=school_class).order_by('display_order', 'full_name', 'id'))
     grouped = {}
     for m in StudentMark.objects.filter(school_year=school_year, student__in=students):
@@ -133,10 +156,10 @@ def platform_rows(school_class, school_year, subjects):
     absences = {}
     for sid in StudentAbsence.objects.filter(student__in=students, absence_date__range=(start, end)).values_list('student_id', flat=True):
         absences[sid] = absences.get(sid, 0) + 1
-    return [student_row(s, subjects, grouped.get(s.pk, {}), absences.get(s.pk, 0)) for s in students]
+    return [student_row(s, subjects, grouped.get(s.pk, {}), absences.get(s.pk, 0), days) for s in students]
 
 
-def new_sheet_data(school_class, school_year):
+def new_sheet_data(school_class, school_year, days=SCHOOL_DAYS):
     level = class_level(school_class)
     subjects = SUBJECTS[stage(level)]
     info = SchoolInfo.objects.first()
@@ -149,16 +172,16 @@ def new_sheet_data(school_class, school_year):
             'grade': f'الصف {ORDINAL.get(level, level)} الأساسي', 'section': section_letter(school_class),
             'directorate': 'مديرية يطا', 'school': school_name or 'ذكور المنصور الاساسيه',
             'national_number': (info.national_number if info else '') or '23112023',
-            'address': 'الخليل/يطا', 'guardian': guardian,
+            'address': 'الخليل/يطا', 'guardian': guardian, 'days': str(days),
         },
         'footer': {k: '' for k in FOOTER_KEYS},
-        'rows': platform_rows(school_class, school_year, subjects),
+        'rows': platform_rows(school_class, school_year, subjects, days),
     }
 
 
 def fill_empty(data, school_class, school_year):
     """يعبّئ الخانات الفارغة فقط من المنصة ويضيف الطلاب الجدد، ولا يمس ما عدّله المدير."""
-    fresh = {r['student']: r for r in platform_rows(school_class, school_year, data['subjects'])}
+    fresh = {r['student']: r for r in platform_rows(school_class, school_year, data['subjects'], school_days(data))}
     seen = set()
     added = filled = 0
     for row in data['rows']:
@@ -207,9 +230,15 @@ def clean_data(raw, subjects):
     return {'header': header, 'footer': footer, 'rows': rows}
 
 
-@admin_only
+@login_required
 def results_sheets(request):
     year = current_year() or ''
+    mine = guardian_class_id(request.user)
+    if not is_admin(request.user):
+        if mine is None:
+            messages.error(request, 'الجدول المدرسي متاح للإدارة ولمربي الصف فقط')
+            return redirect('dashboard')
+        return redirect('results_sheet', class_id=mine)
     classes = [c for c in Class.objects.select_related('guardian').order_by('name') if class_level(c) >= 1]
     saved = {s.student_class_id: s for s in ResultsSheet.objects.filter(school_year=year)}
     items = [{'class': c, 'sheet': saved.get(c.pk), 'stage': stage(class_level(c)),
@@ -217,9 +246,12 @@ def results_sheets(request):
     return render(request, 'school/results_sheets.html', {'items': items, 'year': year})
 
 
-@admin_only
+@login_required
 def results_sheet(request, class_id):
     school_class = get_object_or_404(Class.objects.select_related('guardian'), pk=class_id)
+    if not can_edit(request.user, school_class):
+        messages.error(request, 'تستطيع فتح جدول الصف الذي تربيه فقط')
+        return redirect('dashboard')
     year = current_year() or ''
     if not year:
         messages.error(request, 'لا توجد علامات مزامنة بعد لتحديد السنة الدراسية.')
@@ -229,14 +261,17 @@ def results_sheet(request, class_id):
         defaults={'data': new_sheet_data(school_class, year), 'updated_by': request.user})
     return render(request, 'school/results_sheet.html', {
         'sheet': sheet, 'data': sheet.data, 'school_class': school_class, 'created': created,
-        'per_page': PER_PAGE, 'logo': '/static/images/palestine_logo.png',
+        'per_page': PER_PAGE, 'logo': '/static/images/palestine_logo.png', 'is_admin': is_admin(request.user),
     })
 
 
-@admin_only
+@login_required
 @require_POST
 def results_sheet_save(request, class_id):
-    sheet = get_object_or_404(ResultsSheet, student_class_id=class_id, school_year=current_year() or '')
+    sheet = get_object_or_404(ResultsSheet.objects.select_related('student_class'), student_class_id=class_id,
+                              school_year=current_year() or '')
+    if not can_edit(request.user, sheet.student_class):
+        return JsonResponse({'ok': False, 'error': 'ليس لديك صلاحية على هذا الجدول'}, status=403)
     action = request.POST.get('action', 'save')
     data = sheet.data
     if action == 'save':
@@ -253,7 +288,7 @@ def results_sheet_save(request, class_id):
         added, filled = fill_empty(data, sheet.student_class, sheet.school_year)
         message = f'عُبّئت {filled} خانة فارغة من المنصة، وأضيف {added} طالباً جديداً.'
     elif action == 'reset':
-        data = new_sheet_data(sheet.student_class, sheet.school_year)
+        data = new_sheet_data(sheet.student_class, sheet.school_year, school_days(sheet.data))
         data['footer'] = sheet.data.get('footer') or data['footer']
         message = 'أعيد إنشاء الجدول من بيانات المنصة.'
     else:

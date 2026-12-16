@@ -86,12 +86,43 @@ class ResultsSheetTests(TestCase):
         self.assertEqual(data['footer']['principal_1'], '20/1/2027')
         self.assertEqual([r['name'] for r in data['rows']][-1], 'طالب جديد')
 
-    def test_only_admin(self):
-        t = User.objects.create_user('rs_teacher')
-        Profile.objects.update_or_create(user=t, defaults={'role': 'teacher'})
-        self.client.force_login(t)
+    def test_access_admin_and_own_homeroom_teacher_only(self):
+        other = User.objects.create_user('rs_teacher')
+        Profile.objects.update_or_create(user=other, defaults={'role': 'teacher'})
+        Teacher.objects.create(user=other, full_name='معلم آخر')
+        self.client.force_login(other)
         self.assertEqual(self.client.get(reverse('results_sheet', args=[self.c5.pk])).status_code, 302)
+        self.assertEqual(self.client.get(reverse('results_sheets')).status_code, 302)
         self.assertEqual(ResultsSheet.objects.count(), 0)
+        # مربي الصف: يفتح جدول صفه ويعدّله ويعبّئه من المنصة، ولا يفتح غيره
+        Profile.objects.update_or_create(user=self.guardian.user, defaults={'role': 'teacher'})
+        self.client.force_login(self.guardian.user)
+        self.assertRedirects(self.client.get(reverse('results_sheets')), reverse('results_sheet', args=[self.c5.pk]),
+                             fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse('results_sheet', args=[self.c5.pk])).status_code, 200)
+        data = ResultsSheet.objects.get(student_class=self.c5).data
+        data['rows'][0]['respect'] = 'ممتاز'
+        r = self.client.post(reverse('results_sheet_save', args=[self.c5.pk]),
+                             {'action': 'save', 'data': json.dumps(data)}, HTTP_X_REQUESTED_WITH='fetch')
+        self.assertTrue(r.json()['ok'])
+        self.assertEqual(self.client.post(reverse('results_sheet_save', args=[self.c5.pk]), {'action': 'fill'}).status_code, 302)
+        self.assertEqual(self.client.get(reverse('results_sheet', args=[self.c3.pk])).status_code, 302)
+        self.assertEqual(self.client.get(reverse('eschool_marks')).status_code, 302)    # الإيسكول للإدارة فقط
+        self.assertContains(self.client.get(reverse('marks_hub')), reverse('results_sheets'))
+
+    def test_school_days_editable(self):
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        sheet = ResultsSheet.objects.get(student_class=self.c5)
+        data = sheet.data
+        self.assertEqual(data['header']['days'], '184')
+        data['header']['days'] = '178'
+        data['rows'][0]['attendance'] = ''
+        self.client.post(reverse('results_sheet_save', args=[self.c5.pk]), {'action': 'save', 'data': json.dumps(data)},
+                         HTTP_X_REQUESTED_WITH='fetch')
+        self.client.post(reverse('results_sheet_save', args=[self.c5.pk]), {'action': 'fill'})
+        data = ResultsSheet.objects.get(student_class=self.c5).data
+        self.assertEqual(data['header']['days'], '178')
+        self.assertEqual(data['rows'][0]['attendance'], '176')     # 178 - يوما غياب
 
     def test_list_page(self):
         page = self.client.get(reverse('results_sheets'))

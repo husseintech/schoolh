@@ -331,4 +331,6 @@ def marks_hub(request):
     stats['finals'] = marks.filter(exam_type='الاختبار النهائي').exists()
     stats['junior_graded'] = marks.exclude(grade_text='').exists()
     stats['pending'] = Nomination.objects.filter(status='pending', academic_year=current_academic_year()).count()
-    return render(request, 'school/marks_hub.html', {'year': year, 'stats': stats, 'is_admin': role == 'admin'})
+    from .results_sheet import guardian_class_id
+    return render(request, 'school/marks_hub.html', {'year': year, 'stats': stats, 'is_admin': role == 'admin',
+                                                      'is_guardian': guardian_class_id(request.user) is not None})
