@@ -275,3 +275,25 @@ class EschoolSyncTests(TestCase):
         names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
         self.assertIn('schoolhh-eschool-sync/manifest.json', names)
         self.assertEqual(len(names), 3)
+
+
+class BirthPlaceSyncTests(TestCase):
+    def test_birth_place_from_eschool_fills_results_sheet(self):
+        from django.contrib.auth.models import User
+        from .models import Class, Profile, ResultsSheet, Student
+        admin = User.objects.create_user('bp_admin')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        cls = Class.objects.create(name='1أ')
+        u = User.objects.create_user('bp_st')
+        st = Student.objects.create(user=u, student_id='000000009', full_name='طالب', student_class=cls)
+        payload = json.dumps({'mode': 'students', 'classes': [{'name': 'الأول الأساسي أ', 'roster': [
+            {'name': 'طالب', 'national_id': '000000009', 'birth_place': 'يطا', 'address': 'الكرمل'}]}]})
+        self.client.post(reverse('eschool_students'), {'payload': payload, 'action': 'apply',
+                                                       'fix': [f'{st.pk}:birth_place', f'{st.pk}:address']})
+        st.refresh_from_db()
+        self.assertEqual((st.birth_place, st.address), ('يطا', 'الكرمل'))
+        from .models import StudentMark
+        StudentMark.objects.create(student=st, school_year='2026-2027', semester=1, subject='الرياضيات', exam_type='يومي أول', mark=5)
+        self.client.get(reverse('results_sheet', args=[cls.pk]))
+        self.assertEqual(ResultsSheet.objects.get().data['rows'][0]['birth_place'], 'يطا')

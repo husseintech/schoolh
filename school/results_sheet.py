@@ -116,7 +116,7 @@ def student_row(student, subjects, marks_by_subject, absences):
         marks[subject] = values
     return {
         'student': student.pk, 'name': student.full_name, 'national_id': student.student_id,
-        'nationality': 'فلسطينية', 'birth_place': '',
+        'nationality': 'فلسطينية', 'birth_place': student.birth_place,
         'day': f'{birth.day:02d}' if birth else '', 'month': f'{birth.month:02d}' if birth else '',
         'year': str(birth.year) if birth else '',
         'marks': marks, 'respect': '', 'attendance': str(max(SCHOOL_DAYS - absences, 0)),

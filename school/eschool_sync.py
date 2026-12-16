@@ -460,6 +460,7 @@ def names_page(request, raw, data):
 
 DATA_FIELDS = (
     ('birth_date', 'تاريخ الميلاد'),
+    ('birth_place', 'مكان الولادة'),
     ('parent_name', 'اسم ولي الأمر'),
     ('address', 'مكان السكن'),
 )
@@ -498,6 +499,7 @@ def compare_student_data(data):
             raw_date = squeeze(item.get('birth_date'))
             new_values = {
                 'birth_date': parse_birth_date(raw_date) if raw_date else None,
+                'birth_place': squeeze(item.get('birth_place'))[:100],
                 'parent_name': squeeze(item.get('guardian')),
                 'address': squeeze(item.get('address')),
             }
