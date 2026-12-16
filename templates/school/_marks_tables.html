@@ -45,7 +45,7 @@
       {% else %}<span class="mk-none">·</span>{% endif %}
     </td>{% endfor %}
     <td class="mk-avg">{{ sub.average|floatformat:"-2"|default:"—" }}</td>
-    <td>{% include 'school/_marks_grade.html' with g=sub.grade %}</td>
+    <td>{% include 'school/_marks_grade.html' with g=sub.grade dash=True %}</td>
     {% if user.profile.role != 'student' %}<td>
       {% if sub.status == 'entered' %}<span class="badge text-bg-success">مكتملة</span>{% elif sub.status == 'partial' %}<span class="badge text-bg-warning">ناقصة</span>{% elif sub.status == 'none' %}<span class="badge text-bg-danger">غير مدخلة</span>{% else %}<span class="badge text-bg-secondary">غير معرّفة</span>{% endif %}
       {% if sub.zero %}<span class="badge text-bg-dark">فيها صفر</span>{% endif %}
