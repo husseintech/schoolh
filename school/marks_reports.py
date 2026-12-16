@@ -10,6 +10,8 @@ from collections import Counter
 from decimal import Decimal
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Max
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -311,3 +313,22 @@ def marks_nominate(request):
         'junior': junior, 'senior': senior, 'semester': semester, 'semesters': SEMESTERS, 'year': year,
         'academic_year': academic_year, 'new_count': len(set(eligible) - existing), 'threshold': NOMINATION_THRESHOLD,
     })
+
+
+# ─── لوحة قسم العلامات ───────────────────────────────────────────────────────
+
+@login_required
+def marks_hub(request):
+    """صفحة قسم العلامات: ملخص سريع وكل أدوات العلامات في مكان واحد."""
+    role = getattr(getattr(request.user, 'profile', None), 'role', None)
+    if role not in ('admin', 'teacher'):
+        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
+        return redirect('dashboard')
+    year = current_year()
+    marks = StudentMark.objects.filter(school_year=year)
+    stats = marks.aggregate(last=Max('synced_at'), students=Count('student', distinct=True))
+    stats['classes'] = MarksSubject.objects.filter(school_year=year).values('student_class').distinct().count()
+    stats['finals'] = marks.filter(exam_type='الاختبار النهائي').exists()
+    stats['junior_graded'] = marks.exclude(grade_text='').exists()
+    stats['pending'] = Nomination.objects.filter(status='pending', academic_year=current_academic_year()).count()
+    return render(request, 'school/marks_hub.html', {'year': year, 'stats': stats, 'is_admin': role == 'admin'})

@@ -995,11 +995,6 @@
             <i class="bi bi-file-earmark-image"></i> خطط المعلمين
         </a>
         {% endif %}
-        {% if request.user.profile.role == 'admin' %}
-        <a href="{% url 'eschool_sync' %}" class="nav-link {% if 'eschool' in request.resolver_match.url_name or 'marks' in request.resolver_match.url_name %}active{% endif %}">
-            <i class="bi bi-arrow-repeat"></i> مزامنة الإيسكول
-        </a>
-        {% endif %}
         {% if 'school_radio_view' in user_perms %}
         <a href="{% url 'ol_school_radio_list' %}" class="nav-link {% if 'ol_school_radio' in request.resolver_match.url_name %}active{% endif %}">
             <i class="bi bi-mic-fill"></i> ملف الإذاعة المدرسية
@@ -1081,6 +1076,39 @@
         </a>
         {% endif %}
         {% if user.profile.role == 'teacher' or 'classes_view' in user_perms or 'subjects_view' in user_perms or 'announcements_view' in user_perms or 'agenda_view' in user_perms or 'leaves_view' in user_perms or 'lateness_view' in user_perms or 'meetings_view' in user_perms or 'supervisor_visits_view' in user_perms or 'inspection_visits_view' in user_perms or 'visit_program_view' in user_perms or 'absence_view' in user_perms or 'schedule_view' in user_perms or 'certificates_view' in user_perms or 'exams_view' in user_perms or 'survey_view' in user_perms or 'school_radio_view' in user_perms or 'health_committee_view' in user_perms or 'ad_studio_view' in user_perms %}
+        </div>
+        {% endif %}
+
+        {% if user.profile.role == 'admin' or user.profile.role == 'teacher' %}
+        <button class="nav-section nav-toggle" type="button" data-target="collapse-marks" aria-expanded="false">
+            <span class="nav-section-label"><span class="section-icon"><i class="bi bi-mortarboard-fill"></i></span><span>العلامات</span></span><i class="bi bi-chevron-down"></i>
+        </button>
+        <div class="nav-collapse" id="collapse-marks">
+        <a href="{% url 'marks_hub' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_hub' %}active{% endif %}">
+            <i class="bi bi-grid-fill"></i> لوحة العلامات
+        </a>
+        {% if user.profile.role == 'admin' %}
+        <a href="{% url 'eschool_marks' %}" class="nav-link {% if request.resolver_match.url_name == 'eschool_marks' %}active{% endif %}">
+            <i class="bi bi-cloud-download-fill"></i> مزامنة العلامات من الإيسكول
+        </a>
+        {% endif %}
+        <a href="{% url 'marks_missing' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_missing' %}active{% endif %}">
+            <i class="bi bi-exclamation-triangle-fill"></i> العلامات غير المدخلة
+        </a>
+        {% if user.profile.role == 'admin' %}
+        <a href="{% url 'marks_lower' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_lower' %}active{% endif %}">
+            <i class="bi bi-stars"></i> تدقيق تقديرات الصفوف 1-4
+        </a>
+        <a href="{% url 'marks_top' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_top' %}active{% endif %}">
+            <i class="bi bi-trophy-fill"></i> الأوائل وتوحيد الفنون والبدنية
+        </a>
+        <a href="{% url 'marks_nominate' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_nominate' %}active{% endif %}">
+            <i class="bi bi-award-fill"></i> الترشيح لشهادات التقدير
+        </a>
+        <a href="{% url 'eschool_sync' %}" class="nav-link {% if request.resolver_match.url_name == 'eschool_sync' or request.resolver_match.url_name == 'eschool_absence' or request.resolver_match.url_name == 'eschool_names' or request.resolver_match.url_name == 'eschool_students' %}active{% endif %}">
+            <i class="bi bi-arrow-repeat"></i> مزامنة الإيسكول
+        </a>
+        {% endif %}
         </div>
         {% endif %}
 

@@ -156,6 +156,7 @@ urlpatterns = [
     path('ad-studio/birthdays/', birthdays.studio_birthdays, name='studio_birthdays'),
     path('students/report/', student_report.student_report, name='student_report'),
     path('students/<int:student_id>/marks/', marks.student_marks_report, name='student_marks_report'),
+    path('marks/', marks_reports.marks_hub, name='marks_hub'),
     path('marks/missing/', marks.marks_missing, name='marks_missing'),
     path('my-marks/', marks.my_marks, name='my_marks'),
     path('marks/top/', marks_reports.marks_top, name='marks_top'),

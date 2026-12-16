@@ -256,3 +256,24 @@ class StudentDashboardMarksTests(TestCase):
         self.assertContains(page, '>18<')
         self.assertContains(page, 'الاختبار النهائي')      # عمود معتمد يظهر ولو لم يُرصد
         self.assertNotContains(page, 'غير مدخلة')         # الطالب يرى «—» لا حالة الإدخال
+
+
+class MarksHubTests(TestCase):
+    def test_hub_and_menu_for_admin_and_teacher(self):
+        admin = User.objects.create_user('hub_admin')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        page = self.client.get(reverse('marks_hub'))
+        self.assertContains(page, 'id="collapse-marks"')
+        self.assertContains(page, reverse('marks_nominate'))
+        self.assertContains(page, reverse('eschool_sync'))
+        teacher = User.objects.create_user('hub_teacher')
+        Profile.objects.update_or_create(user=teacher, defaults={'role': 'teacher'})
+        Teacher.objects.create(user=teacher, full_name='معلم')
+        self.client.force_login(teacher)
+        page = self.client.get(reverse('marks_hub'))
+        self.assertContains(page, reverse('marks_missing'))
+        self.assertNotContains(page, reverse('marks_nominate'))
+        student = make_student('hub_st', 'طالب', Class.objects.create(name='4أ'), '9')
+        self.client.force_login(student.user)
+        self.assertEqual(self.client.get(reverse('marks_hub')).status_code, 302)

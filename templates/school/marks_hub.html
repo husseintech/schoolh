@@ -1,0 +1,56 @@
+{% extends 'school/base.html' %}
+{% block title %}لوحة العلامات{% endblock %}
+{% block page_heading %}لوحة العلامات{% endblock %}
+{% block content %}
+<style>
+.mh-stat{background:#fff;border:1px solid #e3e8ef;border-radius:16px;padding:16px;height:100%}
+.mh-stat .n{font-size:1.6rem;font-weight:900;line-height:1.1}
+.mh-stat .l{color:#64748b;font-size:.85rem}
+.mh-group{font-weight:800;margin:22px 0 10px;color:#1e293b}
+.mh-tool{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid #e3e8ef;border-radius:16px;padding:16px;height:100%;color:inherit;text-decoration:none;transition:.15s}
+.mh-tool:hover{border-color:#9db7f5;box-shadow:0 8px 20px rgba(30,58,138,.08);transform:translateY(-2px);color:inherit}
+.mh-ico{flex:0 0 46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.35rem}
+.mh-tool h6{font-weight:800;margin:0 0 4px}.mh-tool p{color:#64748b;font-size:.85rem;margin:0}
+.c-blue{background:#e8efff;color:#1d4ed8}.c-green{background:#e3f7ec;color:#15803d}.c-amber{background:#fff4dc;color:#b45309}
+.c-red{background:#fde8e8;color:#b91c1c}.c-violet{background:#f0e9ff;color:#6d28d9}.c-teal{background:#e0f5f5;color:#0f766e}
+@media(prefers-reduced-motion:reduce){.mh-tool{transition:none}.mh-tool:hover{transform:none}}
+</style>
+
+<div class="row g-3">
+  <div class="col-6 col-lg-3"><div class="mh-stat"><div class="l">العام الدراسي</div><div class="n">{{ year|default:'—' }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="mh-stat"><div class="l">طلاب لهم علامات</div><div class="n">{{ stats.students }}</div><div class="l">في {{ stats.classes }} شعبة</div></div></div>
+  <div class="col-6 col-lg-3"><div class="mh-stat"><div class="l">آخر مزامنة</div><div class="n" style="font-size:1.1rem">{{ stats.last|date:'Y/m/d H:i'|default:'لم تتم بعد' }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="mh-stat"><div class="l">ترشيحات بانتظار اعتمادك</div><div class="n">{{ stats.pending }}</div></div></div>
+</div>
+{% if not stats.finals or not stats.junior_graded %}
+<div class="alert alert-info mt-3 mb-0 small"><i class="bi bi-info-circle"></i>
+  {% if not stats.finals %}لم يُرصد الاختبار النهائي للصفوف 5 فما فوق بعد، فالمعدلات والأوائل والترشيحات تظهر بعد رصده ومزامنته.{% endif %}
+  {% if not stats.junior_graded %}{% if not stats.finals %}<br>{% endif %}لم تُزامن تقديرات الصفوف 1-4 بعد.{% endif %}
+</div>
+{% endif %}
+
+{% if is_admin %}
+<div class="mh-group"><i class="bi bi-cloud-arrow-down"></i> المزامنة مع الإيسكول</div>
+<div class="row g-3">
+  <div class="col-md-6"><a class="mh-tool" href="{% url 'eschool_marks' %}"><span class="mh-ico c-blue"><i class="bi bi-cloud-download-fill"></i></span><span><h6>مزامنة العلامات</h6><p>اقرأ العلامات والتقديرات من دفاتر الإيسكول، وراجع الجديد والمتغيّر قبل الدمج.</p></span></a></div>
+  <div class="col-md-6"><a class="mh-tool" href="{% url 'eschool_sync' %}"><span class="mh-ico c-teal"><i class="bi bi-arrow-repeat"></i></span><span><h6>مزامنة الإيسكول</h6><p>الغياب، ومقارنة الأسماء، وبيانات الطلاب، وتنزيل إضافة المزامنة.</p></span></a></div>
+</div>
+{% endif %}
+
+<div class="mh-group"><i class="bi bi-clipboard-data"></i> التقارير والمقارنات</div>
+<div class="row g-3">
+  <div class="col-md-6 col-xl-4"><a class="mh-tool" href="{% url 'marks_missing' %}"><span class="mh-ico c-red"><i class="bi bi-exclamation-triangle-fill"></i></span><span><h6>العلامات غير المدخلة</h6><p>من لم تُرصد علامته في كل مبحث، ومن علامته صفر، للصف كاملاً أو لطالب.</p></span></a></div>
+  {% if is_admin %}
+  <div class="col-md-6 col-xl-4"><a class="mh-tool" href="{% url 'marks_lower' %}"><span class="mh-ico c-amber"><i class="bi bi-stars"></i></span><span><h6>تدقيق تقديرات الصفوف 1-4</h6><p>قاعدة الممتاز في الرياضيات والعربية والإنجليزية، وقاعدة العربية والتنشئة، مع مذكرة للمعلمين.</p></span></a></div>
+  <div class="col-md-6 col-xl-4"><a class="mh-tool" href="{% url 'marks_top' %}"><span class="mh-ico c-violet"><i class="bi bi-trophy-fill"></i></span><span><h6>الأوائل وتوحيد الفنون والبدنية</h6><p>أول خمسة في كل شعبة من الخامس فما فوق، والعلامات المخالفة للعلامة الموحّدة.</p></span></a></div>
+  {% endif %}
+</div>
+
+{% if is_admin %}
+<div class="mh-group"><i class="bi bi-award"></i> شهادات التقدير</div>
+<div class="row g-3">
+  <div class="col-md-6"><a class="mh-tool" href="{% url 'marks_nominate' %}"><span class="mh-ico c-green"><i class="bi bi-award-fill"></i></span><span><h6>الترشيح من العلامات</h6><p>الصفوف 1-4: ممتاز في الكل أو جيد جداً في مادة واحدة. الخامس فما فوق: معدل 90 فما فوق.</p></span></a></div>
+  <div class="col-md-6"><a class="mh-tool" href="{% url 'certificates_manage' %}"><span class="mh-ico c-blue"><i class="bi bi-patch-check-fill"></i></span><span><h6>اعتماد الشهادات وطباعتها</h6><p>اعتمد الترشيحات أو ارفضها، ثم اطبع الشهادات أو احفظها صوراً.</p></span></a></div>
+</div>
+{% endif %}
+{% endblock %}
