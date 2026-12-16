@@ -317,6 +317,7 @@ body.printing .dt { border-bottom: 0; }
     var manual = scaleBox.value === 'auto' ? null : parseFloat(scaleBox.value);
     root.querySelectorAll('.page').forEach(function (page) {
       page.style.zoom = 1; page.style.width = AW + 'px'; page.style.height = 'auto';
+      page.querySelectorAll('tr.stu').forEach(function (tr) { tr.style.height = ''; });
       var z = manual;
       if (!z) {
         z = Math.min(1, AW / page.scrollWidth);
@@ -325,10 +326,17 @@ body.printing .dt { border-bottom: 0; }
         if (h * z > AH) { z = AH / h; page.style.width = (AW / z) + 'px'; }
       } else { page.style.width = (AW / z) + 'px'; }
       page.style.zoom = z;
+      // ملء ارتفاع الورقة: تُطوَّل أسطر الطلاب بالتساوي حتى يصل الجدول إلى أسفل الصفحة
+      var rows = page.querySelectorAll('tr.stu'), spare = AH / z - page.scrollHeight - 2;
+      if (rows.length && spare > 0) {
+        var add = spare / rows.length;
+        rows.forEach(function (tr) { tr.style.height = (tr.getBoundingClientRect().height / z + add) + 'px'; });
+      }
     });
   }
   function clearFit() {
     root.querySelectorAll('.page').forEach(function (page) { page.style.zoom = ''; page.style.width = ''; page.style.height = ''; });
+    root.querySelectorAll('tr.stu').forEach(function (tr) { tr.style.height = ''; });
   }
   function printMode(on) {
     document.body.classList.toggle('printing', on);
