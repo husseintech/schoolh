@@ -43,7 +43,10 @@ td.res { min-width: 80px; }
 table.foot { width: 100%; border-collapse: collapse; margin-top: 4px; font-weight: 700; }
 table.foot td { padding: 3px 6px; vertical-align: top; white-space: nowrap; }
 table.foot td.lbl { width: 9%; }
-.dt:empty::before { content: '\00a0\00a0\00a0/\00a0\00a0\00a0/ 20م'; }
+.dt { unicode-bidi: isolate; direction: ltr; min-width: 16px; text-align: center; border-bottom: 1px dotted #999; }
+.dt-y { min-width: 30px; }
+.dt-y:empty::before { content: '20'; color: #000; }
+@media print { .dt { border-bottom: 0; } }
 .note { font-weight: 700; padding-top: 4px; }
 .upper table.data { font-size: 9.5px; }
 @media print {
@@ -224,11 +227,19 @@ table.foot td.lbl { width: 9%; }
     var t = el('table', {'class': 'foot'}), F = DATA.footer || (DATA.footer = {});
     var rowsN = upper ? 3 : 2;
     var labels = [['الفصل الأول', '1'], ['الفصل الثاني', '2'], ['فحص الإكمال', 'c']].slice(0, rowsN);
-    function dateCell(who, suffix, label) {
+    function dateCell(who, suffix, label) {   // اليوم والشهر والسنة كلٌّ في خانة حتى لا ينقلب التاريخ
       var td = el('td', {}, label + '.............. التاريخ: ');
-      var key = who + '_' + suffix;
-      var s = edit(td, F[key] || '', function (v, me) { F[key] = v; mirror('[data-f="' + key + '"]', v, me); });
-      s.dataset.f = key; s.classList.add('dt');
+      var base = who + '_' + suffix;
+      var old = String(F[base] || '').split(/[\/\-.]/);           // تاريخ محفوظ بالصيغة القديمة
+      [['d', 'يوم'], ['m', 'شهر'], ['y', 'سنة']].forEach(function (p, i) {
+        var key = base + '_' + p[0];
+        if (F[key] === undefined && old.length === 3) F[key] = old[i].trim();
+        var s = edit(td, F[key] || '', function (v, me) { F[key] = v.replace(/[^0-9٠-٩]/g, '').slice(0, p[0] === 'y' ? 4 : 2); mirror('[data-f="' + key + '"]', v, me); });
+        s.dataset.f = key; s.classList.add('dt', 'dt-' + p[0]); s.title = p[1];
+        if (i < 2) td.appendChild(document.createTextNode(' / '));
+      });
+      td.appendChild(document.createTextNode('م'));
+      delete F[base];
       return td;
     }
     labels.forEach(function (lab, i) {

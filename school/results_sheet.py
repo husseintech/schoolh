@@ -36,8 +36,9 @@ SUBJECTS = {
 }
 ORDINAL = {1: 'الأول', 2: 'الثاني', 3: 'الثالث', 4: 'الرابع', 5: 'الخامس', 6: 'السادس',
            7: 'السابع', 8: 'الثامن', 9: 'التاسع', 10: 'العاشر'}
-FOOTER_KEYS = ['guardian_1', 'guardian_2', 'guardian_c', 'principal_1', 'principal_2', 'principal_c',
-               'director_1', 'director_2', 'director_c']
+SIGNERS = ['guardian', 'principal', 'director']
+DATE_SLOTS = ['1', '2', 'c']             # الفصل الأول، الفصل الثاني، فحص الإكمال
+FOOTER_KEYS = [f'{who}_{slot}_{part}' for who in SIGNERS for slot in DATE_SLOTS for part in ('d', 'm', 'y')]
 ROW_TEXT_KEYS = ['name', 'national_id', 'nationality', 'birth_place', 'day', 'month', 'year',
                  'respect', 'attendance', 'repeated', 'result']
 
@@ -213,7 +214,7 @@ def clean_data(raw, subjects):
         return str(value if value is not None else '').strip()[:limit]
 
     header = {k: text(v, 120) for k, v in (raw.get('header') or {}).items() if isinstance(k, str)}
-    footer = {k: text((raw.get('footer') or {}).get(k), 40) for k in FOOTER_KEYS}
+    footer = {k: text((raw.get('footer') or {}).get(k), 4) for k in FOOTER_KEYS}
     rows = []
     for item in (raw.get('rows') or [])[:200]:
         if not isinstance(item, dict):
@@ -230,6 +231,22 @@ def clean_data(raw, subjects):
     return {'header': header, 'footer': footer, 'rows': rows}
 
 
+def year_days(school_year):
+    """عدد أيام الدوام المعتمد لهذا العام: ما حُدد في جداوله، وإلا 184."""
+    for data in ResultsSheet.objects.filter(school_year=school_year).values_list('data', flat=True)[:1]:
+        return school_days(data)
+    return SCHOOL_DAYS
+
+
+def absences_by_student(school_class, school_year):
+    start, end = year_range(school_year)
+    counts = {}
+    for sid in StudentAbsence.objects.filter(student__student_class=school_class,
+                                             absence_date__range=(start, end)).values_list('student_id', flat=True):
+        counts[sid] = counts.get(sid, 0) + 1
+    return counts
+
+
 @login_required
 def results_sheets(request):
     year = current_year() or ''
@@ -243,7 +260,70 @@ def results_sheets(request):
     saved = {s.student_class_id: s for s in ResultsSheet.objects.filter(school_year=year)}
     items = [{'class': c, 'sheet': saved.get(c.pk), 'stage': stage(class_level(c)),
               'students': c.students.count()} for c in classes]
-    return render(request, 'school/results_sheets.html', {'items': items, 'year': year})
+    return render(request, 'school/results_sheets.html', {
+        'items': items, 'year': year, 'days': year_days(year),
+        'signers': [('guardian', 'مربي/ـة الصف'), ('principal', 'مدير/ـة المدرسة'), ('director', 'مدير عام التربية والتعليم')],
+        'slots': [('1', 'الفصل الأول'), ('2', 'الفصل الثاني'), ('c', 'فحص الإكمال')],
+    })
+
+
+@login_required
+@require_POST
+def results_sheets_bulk(request):
+    """للإدارة: عدد أيام الدوام وتواريخ التوقيع لكل جداول العام دفعة واحدة.
+
+    أيام الحضور تُعاد حسابها على العدد الجديد إلا ما عدّله المدير أو المربي يدوياً.
+    التواريخ الفارغة في النموذج لا تغيّر شيئاً.
+    """
+    if not is_admin(request.user):
+        messages.error(request, 'هذا الإجراء للإدارة فقط')
+        return redirect('dashboard')
+    year = current_year() or ''
+    raw_days = request.POST.get('days', '').strip()
+    new_days = None
+    if raw_days:
+        try:
+            new_days = int(raw_days)
+        except ValueError:
+            new_days = None
+        if new_days is None or not 1 <= new_days <= 366:
+            messages.error(request, 'عدد أيام الدوام يجب أن يكون رقماً بين 1 و366')
+            return redirect('results_sheets')
+    dates = {k: request.POST.get(k, '').strip()[:4] for k in FOOTER_KEYS if request.POST.get(k, '').strip()}
+    if new_days is None and not dates:
+        messages.error(request, 'لم تكتب عدد الأيام ولا أي تاريخ')
+        return redirect('results_sheets')
+    # الجداول التي لم تُنشأ بعد تُنشأ الآن حتى يشملها التعديل
+    for school_class in Class.objects.select_related('guardian'):
+        if class_level(school_class) >= 1 and not ResultsSheet.objects.filter(student_class=school_class, school_year=year).exists():
+            ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=request.user,
+                                        data=new_sheet_data(school_class, year, new_days or year_days(year)))
+    changed = 0
+    with transaction.atomic():
+        for sheet in ResultsSheet.objects.select_for_update().filter(school_year=year).select_related('student_class'):
+            data = sheet.data
+            if new_days is not None:
+                old_days = school_days(data)
+                absences = absences_by_student(sheet.student_class, year)
+                for row in data.get('rows', []):
+                    if row.get('student') is None:
+                        continue
+                    lost = absences.get(row['student'], 0)
+                    if str(row.get('attendance', '')).strip() in ('', str(max(old_days - lost, 0))):
+                        row['attendance'] = str(max(new_days - lost, 0))
+                data.setdefault('header', {})['days'] = str(new_days)
+            data.setdefault('footer', {}).update(dates)
+            sheet.data = data
+            sheet.updated_by = request.user
+            sheet.save()
+            changed += 1
+    parts = []
+    if new_days is not None:
+        parts.append(f'عدد أيام الدوام {new_days}')
+    if dates:
+        parts.append(f'{len(dates)} خانة من تواريخ التوقيع')
+    messages.success(request, f'تم تطبيق {" و".join(parts)} على {changed} جدولاً.')
+    return redirect('results_sheets')
 
 
 @login_required
@@ -256,9 +336,11 @@ def results_sheet(request, class_id):
     if not year:
         messages.error(request, 'لا توجد علامات مزامنة بعد لتحديد السنة الدراسية.')
         return redirect('results_sheets')
-    sheet, created = ResultsSheet.objects.get_or_create(
-        student_class=school_class, school_year=year,
-        defaults={'data': new_sheet_data(school_class, year), 'updated_by': request.user})
+    sheet = ResultsSheet.objects.filter(student_class=school_class, school_year=year).first()
+    created = sheet is None
+    if created:
+        sheet = ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=request.user,
+                                            data=new_sheet_data(school_class, year, year_days(year)))
     return render(request, 'school/results_sheet.html', {
         'sheet': sheet, 'data': sheet.data, 'school_class': school_class, 'created': created,
         'per_page': PER_PAGE, 'logo': '/static/images/palestine_logo.png', 'is_admin': is_admin(request.user),

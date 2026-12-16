@@ -2,10 +2,36 @@
 {% block title %}الجدول المدرسي (جدول النتائج){% endblock %}
 {% block page_heading %}الجدول المدرسي — جدول النتائج المدرسية الأساسية{% endblock %}
 {% block content %}
+{% if messages %}{% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}success{% endif %}">{{ m }}</div>{% endfor %}{% endif %}
 <div class="card mb-3"><div class="card-body small text-muted">
   بتصميم الإيسكول نفسه: ورقة عرضية فيها 25 طالباً. المباحث في أعلى الجدول حسب المرحلة: الصفوف 1-2، والصفوف 3-4، والخامس فما فوق.
   يُنشأ الجدول أول مرة من بيانات المنصة (العلامات المزامنة وأيام الغياب)، ثم تعدّل أي خانة وتحفظه لتطبعه متى شئت.
   السنة الدراسية: <b>{{ year|default:'—' }}</b>
+</div></div>
+<div class="card mb-3 border-primary"><div class="card-header fw-bold"><i class="bi bi-sliders"></i> إعدادات لكل الجداول دفعة واحدة</div><div class="card-body">
+  <form method="post" action="{% url 'results_sheets_bulk' %}">{% csrf_token %}
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label fw-bold">عدد أيام الدوام لهذا العام</label>
+        <input type="number" name="days" min="1" max="366" class="form-control" placeholder="{{ days }}" aria-describedby="days-help">
+        <div id="days-help" class="form-text">المعتمد الآن: {{ days }}. يظهر في عنوان «عدد أيام حضور الطالب/ـة من (…)»، وتُعاد حساب أيام الحضور عليه إلا ما عُدّل يدوياً.</div>
+      </div>
+      <div class="col-md-9">
+        <details><summary class="fw-bold">تواريخ التوقيع في أسفل الجداول (اختياري)</summary>
+          <p class="small text-muted mb-2">اكتب اليوم والشهر والسنة كلاً في خانته. الخانة الفارغة لا تغيّر ما في الجداول.</p>
+          <table class="table table-sm align-middle mb-0"><thead><tr><th></th>{% for slot, label in slots %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+          {% for who, who_label in signers %}<tr><th class="small">{{ who_label }}</th>
+            {% for slot, label in slots %}<td><div class="d-flex gap-1 align-items-center" dir="rtl">
+              <input name="{{ who }}_{{ slot }}_d" class="form-control form-control-sm text-center" style="width:52px" placeholder="يوم" inputmode="numeric" maxlength="2" aria-label="{{ who_label }} {{ label }} اليوم">/
+              <input name="{{ who }}_{{ slot }}_m" class="form-control form-control-sm text-center" style="width:52px" placeholder="شهر" inputmode="numeric" maxlength="2" aria-label="{{ who_label }} {{ label }} الشهر">/
+              <input name="{{ who }}_{{ slot }}_y" class="form-control form-control-sm text-center" style="width:66px" placeholder="سنة" inputmode="numeric" maxlength="4" aria-label="{{ who_label }} {{ label }} السنة">
+            </div></td>{% endfor %}</tr>{% endfor %}
+          </tbody></table>
+        </details>
+      </div>
+      <div class="col-12"><button class="btn btn-primary" onclick="return confirm('سيُطبَّق على جداول كل الصفوف لهذا العام. متابعة؟')"><i class="bi bi-check2-all"></i> تطبيق على كل الجداول</button></div>
+    </div>
+  </form>
 </div></div>
 <div class="row g-3">
 {% for it in items %}

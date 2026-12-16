@@ -158,6 +158,7 @@ urlpatterns = [
     path('students/<int:student_id>/marks/', marks.student_marks_report, name='student_marks_report'),
     path('marks/', marks_reports.marks_hub, name='marks_hub'),
     path('marks/results-sheet/', results_sheet.results_sheets, name='results_sheets'),
+    path('marks/results-sheet/bulk/', results_sheet.results_sheets_bulk, name='results_sheets_bulk'),
     path('marks/results-sheet/<int:class_id>/', results_sheet.results_sheet, name='results_sheet'),
     path('marks/results-sheet/<int:class_id>/save/', results_sheet.results_sheet_save, name='results_sheet_save'),
     path('marks/missing/', marks.marks_missing, name='marks_missing'),
