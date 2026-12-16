@@ -1,0 +1,26 @@
+{% extends 'school/base.html' %}
+{% block title %}الترشيح لشهادات التقدير من العلامات{% endblock %}
+{% block page_heading %}الترشيح لشهادات التقدير من العلامات{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label">الفصل</label>
+      <select name="semester" class="form-select" onchange="this.form.submit()">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-auto"><a class="btn btn-outline-secondary" href="{% url 'certificates_manage' %}"><i class="bi bi-award"></i> صفحة شهادات التقدير</a></div>
+  </form>
+  <p class="small text-muted mt-2 mb-0">
+    <b>الصفوف 1-4:</b> ممتاز في كل المواد، أو «جيد جداً» في مادة واحدة والباقي ممتاز. &nbsp;
+    <b>الصف الخامس فما فوق:</b> المعدل العام {{ threshold|floatformat:"-2" }} فما فوق.
+    يُرشَّح الطالب لشهادة «تفوق دراسي» للفصل المختار ({{ academic_year }})، ويبقى الترشيح بانتظار اعتمادك في صفحة شهادات التقدير.
+  </p>
+</div></div>
+
+<form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="semester" value="{{ semester }}">
+{% with rows=junior title='الصفوف 1-4' %}{% include 'school/_marks_nominate_list.html' %}{% endwith %}
+{% with rows=senior title='الصف الخامس فما فوق' %}{% include 'school/_marks_nominate_list.html' %}{% endwith %}
+<div class="d-flex gap-2 align-items-center mt-3">
+  <button class="btn btn-success" {% if not new_count %}disabled{% endif %}><i class="bi bi-award"></i> ترشيح المحدَّدين ({{ new_count }} جديد)</button>
+  <span class="small text-muted">من سبق ترشيحه لا يُكرَّر.</span>
+</div>
+</form>
+{% endblock %}

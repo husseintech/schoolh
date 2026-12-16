@@ -6,8 +6,9 @@
     <div class="card-body">
         <div class="d-flex flex-wrap gap-2">
             <button type="button" id="eschool-marks" class="btn btn-primary" disabled><i class="bi bi-journal-text"></i> قراءة العلامات من الإيسكول</button>
-            <a class="btn btn-outline-secondary" href="{% url 'marks_top' %}"><i class="bi bi-trophy"></i> أوائل الصفوف 5 و6</a>
-            <a class="btn btn-outline-secondary" href="{% url 'marks_lower' %}"><i class="bi bi-stars"></i> تقدير الصفوف 1-4</a>
+            <a class="btn btn-outline-secondary" href="{% url 'marks_top' %}"><i class="bi bi-trophy"></i> أوائل الصف 5 فما فوق وتوحيد الفنون والبدنية</a>
+            <a class="btn btn-outline-secondary" href="{% url 'marks_lower' %}"><i class="bi bi-stars"></i> تدقيق تقديرات الصفوف 1-4</a>
+            <a class="btn btn-outline-success" href="{% url 'marks_nominate' %}"><i class="bi bi-award"></i> الترشيح لشهادات التقدير</a>
             <a class="btn btn-outline-secondary" href="{% url 'marks_missing' %}"><i class="bi bi-exclamation-triangle"></i> تقرير العلامات غير المدخلة</a>
             <a class="btn btn-outline-secondary" href="{% url 'eschool_sync' %}"><i class="bi bi-grid"></i> كل الأقسام</a>
         </div>

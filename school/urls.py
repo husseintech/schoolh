@@ -160,6 +160,7 @@ urlpatterns = [
     path('my-marks/', marks.my_marks, name='my_marks'),
     path('marks/top/', marks_reports.marks_top, name='marks_top'),
     path('marks/lower/', marks_reports.marks_lower, name='marks_lower'),
+    path('marks/nominate/', marks_reports.marks_nominate, name='marks_nominate'),
     path('announcements/add/', views.add_announcement, name='add_announcement'),
     path('announcements/<int:announcement_id>/delete/', views.delete_announcement, name='delete_announcement'),
 

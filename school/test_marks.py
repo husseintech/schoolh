@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from . import marks
-from .models import Class, MarksSubject, Profile, Student, StudentMark, Teacher
+from .models import Class, MarksSubject, Nomination, Profile, Student, StudentMark, Teacher
 
 
 def make_student(username, name, cls, sid):
@@ -177,12 +177,15 @@ class RankingAndGradeViewTests(TestCase):
         self.assertEqual([marks.grade_for(v) for v in (95, 90, 89.99, 80, 70, 60, 59)],
                          ['ممتاز', 'ممتاز', 'جيد جداً', 'جيد جداً', 'جيد', 'مقبول', 'ضعيف'])
 
-    def test_top_requires_full_arts_and_pe(self):
+    def test_top_ranked_without_arts_pe_and_unequal_marks_flagged_for_teacher(self):
         from . import marks_reports
-        report = marks_reports.top_students(self.five, 1, '2026-2027', 4)          # الأعلى في الصف
-        names = [r['student'].full_name for r in report['top']]
-        self.assertEqual(names, ['طالب 1', 'طالب 0', 'طالب 3'])      # طالب 2 دونه في الفنون
-        self.assertTrue(any('الفنون' in x for r in report['others'] for x in r['reasons']))
+        report = marks_reports.top_students(self.five, 1, '2026-2027', 5)
+        self.assertEqual([r['student'].full_name for r in report['top']][:2], ['طالب 2', 'طالب 1'])  # الترتيب بالعربية فقط
+        levels, fixes = marks_reports.senior_levels(1, '2026-2027', 5, None)
+        self.assertEqual(levels[0]['refs']['arts'], Decimal('100.00'))       # الأكثر تكراراً
+        self.assertEqual([(f['student'].full_name, f['subject']) for f in fixes], [('طالب 2', 'الفنون والحرف')])
+        levels, fixes = marks_reports.senior_levels(1, '2026-2027', 5, Decimal('94'))
+        self.assertEqual(len(fixes), 8)                                       # كل الأوائل يخالفون 94 في المادتين
 
     def test_upper_grades_show_numbers_lower_grades_show_text_grade_only(self):
         self.client.force_login(self.s[0].user)
@@ -199,23 +202,37 @@ class RankingAndGradeViewTests(TestCase):
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(reverse('marks_top')), 'طالب 1')
 
-    def test_lower_grades_report(self):
+    def test_lower_grades_rules_and_nominees(self):
         from . import marks_reports
-        subjects = ('اللغة العربية', 'الرياضيات', 'التربية الوطنية و الحياتية')
+        subjects = ('اللغة العربية', 'الرياضيات', 'اللغة الإنجليزية', 'التربية الوطنية و الحياتية', 'التربية الدينية')
         for subject in subjects:
             MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.two, subject=subject)
-        a, b = make_student('a', 'طالب ممتاز', self.two, '201'), make_student('b', 'طالب تنشئة', self.two, '202')
-        for student, grades in ((a, ('ممتاز', 'ممتاز', 'ممتاز')), (b, ('ممتاز', 'ممتاز', 'جيد'))):
+        cases = {
+            'كامل': ('ممتاز', 'ممتاز', 'ممتاز', 'ممتاز', 'ممتاز'),          # مرشح
+            'جيد جدا واحدة': ('ممتاز', 'ممتاز', 'ممتاز', 'ممتاز', 'جيد جداً'),  # مرشح + مخالف للقاعدة 1
+            'تنشئة': ('ممتاز', 'جيد', 'ممتاز', 'جيد جدا', 'ممتاز'),          # مخالف للقاعدة 2 فقط
+            'عادي': ('جيد', 'جيد', 'جيد', 'جيد', 'جيد'),
+        }
+        for i, (name, grades) in enumerate(cases.items()):
+            st = make_student(f'l{i}', name, self.two, f'50{i}')
             for subject, g in zip(subjects, grades):
-                StudentMark.objects.create(student=student, school_year='2026-2027', semester=1, subject=subject, exam_type='تقدير', grade_text=g)
-        report = marks_reports.lower_grades(self.two, 1, '2026-2027')
-        self.assertEqual([s.full_name for s in report['all_excellent']], ['طالب ممتاز'])
-        self.assertEqual([n['student'].full_name for n in report['near']], ['طالب تنشئة'])
-        self.assertTrue(report['near'][0]['upbringing_lacks'])
-        self.assertEqual([m['student'].full_name for m in report['mismatch']], ['طالب تنشئة'])
+                StudentMark.objects.create(student=st, school_year='2026-2027', semester=1, subject=subject, exam_type='تقدير', grade_text=g)
+        r = marks_reports.lower_grades(self.two, 1, '2026-2027')
+        self.assertEqual([n['student'].full_name for n in r['nominees']], ['جيد جدا واحدة', 'كامل'])
+        self.assertEqual([x['student'].full_name for x in r['rule_all']], ['جيد جدا واحدة'])
+        self.assertEqual([x['student'].full_name for x in r['rule_up']], ['تنشئة'])
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(reverse('marks_lower')), 'طالب تنشئة')
-
+        page = self.client.get(reverse('marks_lower'))
+        self.assertContains(page, 'مذكرة للمعلمين')
+        # الترشيح: 1-4 من القاعدة، و5+ من معدل 90 فما فوق؛ لا تكرار
+        page = self.client.get(reverse('marks_nominate'))
+        self.assertContains(page, 'كامل')
+        self.assertContains(page, 'طالب 1')
+        ids = [str(s.pk) for s in Student.objects.filter(full_name__in=['كامل', 'طالب 1', 'عادي'])]
+        self.client.post(reverse('marks_nominate'), {'semester': 1, 'student': ids})
+        self.client.post(reverse('marks_nominate'), {'semester': 1, 'student': ids})
+        names = sorted(Nomination.objects.filter(status='pending').values_list('student__full_name', flat=True))
+        self.assertEqual(names, ['طالب 1', 'كامل'])                       # «عادي» غير مستحق فلا يُرشَّح
 
     def test_no_grade_before_final_exam(self):
         student = make_student('early', 'مبكر', self.five, '300')

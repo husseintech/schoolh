@@ -1,0 +1,16 @@
+{# مذكرة المطلوب من كل معلم. المتغيرات: memo، title #}
+{% if memo %}
+<div class="card mt-3 mk-memo"><div class="card-header fw-bold"><i class="bi bi-envelope-paper"></i> {{ title }}</div><div class="card-body">
+{% for teacher, items in memo %}
+<div class="memo-teacher">
+  <h6 class="mb-2"><i class="bi bi-person-badge"></i> المعلم: {{ teacher }} <span class="badge text-bg-secondary">{{ items|length }}</span></h6>
+  <table class="table table-sm table-bordered align-middle mb-3">
+    <thead class="table-light"><tr><th>#</th><th>الطالب</th><th>الصف</th><th>المبحث</th><th>الحالي</th><th>المطلوب</th>{% if items.0.why %}<th>السبب</th>{% endif %}</tr></thead>
+    <tbody>{% for x in items %}<tr><td>{{ forloop.counter }}</td><td class="fw-bold">{{ x.student.full_name }}</td><td>{{ x.class.name }}</td><td>{{ x.subject }}</td>
+      <td class="text-danger fw-bold">{{ x.current_text }}</td><td class="text-success fw-bold">{{ x.required_text }}</td>{% if x.why %}<td class="small">{{ x.why }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endfor %}
+<p class="small text-muted mb-0">للمراجعة مع المعلم فقط: التعديل يتم في الإيسكول، ثم تُعاد مزامنة العلامات لتحديث هذا التقرير.</p>
+</div></div>
+{% endif %}

@@ -1,34 +1,52 @@
 {% extends 'school/base.html' %}
 {% load school_tags %}
-{% block title %}أوائل الصفوف 5 و6{% endblock %}
-{% block page_heading %}أوائل الصفوف 5 و6{% endblock %}
+{% block title %}أوائل الصفوف وتوحيد الفنون والبدنية{% endblock %}
+{% block page_heading %}أوائل الصفوف 5 فما فوق{% endblock %}
 {% block content %}
-<style>@media print { .d-print-none { display: none !important; } .top-class { page-break-after: always; } }</style>
+<style>
+@media print{.d-print-none{display:none!important}.top-level,.mk-memo{page-break-before:always}.memo-teacher{page-break-inside:avoid}}
+.rule-box{border-right:4px solid #0d6efd;background:#f5f8ff;border-radius:10px;padding:10px 14px}
+td.bad{background:#fde8e8!important;color:#b02a37;font-weight:800}
+td.ok{color:#166534;font-weight:700}
+</style>
 <div class="card d-print-none"><div class="card-body">
-    <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-3"><label class="form-label">الصف</label>
-            <select name="class" class="form-select" onchange="this.form.submit()"><option value="">كل الصفوف</option>{% for c in classes %}<option value="{{ c.id }}" {% if selected_class == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
-        <div class="col-md-2"><label class="form-label">الفصل</label>
-            <select name="semester" class="form-select" onchange="this.form.submit()">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="col-md-2"><label class="form-label">عدد الأوائل</label><input type="number" name="count" min="1" max="20" value="{{ count }}" class="form-control"></div>
-        <div class="col-md-3"><label class="form-label">علامة الفنون والبدنية المطلوبة</label><input type="number" name="threshold" step="0.5" value="{% if threshold %}{{ threshold|floatformat:'-2' }}{% endif %}" placeholder="فارغ = الأعلى في الصف" class="form-control"></div>
-        <div class="col-auto"><button class="btn btn-primary">عرض</button> <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button></div>
-    </form>
-    <p class="text-muted small mt-2 mb-0">شرط الأوائل: أن تكون علامتا «الفنون والحرف» و«التربية البدنية» هما العلامة النهائية نفسها (الأعلى في الصف، أو رقم تحدده أنت) ليكون التنافس في بقية المواد. المعدل هو متوسط معدلات المباحث كما يحسبها الإيسكول، ولا يُحسب إلا لمن اكتملت علاماته في كل المباحث.</p>
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label">الصف</label>
+      <select name="class" class="form-select" onchange="this.form.submit()"><option value="">كل الصفوف</option>{% for c in classes %}<option value="{{ c.id }}" {% if selected_class == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">الفصل</label>
+      <select name="semester" class="form-select" onchange="this.form.submit()">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">عدد الأوائل</label><input type="number" name="count" min="1" max="20" value="{{ count }}" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label">العلامة الموحّدة للفنون والبدنية</label><input type="number" name="threshold" step="0.5" value="{% if threshold is not None %}{{ threshold|floatformat:'-2' }}{% endif %}" placeholder="فارغ = الأكثر تكراراً بين الأوائل" class="form-control"></div>
+    <div class="col-auto d-flex gap-2"><button class="btn btn-primary">عرض</button>
+      <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button>
+      <a class="btn btn-success" href="{% url 'marks_nominate' %}?semester={{ semester }}"><i class="bi bi-award"></i> الترشيح لشهادات التقدير</a></div>
+  </form>
+  <div class="rule-box mt-3 small">
+    <b>الترتيب:</b> أول {{ count }} طلاب في كل صف حسب معدل المواد <u>دون</u> الفنون والتربية البدنية، لأن هاتين المادتين يجب أن تتساويا عند الأوائل فلا تؤثران في الترتيب.<br>
+    <b>الشرط:</b> علامة الفنون وعلامة التربية البدنية واحدة لجميع أوائل المستوى نفسه (كل شعب الصف). الخانة الحمراء علامة تخالف العلامة الموحّدة.<br>
+    المعدل العام: متوسط معدلات المباحث كما يحسبها الإيسكول، ويظهر لمن اكتملت علاماته (بعد رصد الاختبار النهائي).
+  </div>
 </div></div>
 
-{% for r in reports %}
-<div class="card mt-3 top-class"><div class="card-header">{{ info.name_ar }} — أوائل {{ r.class.name }} — {{ semesters|get_item:semester }} {{ year }}</div><div class="card-body">
-    <p class="text-muted small">المطلوب: الفنون {{ r.limits|get_item:'الفنون والحرف'|default:'—' }} · التربية البدنية {{ r.limits|get_item:'التربية البدنية'|default:'—' }}</p>
-    {% if r.top %}
-    <table class="table table-bordered align-middle"><thead class="table-light"><tr><th>الترتيب</th><th>الاسم</th><th>المعدل</th><th>التقدير</th></tr></thead>
-        <tbody>{% for row in r.top %}<tr><td>{{ row.place }}</td><td class="fw-bold">{{ row.student.full_name }}</td><td>{{ row.overall|floatformat:"-2" }}</td><td>{{ row.grade }}</td></tr>{% endfor %}</tbody></table>
-    {% else %}<div class="alert alert-secondary">لا طلاب مستوفون للشروط بعد في هذا الصف (علاماتهم غير مكتملة أو لم تبلغ الفنون والبدنية الحدّ).</div>{% endif %}
-    {% if r.others %}
-    <details class="d-print-none"><summary>طلاب غير مستوفين للشروط ({{ r.others|length }})</summary>
-        <table class="table table-sm table-bordered mt-2"><thead><tr><th>الاسم</th><th>السبب</th></tr></thead>
-        <tbody>{% for row in r.others %}<tr><td>{{ row.student.full_name }}</td><td>{{ row.reasons|join:' — '|default:'—' }}</td></tr>{% endfor %}</tbody></table></details>
-    {% endif %}
+{% for lv in levels %}
+<div class="card mt-3 top-level"><div class="card-header fw-bold">{{ info.name_ar }} — الصف {{ lv.level }} — {{ semesters|get_item:semester }} {{ year }}
+  <span class="fw-normal small">· العلامة الموحّدة: الفنون <b>{{ lv.refs.arts|floatformat:"-2"|default:'—' }}</b> · التربية البدنية <b>{{ lv.refs.pe|floatformat:"-2"|default:'—' }}</b></span></div><div class="card-body">
+  {% for r in lv.reports %}
+  <h6 class="mt-2">الشعبة {{ r.class.name }} <span class="text-muted small">({{ r.students }} طالباً)</span></h6>
+  {% if r.top %}
+  <div class="table-responsive"><table class="table table-sm table-bordered align-middle text-center">
+    <thead class="table-light"><tr><th>الترتيب</th><th class="text-end">الاسم</th><th>معدل المواد دون الفنون والبدنية</th><th>{{ r.arts|default:'الفنون' }}</th><th>{{ r.pe|default:'التربية البدنية' }}</th><th>المعدل العام</th><th>التقدير</th></tr></thead>
+    <tbody>{% for row in r.top %}<tr>
+      <td class="fw-bold">{{ row.place }}</td><td class="text-end fw-bold">{{ row.student.full_name }}</td><td>{{ row.core_avg|floatformat:"-2" }}</td>
+      <td class="{% if row.flags.arts %}bad{% else %}ok{% endif %}">{{ row.arts|floatformat:"-2"|default:'غير مرصودة' }}</td>
+      <td class="{% if row.flags.pe %}bad{% else %}ok{% endif %}">{{ row.pe|floatformat:"-2"|default:'غير مرصودة' }}</td>
+      <td>{{ row.overall|floatformat:"-2"|default:'—' }}</td><td>{{ row.grade|default:'—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="alert alert-secondary">لم تكتمل علامات أي طالب في هذه الشعبة بعد.</div>{% endif %}
+  {% if r.waiting %}<p class="small text-muted d-print-none">لم يدخلوا الترتيب لعدم اكتمال علاماتهم: {{ r.waiting|length }} طالباً.</p>{% endif %}
+  {% endfor %}
 </div></div>
 {% empty %}<div class="alert alert-info mt-3">لا صفوف من الخامس فما فوق.</div>{% endfor %}
+
+{% include 'school/_marks_memo.html' with title='مذكرة للمعلمين: توحيد علامتي الفنون والتربية البدنية للأوائل' %}
 {% endblock %}
