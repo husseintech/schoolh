@@ -46,6 +46,7 @@
 
 <div class="mh-group"><i class="bi bi-clipboard-data"></i> التقارير والمقارنات</div>
 <div class="row g-3">
+  {% if is_admin %}<div class="col-md-6 col-xl-4"><a class="mh-tool" href="{% url 'marks_teachers' %}"><span class="mh-ico c-teal"><i class="bi bi-person-check-fill"></i></span><span><h6>متابعة إدخال المعلمين</h6><p>لكل معلم مباحثه وصفوفه، وما لم يُدخله من العلامات بوضوح: الصف والمبحث والامتحان.</p></span></a></div>{% endif %}
   <div class="col-md-6 col-xl-4"><a class="mh-tool" href="{% url 'marks_missing' %}"><span class="mh-ico c-red"><i class="bi bi-exclamation-triangle-fill"></i></span><span><h6>العلامات غير المدخلة</h6><p>من لم تُرصد علامته في كل مبحث، ومن علامته صفر، للصف كاملاً أو لطالب.</p></span></a></div>
   {% if is_admin %}
   <div class="col-md-6 col-xl-4"><a class="mh-tool" href="{% url 'marks_lower' %}"><span class="mh-ico c-amber"><i class="bi bi-stars"></i></span><span><h6>تدقيق تقديرات الصفوف 1-4</h6><p>قاعدة الممتاز في الرياضيات والعربية والإنجليزية، وقاعدة العربية والتنشئة، مع مذكرة للمعلمين.</p></span></a></div>

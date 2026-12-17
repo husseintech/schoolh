@@ -1,0 +1,71 @@
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from . import marks_teachers
+from .models import (Class, MarksSubject, Profile, Student, StudentMark, Subject, Teacher, TeacherScheduleEntry)
+
+
+def teacher(username, name):
+    user = User.objects.create_user(username)
+    Profile.objects.update_or_create(user=user, defaults={'role': 'teacher'})
+    return Teacher.objects.create(user=user, full_name=name)
+
+
+class MarksTeachersTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user('mt_admin')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        self.c5, self.c3 = Class.objects.create(name='5أ'), Class.objects.create(name='3أ')
+        self.math_t, self.ar_t = teacher('m', 'معلم الرياضيات'), teacher('a', 'معلم العربي')
+        slot = [0]
+
+        def teach(t, cls, subject):
+            slot[0] += 1
+            TeacherScheduleEntry.objects.create(teacher=t, day='الأحد', period=slot[0], student_class=cls,
+                                                subject=Subject.objects.get_or_create(name=subject)[0])
+        teach(self.math_t, self.c5, 'رياضيات')
+        teach(self.ar_t, self.c5, 'عربي')
+        teach(self.ar_t, self.c3, 'عربي')
+        self.students5 = []
+        for i in range(3):
+            u = User.objects.create_user(f's5{i}')
+            self.students5.append(Student.objects.create(user=u, student_id=f'5{i}', full_name=f'ط{i}', student_class=self.c5))
+        u = User.objects.create_user('s3')
+        self.s3 = Student.objects.create(user=u, student_id='30', full_name='ط3', student_class=self.c3)
+        for subj in ('الرياضيات', 'اللغة العربية'):
+            MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.c5, subject=subj,
+                                        exam_types='يومي أول\nنصف الفصل الأول')
+        MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.c3, subject='اللغة العربية')
+        MarksSubject.objects.create(school_year='2026-2027', semester=1, student_class=self.c3, subject='الرياضيات')
+
+        def mark(st, subject, exam, value):
+            StudentMark.objects.create(student=st, school_year='2026-2027', semester=1, subject=subject, exam_type=exam, mark=value)
+        for st in self.students5:                       # الرياضيات: يومي أول مكتمل، ونصف الفصل لطالبين فقط
+            mark(st, 'الرياضيات', 'يومي أول', 8)
+        mark(self.students5[0], 'الرياضيات', 'نصف الفصل الأول', 20)
+        mark(self.students5[1], 'الرياضيات', 'نصف الفصل الأول', 0)   # صفر يُعدّ مُدخلاً
+        for st in self.students5:                       # العربية: يومي أول أصفار كلها = غير مُدخل
+            mark(st, 'اللغة العربية', 'يومي أول', 0)
+        StudentMark.objects.create(student=self.s3, school_year='2026-2027', semester=1, subject='اللغة العربية',
+                                   exam_type='تقدير', grade_text='ممتاز')
+
+    def test_report_attributes_gaps_to_teachers(self):
+        data = marks_teachers.build(1, '2026-2027')
+        lines = {(ln['teacher'], ln['class'], ln['subject'], ln['exam'], ln['state'], ln['missing']) for ln in data['lines']}
+        self.assertIn(('معلم الرياضيات', '5أ', 'الرياضيات', 'نصف الفصل الأول', 'partial', 1), lines)
+        self.assertIn(('معلم العربي', '5أ', 'اللغة العربية', 'يومي أول', 'none', 3), lines)
+        self.assertIn(('معلم العربي', '5أ', 'اللغة العربية', 'نصف الفصل الأول', 'none', 3), lines)
+        self.assertIn((marks_teachers.UNASSIGNED, '3أ', 'الرياضيات', 'التقدير', 'none', 1), lines)  # لا معلم في الجدول
+        self.assertNotIn('يومي أول', [ln['exam'] for ln in data['lines'] if ln['subject'] == 'الرياضيات'])
+        self.assertFalse([ln for ln in data['lines'] if ln['class'] == '3أ' and ln['subject'] == 'اللغة العربية'])
+        self.assertIn('الاختبار النهائي', data['notyet'])            # لم يبدأ في أي صف: لا يُحسب على أحد
+        self.assertFalse([ln for ln in data['lines'] if ln['exam'] == 'الاختبار النهائي'])
+
+    def test_page_admin_only(self):
+        page = self.client.get(reverse('marks_teachers'))
+        self.assertContains(page, 'معلم الرياضيات')
+        self.assertContains(page, '5أ · اللغة العربية · يومي أول — غير مُدخل')
+        self.client.force_login(self.math_t.user)
+        self.assertEqual(self.client.get(reverse('marks_teachers')).status_code, 302)

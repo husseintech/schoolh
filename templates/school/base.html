@@ -1101,6 +1101,9 @@
             <i class="bi bi-exclamation-triangle-fill"></i> العلامات غير المدخلة
         </a>
         {% if user.profile.role == 'admin' %}
+        <a href="{% url 'marks_teachers' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_teachers' %}active{% endif %}">
+            <i class="bi bi-person-check-fill"></i> متابعة إدخال المعلمين
+        </a>
         <a href="{% url 'marks_lower' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_lower' %}active{% endif %}">
             <i class="bi bi-stars"></i> تدقيق تقديرات الصفوف 1-4
         </a>

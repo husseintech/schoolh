@@ -1,0 +1,91 @@
+{% extends 'school/base.html' %}
+{% load school_tags %}
+{% block title %}متابعة إدخال المعلمين للعلامات{% endblock %}
+{% block page_heading %}متابعة إدخال المعلمين للعلامات{% endblock %}
+{% block content %}
+<style>
+.mt-stat{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:14px;height:100%}
+.mt-stat .n{font-size:1.6rem;font-weight:900;line-height:1.1}.mt-stat .l{color:#64748b;font-size:.85rem}
+.mt-teacher{border:1px solid #e3e8ef;border-radius:14px;margin-bottom:14px;overflow:hidden;background:#fff;break-inside:avoid}
+.mt-teacher > .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border-bottom:1px solid #e3e8ef;font-weight:800}
+.mt-teacher.ok > .hd{background:#f0fdf4}.mt-teacher.bad > .hd{background:#fff7ed}
+.mt-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.mt-table th,.mt-table td{border-bottom:1px solid #eef2f6;padding:7px 8px;text-align:center;vertical-align:middle}
+.mt-table th{background:#fbfcfe;font-size:.8rem;color:#334155}
+.mt-table td.sub{text-align:right;font-weight:700}
+.st{display:inline-block;min-width:74px;border-radius:999px;padding:3px 10px;font-weight:800;font-size:.8rem}
+.st-full{background:#dcfce7;color:#166534}.st-partial{background:#fef3c7;color:#92400e}.st-none{background:#fee2e2;color:#991b1b}
+.st-notyet,.st-na,.st-empty{background:#f1f5f9;color:#94a3b8;font-weight:600}
+.chip{display:inline-block;border-radius:8px;padding:3px 9px;margin:3px 0 3px 6px;font-size:.82rem;font-weight:700}
+.chip-none{background:#fee2e2;color:#991b1b}.chip-partial{background:#fef3c7;color:#92400e}
+.mt-lines .who{font-weight:800}
+.legend span{margin-left:10px}
+@media print{.d-print-none{display:none!important}.mt-teacher{border-color:#999}.st{border:1px solid #999}
+  .stage{page-break-before:always}.stage.first{page-break-before:auto}}
+</style>
+
+<div class="card d-print-none"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label">الفصل</label>
+      <select name="semester" class="form-select" onchange="this.form.submit()">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">العرض</label>
+      <select name="show" class="form-select" onchange="this.form.submit()"><option value="">المعلمون الذين عندهم نقص فقط</option><option value="all" {% if show_all %}selected{% endif %}>كل المعلمين</option></select></div>
+    <div class="col-auto"><button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button></div>
+  </form>
+  <p class="small text-muted mt-2 mb-0">
+    المعلم لكل مبحث وصف من <b>جدول الحصص</b> في المنصة، والعلامات من آخر <b>مزامنة للإيسكول</b>؛ فلتكون الصورة دقيقة، زامن العلامات أولاً.
+    {% if notyet %}<br>لم يبدأ رصد هذه الامتحانات في أي صف بعد، فلا تُحسب على أحد: <b>{{ notyet|join:'، ' }}</b>.{% endif %}
+  </p>
+</div></div>
+
+<h5 class="d-none d-print-block text-center mb-3">{{ info.name_ar }} — متابعة إدخال العلامات — {{ semesters|get_item:semester }} {{ year }} — {{ today|date:'Y/m/d' }}</h5>
+
+<div class="row g-3 mt-1">
+  <div class="col-6 col-lg-3"><div class="mt-stat"><div class="l">معلمون عندهم نقص</div><div class="n text-danger">{{ teachers_behind }}</div><div class="l">من {{ teachers_total }} معلماً</div></div></div>
+  <div class="col-6 col-lg-3"><div class="mt-stat"><div class="l">مواضع غير مكتملة</div><div class="n">{{ lines|length }}</div><div class="l">صف × مبحث × امتحان</div></div></div>
+  <div class="col-12 col-lg-6"><div class="mt-stat legend small"><div class="l mb-2">مفتاح الألوان</div>
+    <span class="st st-full">مكتمل</span> <span class="st st-partial">ناقص 3</span> لم يُدخل لثلاثة طلاب
+    <span class="st st-none">غير مُدخل</span> للصف كاملاً <span class="st st-notyet">لم يبدأ</span></div></div>
+</div>
+
+{% if lines %}
+<div class="card mt-3"><div class="card-header fw-bold"><i class="bi bi-list-check"></i> الملخص: ما لم يُدخل، ولمن</div><div class="card-body p-0">
+  <table class="mt-table"><tbody>
+  {% for teacher, items in summary %}<tr>
+    <td class="sub" style="width:190px;vertical-align:top">{{ teacher }} <span class="badge text-bg-danger">{{ items|length }}</span></td>
+    <td class="text-end">{% for ln in items %}<span class="chip {% if ln.state == 'none' %}chip-none{% else %}chip-partial{% endif %}">{{ ln.class }} · {{ ln.subject }}{% if ln.exam != 'التقدير' %} · {{ ln.exam }}{% endif %} — {% if ln.state == 'none' %}غير مُدخل{% else %}ناقص {{ ln.missing }}/{{ ln.total }}{% endif %}</span>{% endfor %}</td>
+  </tr>{% endfor %}
+  </tbody></table>
+</div></div>
+{% else %}
+<div class="alert alert-success mt-3"><i class="bi bi-check-circle"></i> كل العلامات التي بدأ رصدها مُدخلة لكل المعلمين في هذا الفصل.</div>
+{% endif %}
+
+<div class="stage first mt-4">
+<h4 class="mb-3"><i class="bi bi-stars"></i> الصفوف 1-4 (التقدير)</h4>
+{% for t in junior %}{% if show_all or t.missing_rows %}
+<div class="mt-teacher {% if t.missing_rows %}bad{% else %}ok{% endif %}">
+  <div class="hd"><span><i class="bi bi-person-badge"></i> {{ t.teacher }}</span>
+    {% if t.missing_rows %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
+  <table class="mt-table"><thead><tr><th style="width:90px">الصف</th><th class="text-end">المبحث</th><th>التقدير</th></tr></thead><tbody>
+  {% for r in t.rows %}{% if show_all or r.gaps %}<tr><td class="fw-bold">{{ r.class.name }}</td><td class="sub">{{ r.subject }}</td>
+    <td>{% include 'school/_marks_teacher_cell.html' with c=r.cell %}</td></tr>{% endif %}{% endfor %}
+  </tbody></table>
+</div>
+{% endif %}{% empty %}<p class="text-muted">لا مباحث معرّفة للصفوف 1-4 في هذا الفصل.</p>{% endfor %}
+</div>
+
+<div class="stage mt-4">
+<h4 class="mb-3"><i class="bi bi-trophy"></i> الصف الخامس فما فوق (العلامات)</h4>
+{% for t in senior %}{% if show_all or t.missing_rows %}
+<div class="mt-teacher {% if t.missing_rows %}bad{% else %}ok{% endif %}">
+  <div class="hd"><span><i class="bi bi-person-badge"></i> {{ t.teacher }}</span>
+    {% if t.missing_rows %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
+  <div class="table-responsive"><table class="mt-table"><thead><tr><th style="width:80px">الصف</th><th class="text-end">المبحث</th>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>
+  {% for r in t.rows %}{% if show_all or r.gaps %}<tr><td class="fw-bold">{{ r.class.name }}</td><td class="sub">{{ r.subject }}</td>
+    {% for c in r.row_cells %}<td>{% include 'school/_marks_teacher_cell.html' %}</td>{% endfor %}</tr>{% endif %}{% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}{% empty %}<p class="text-muted">لا مباحث معرّفة للصف الخامس فما فوق في هذا الفصل.</p>{% endfor %}
+</div>
+{% endblock %}
