@@ -89,9 +89,11 @@
         if (msg.type === 'ready') {
             button.disabled = false;
             version = msg.version || '';
-            status.textContent = version && parseInt(version, 10) >= 2
+            const parts = version.split('.').map(Number);
+            const current = parts[0] > 2 || (parts[0] === 2 && ((parts[1] || 0) > 0 || (parts[2] || 0) >= 1));
+            status.textContent = current
                 ? 'الإضافة جاهزة (' + version + '). تأكد أنك مسجل الدخول إلى الإيسكول.'
-                : 'الإضافة تعمل لكنها نسخة قديمة: القراءة ستكون بالطريقة البطيئة للفصلين وكل الصفوف. نزّل الإضافة الجديدة من «مزامنة الإيسكول» لتفعيل القراءة السريعة.';
+                : 'الإضافة تعمل لكنها نسخة قديمة' + (version ? ' (' + version + ')' : '') + ' وقراءتها بطيئة. نزّل الإضافة الجديدة (2.0.1) من «مزامنة الإيسكول» وفكّها فوق المجلد القديم ثم اضغط ↻ عليها في chrome://extensions وحدّث هذه الصفحة.';
         } else if (msg.type === 'progress') {
             status.textContent = msg.text;
         } else if (msg.type === 'error') {

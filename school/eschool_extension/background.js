@@ -22,13 +22,20 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
   opts = opts || {};
   // كل طلب يمر من هنا: مهلة قصيرة بين الطلبات، وعند رفض الإيسكول بسبب كثرة الطلبات (429)
   // أو انشغاله (502/503/504) ننتظر ثم نعيد المحاولة بدل إيقاف القراءة كلها.
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  // تبويب القراءة مخفي، وكروم يبطئ مؤقتات التبويبات المخفية حتى دقيقة كاملة لكل مؤقت.
+  // لذلك لا نستعمل setTimeout هنا: ننتظر برسائل MessageChannel التي لا تُبطَّأ.
+  const pause = (ms) => new Promise((resolve) => {
+    const until = Date.now() + ms;
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      if (Date.now() >= until) { channel.port1.close(); resolve(); } else channel.port2.postMessage(0);
+    };
+    channel.port2.postMessage(0);
+  });
   const request = async (url, options) => {
     const waits = [3, 6, 12, 20, 30, 45];          // ثوانٍ، نحو دقيقتين كحد أقصى
     for (let attempt = 0; ; attempt++) {
-      const gap = window.__schoolhhGap || Promise.resolve();
-      window.__schoolhhGap = gap.then(() => pause(150));
-      await gap;
+      // التوازي محدود (3 صفوف، وطلبات كل صف متتالية)، فلا حاجة لمهلة بين الطلبات
       let response = null;
       try { response = await fetch(url, options); } catch (e) { response = null; }
       if (response && response.ok) return response.text();
