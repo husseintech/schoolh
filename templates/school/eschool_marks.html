@@ -12,8 +12,27 @@
             <a class="btn btn-outline-secondary" href="{% url 'marks_missing' %}"><i class="bi bi-exclamation-triangle"></i> تقرير العلامات غير المدخلة</a>
             <a class="btn btn-outline-secondary" href="{% url 'eschool_sync' %}"><i class="bi bi-grid"></i> كل الأقسام</a>
         </div>
+        <div class="row g-2 mt-2 align-items-end" id="read-options">
+            <div class="col-sm-4 col-lg-3"><label class="form-label small fw-bold" for="opt-semester">الفصل</label>
+                <select id="opt-semester" class="form-select">
+                    <option value="1" {% if default_semester == '1' %}selected{% endif %}>الفصل الأول</option>
+                    <option value="2" {% if default_semester == '2' %}selected{% endif %}>الفصل الثاني</option>
+                    <option value="both">الفصلان</option>
+                </select></div>
+            <div class="col-sm-4 col-lg-3"><label class="form-label small fw-bold" for="opt-class">الصفوف</label>
+                <select id="opt-class" class="form-select"><option value="">كل الصفوف</option>
+                    {% for eschool_name, name in class_options %}<option value="{{ eschool_name }}">{{ name }}</option>{% endfor %}</select></div>
+            <div class="col-sm-4 col-lg-4"><label class="form-label small fw-bold" for="opt-mode">طريقة القراءة</label>
+                <select id="opt-mode" class="form-select">
+                    <option value="fast">سريعة: من دفاتر العلامات (موصى بها)</option>
+                    <option value="full">كاملة: من كشف كل طالب (أبطأ بكثير)</option>
+                </select></div>
+        </div>
         <div id="eschool-status" class="alert alert-info mt-3 mb-0">الإضافة غير مثبتة في هذا المتصفح. (علامات محفوظة الآن: {{ stored }})</div>
-        <div class="text-muted small mt-2">القراءة تحتاج دقائق لأنها تفتح كشف كل طالب. هي قراءة فقط ولا تغيّر شيئاً في الإيسكول، ولا يُحفظ شيء عندنا قبل ضغط «دمج».</div>
+        <div class="text-muted small mt-2">
+            <b>السريعة</b> تقرأ دفتر علامات كل مبحث فقط (نحو 10 طلبات للصف بدل 50). الصفر في الدفتر لا يُؤخذ لأن الإيسكول يكتبه أيضاً للعلامة غير المدخلة.
+            <b>الكاملة</b> تفتح كشف كل طالب: أبطأ، لكنها تحفظ اسم الامتحان كما كتبه المعلم وتميّز الصفر الحقيقي، فاستعملها مرة في نهاية الفصل.
+            القراءة لا تغيّر شيئاً في الإيسكول، ولا يُحفظ شيء عندنا قبل ضغط «دمج».</div>
         <form id="eschool-form" method="post">{% csrf_token %}
             <input type="hidden" name="payload" id="eschool-payload">
         </form>
@@ -57,13 +76,22 @@
 (function () {
     const button = document.getElementById('eschool-marks');
     const status = document.getElementById('eschool-status');
-    const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: 'marks', day: ''}, window.location.origin);
+    const options = () => ({
+        semester: document.getElementById('opt-semester').value,
+        full: document.getElementById('opt-mode').value === 'full',
+        classes: document.getElementById('opt-class').value ? [document.getElementById('opt-class').value] : [],
+    });
+    const send = (type) => window.postMessage({source: 'schoolhh-page', type, mode: 'marks', day: '', options: options()}, window.location.origin);
+    let version = '';
     window.addEventListener('message', (event) => {
         const msg = event.data;
         if (event.source !== window || !msg || msg.source !== 'schoolhh-extension') return;
         if (msg.type === 'ready') {
             button.disabled = false;
-            status.textContent = 'الإضافة جاهزة. تأكد أنك مسجل الدخول إلى الإيسكول.';
+            version = msg.version || '';
+            status.textContent = version && parseInt(version, 10) >= 2
+                ? 'الإضافة جاهزة (' + version + '). تأكد أنك مسجل الدخول إلى الإيسكول.'
+                : 'الإضافة تعمل لكنها نسخة قديمة: القراءة ستكون بالطريقة البطيئة للفصلين وكل الصفوف. نزّل الإضافة الجديدة من «مزامنة الإيسكول» لتفعيل القراءة السريعة.';
         } else if (msg.type === 'progress') {
             status.textContent = msg.text;
         } else if (msg.type === 'error') {
@@ -76,7 +104,7 @@
     });
     button.addEventListener('click', () => {
         button.disabled = true;
-        status.textContent = 'جارٍ القراءة من الإيسكول (قد تستغرق دقائق)...';
+        status.textContent = options().full ? 'جارٍ القراءة الكاملة من الإيسكول (قد تستغرق دقائق)...' : 'جارٍ القراءة السريعة من الإيسكول...';
         send('start');
     });
     send('ping');

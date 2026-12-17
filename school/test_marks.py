@@ -277,3 +277,48 @@ class MarksHubTests(TestCase):
         student = make_student('hub_st', 'طالب', Class.objects.create(name='4أ'), '9')
         self.client.force_login(student.user)
         self.assertEqual(self.client.get(reverse('marks_hub')).status_code, 302)
+
+
+class FastBookReadTests(TestCase):
+    """القراءة السريعة: علامات بلا اسم امتحان (من دفتر العلامات) تطابق السجل الموجود بنوعه."""
+
+    def setUp(self):
+        self.cls = Class.objects.create(name='6أ')
+        self.st = make_student('fb', 'محمد علي', self.cls, '1')
+        StudentMark.objects.create(student=self.st, school_year='2026-2027', semester=1, subject='اللغة الإنجليزية',
+                                   exam_type='يومي أول', exam_name='امتحان قصير ١', mark=3)
+
+    def payload(self, rows):
+        return {'school_year': '2026-2027', 'classes': [{'name': 'السادس الأساسي أ', 'marks': {
+            'subjects': [{'semester': 1, 'subject': 'اللغة الإنجليزية', 'exam_types': ['يومي أول', 'نصف الفصل الأول'], 'averages': []}],
+            'students': [{'name': 'محمد علي', 'rows': rows}], 'source': 'books'}}]}
+
+    def test_book_marks_update_existing_by_type_and_add_new(self):
+        from .marks import apply_marks, compare_marks
+        data = compare_marks(self.payload([
+            {'semester': 1, 'subject': 'اللغة الإنجليزية', 'exam_type': 'يومي أول', 'exam_name': '', 'mark': '4'},
+            {'semester': 1, 'subject': 'اللغة الإنجليزية', 'exam_type': 'نصف الفصل الأول', 'exam_name': '', 'mark': '17'},
+        ]))
+        self.assertEqual((data['new'], len(data['changed'])), (1, 1))
+        apply_marks(data)
+        marks = {(m.exam_type, m.exam_name): m.mark for m in StudentMark.objects.filter(student=self.st)}
+        self.assertEqual(marks[('يومي أول', 'امتحان قصير ١')], 4)        # عُدّل السجل نفسه، لم يتكرر
+        self.assertEqual(marks[('نصف الفصل الأول', '')], 17)
+        self.assertEqual(len(marks), 2)
+
+    def test_two_exams_of_same_type_are_not_guessed(self):
+        from .marks import compare_marks
+        StudentMark.objects.create(student=self.st, school_year='2026-2027', semester=1, subject='اللغة الإنجليزية',
+                                   exam_type='يومي أول', exam_name='امتحان قصير ٢', mark=5)
+        data = compare_marks(self.payload([
+            {'semester': 1, 'subject': 'اللغة الإنجليزية', 'exam_type': 'يومي أول', 'exam_name': '', 'mark': '4'}]))
+        self.assertEqual((data['new'], len(data['changed'])), (0, 0))
+        self.assertTrue(any('القراءة الكاملة' in p for p in data['problems']))
+
+    def test_page_offers_read_options(self):
+        admin = User.objects.create_user('fb_admin')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        page = self.client.get(reverse('eschool_marks'))
+        self.assertContains(page, 'id="opt-semester"')
+        self.assertContains(page, '<option value="السادس الأساسي أ">6أ</option>', html=False)

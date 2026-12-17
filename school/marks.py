@@ -127,9 +127,10 @@ def compare_marks(data):
     for s in students:
         by_class.setdefault(s.student_class_id, {}).setdefault(name_key(s.full_name), []).append(s)
 
-    existing = {}
+    existing, names_of_type = {}, {}
     for m in StudentMark.objects.filter(school_year=year):
         existing[(m.student_id, m.semester, m.subject, m.exam_type, m.exam_name)] = (m.mark, m.grade_text)
+        names_of_type.setdefault((m.student_id, m.semester, m.subject, m.exam_type), []).append(m.exam_name)
 
     subjects, rows, problems, unmatched, per_class = [], [], [], [], []
     seen_students = set()
@@ -176,6 +177,15 @@ def compare_marks(data):
                     continue
                 key = (student.pk, int(item.get('semester') or 1), subject,
                        squeeze(item.get('exam_type')), squeeze(item.get('exam_name')))
+                if not key[4] and key not in existing:
+                    # من دفتر العلامات (القراءة السريعة): نوع الامتحان بلا اسمه، فنطابق السجل الموجود بالنوع
+                    # حتى لا تتكرر العلامة باسمين. إن كان للنوع امتحانان عندنا لا نخمّن.
+                    names = names_of_type.get(key[:4], [])
+                    if len(names) == 1:
+                        key = key[:4] + (names[0],)
+                    elif len(names) > 1:
+                        problems.append(f'{student.full_name}: {subject} — أكثر من امتحان «{key[3]}»؛ استخدم القراءة الكاملة')
+                        continue
                 if key not in existing:
                     kind = 'new'
                 elif existing[key] != (mark, grade_text):
@@ -264,6 +274,15 @@ def eschool_marks(request):
             return redirect(request.path)
         context.update({'data': comparison, 'payload': raw})
     context['stored'] = StudentMark.objects.count()
+    # خيارات القراءة: الفصل الحالي افتراضياً (آب-كانون الثاني: الأول)، وصف واحد أو كل الصفوف
+    from .results_sheet import ORDINAL, section_letter
+    from .marks_reports import class_level
+    month = timezone.localdate().month
+    context['default_semester'] = '1' if month >= 8 or month == 1 else '2'
+    context['class_options'] = [
+        (f'{ORDINAL[class_level(c)]} الأساسي {section_letter(c)}'.strip(), c.name)
+        for c in Class.objects.order_by('name') if class_level(c) in ORDINAL
+    ]
     return render(request, 'school/eschool_marks.html', context)
 
 

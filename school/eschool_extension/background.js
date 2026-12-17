@@ -18,7 +18,8 @@ function loaded(tabId) {
 
 // تعمل داخل صفحة الإيسكول، لذلك لا تعتمد على أي متغير من خارجها.
 // كل استدعاء قصير: إما قائمة الصفوف (grade = null) أو غياب صف واحد.
-async function readStep(info, grade, namesOnly, day, mode) {
+async function readStep(info, grade, namesOnly, day, mode, opts) {
+  opts = opts || {};
   // كل طلب يمر من هنا: مهلة قصيرة بين الطلبات، وعند رفض الإيسكول بسبب كثرة الطلبات (429)
   // أو انشغاله (502/503/504) ننتظر ثم نعيد المحاولة بدل إيقاف القراءة كلها.
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,7 +84,13 @@ async function readStep(info, grade, namesOnly, day, mode) {
         headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams(params),
       });
       const subjects = [];
-      for (const semester of ['1', '2']) {
+      // القراءة السريعة: العلامات من دفتر كل مبحث مباشرة (سطر لكل طالب وعمود لكل امتحان)
+      // بدل كشف كل طالب. الصفر في الدفتر يعني «غير مُدخل» أو صفراً حقيقياً، فلا نأخذه.
+      const fast = !opts.full;
+      const semesters = opts.semester === 'both' ? ['1', '2'] : [opts.semester === '2' ? '2' : '1'];
+      const fromBooks = {};          // اسم الطالب ← علاماته من الدفاتر
+      let needReports = !fast;
+      for (const semester of semesters) {
         let list = [];
         try {
           list = JSON.parse(await post({
@@ -116,6 +123,24 @@ async function readStep(info, grade, namesOnly, day, mode) {
             }
           }
           subjects.push({semester: Number(semester), subject: subject.subject_name_ar, exam_types: types, averages});
+          if (fast && header && bookTable) {
+            const cells = [...header.cells].map(clean);
+            const columns = [];
+            cells.forEach((t, i) => { if (i >= 2 && t && t !== 'ملاحظات' && !t.startsWith('معدل')) columns.push([i, t]); });
+            // امتحانان من النوع نفسه في دفتر واحد: لا نعرف أيهما أيهما، فنقرأ كشوف هذا الصف كاملة
+            if (new Set(columns.map((c) => c[1])).size !== columns.length) needReports = true;
+            for (const row of [...bookTable.rows]) {
+              if (!/^\d+$/.test(clean(row.cells[0]))) continue;
+              const name = clean(row.cells[1]);
+              for (const [at, exam] of columns) {
+                const value = clean(row.cells[at]);
+                if (!value || value === '0' || value === '-') continue;
+                (fromBooks[name] = fromBooks[name] || []).push({
+                  semester: Number(semester), subject: subject.subject_name_ar, exam_type: exam, exam_name: '', mark: value,
+                });
+              }
+            }
+          }
         }
       }
       const listText = await post({
@@ -140,11 +165,21 @@ async function readStep(info, grade, namesOnly, day, mode) {
         };
       };
       const students = [];
-      // ثلاثة طلاب معاً (كانت خمسة) حتى لا يرفض الإيسكول الطلبات لكثرتها
-      for (let i = 0; i < pupils.length; i += 3) {
-        students.push(...await Promise.all(pupils.slice(i, i + 3).map(marksOf)));
+      if (needReports) {
+        // القراءة الكاملة: كشف كل طالب (أبطأ، لكنه يميّز الصفر الحقيقي ويحفظ اسم الامتحان)
+        for (let i = 0; i < pupils.length; i += 3) {
+          students.push(...await Promise.all(pupils.slice(i, i + 3).map(marksOf)));
+        }
+        const wanted = new Set(semesters.map(Number));
+        students.forEach((st) => { st.rows = st.rows.filter((r) => wanted.has(r.semester)); });
+      } else {
+        for (const pupil of pupils) {
+          const name = clean({textContent: pupil.name_ar});
+          students.push({name, rows: fromBooks[name] || []});
+        }
       }
-      return {students: [], errors: [], roster: [], marks: {subjects, students}};
+      return {students: [], errors: [], roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
+                                                             semesters: semesters.map(Number)}};
     }
 
     const base = {
@@ -220,13 +255,13 @@ async function readStep(info, grade, namesOnly, day, mode) {
 }
 
 // ينفذ خطوة واحدة في التبويب الخاص بالإضافة، مع محاولة ثانية إن لم تصل نتيجة
-async function runStep(tabId, info, grade, namesOnly, day = '', mode = '') {
+async function runStep(tabId, info, grade, namesOnly, day = '', mode = '', opts = {}) {
   let problem = 'لم تصل نتيجة من صفحة الإيسكول';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await loaded(tabId);
       const [frame] = await chrome.scripting.executeScript({
-        target: {tabId}, func: readStep, args: [info, grade, namesOnly, day, mode],
+        target: {tabId}, func: readStep, args: [info, grade, namesOnly, day, mode, opts],
       });
       if (frame && frame.result) return frame.result;
       if (frame && frame.error) problem = frame.error.message || String(frame.error);
@@ -239,15 +274,22 @@ async function runStep(tabId, info, grade, namesOnly, day = '', mode = '') {
   return {error: problem};
 }
 
-async function readAll(say, namesOnly, day, mode) {
+async function readAll(say, namesOnly, day, mode, opts = {}) {
   // تبويب خاص بالإضافة حتى لا يقطع تصفّح المدير القراءة
   const tab = await chrome.tabs.create({url: REPORTS, active: false});
   try {
-    const info = await runStep(tab.id, null, null, namesOnly, day);
+    const info = await runStep(tab.id, null, null, namesOnly, day, '', {});
     if (info.error) throw new Error(info.error);
     const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: []};
+    // صفوف محددة فقط (من صفحة العلامات)؛ المقارنة بالاسم دون مسافات
+    const squash = (t) => String(t || '').replace(/\s+/g, '').replace(/[أإآ]/g, 'ا');
+    if (mode === 'marks' && Array.isArray(opts.classes) && opts.classes.length) {
+      const wanted = new Set(opts.classes.map(squash));
+      info.grades = info.grades.filter((g) => wanted.has(squash(g.name)));
+      if (!info.grades.length) throw new Error('لم أجد الصف المختار في الإيسكول');
+    }
     // في المقارنة وبيانات الطلاب كل صف طلب واحد، فنقرأ عدة صفوف معاً (الغياب يوازي داخل الصف نفسه)
-    const parallel = mode === 'marks' ? 2 : (namesOnly ? 5 : 1);   // العلامات: صفان معاً (كانت ثلاثة)
+    const parallel = mode === 'marks' ? (opts.full ? 2 : 3) : (namesOnly ? 5 : 1);   // السريعة أخف على الإيسكول
     const steps = new Array(info.grades.length);
     let next = 0, finished = 0, failure = null;
     const worker = async () => {
@@ -255,7 +297,7 @@ async function readAll(say, namesOnly, day, mode) {
         const i = next++;
         const grade = info.grades[i];
         if (!namesOnly && mode !== 'marks') say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
-        const step = await runStep(tab.id, info, grade, namesOnly, day, mode);
+        const step = await runStep(tab.id, info, grade, namesOnly, day, mode, opts);
         // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
         if (step.error) { failure = failure || `${grade.name}: ${step.error}`; return; }
         steps[i] = step;
@@ -286,7 +328,8 @@ chrome.runtime.onConnect.addListener((port) => {
         (text) => send({type: 'progress', text}),
         Boolean(message && (message.mode === 'names' || message.mode === 'students')),
         (message && message.mode !== 'names' && message.mode !== 'students' && message.day) || '',
-        (message && message.mode) || '');
+        (message && message.mode) || '',
+        (message && typeof message.options === 'object' && message.options) || {});
       send({type: 'done', data});
     } catch (e) {
       send({type: 'error', text: 'تعذرت القراءة: ' + e.message});
