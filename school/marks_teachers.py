@@ -144,27 +144,32 @@ def default_semester():
 
 
 def teacher_missing(teacher):
-    """ملخص قصير لما لم يُدخله المعلم نفسه (للوحة المعلم). None إن لم تكن له مباحث في العلامات."""
+    """ملخص قصير لما لم يُدخله المعلم نفسه في الفصلين (للوحة المعلم). None إن لم تكن له مباحث في العلامات."""
     year = current_year()
     if not year:
         return None
-    semester = default_semester()
-    data = build(semester, year)
-    name = teacher.full_name
-    mine = [t for t in data['junior'] + data['senior'] if t['teacher'] == name]
-    if not mine:
-        return None
-    items = {}
-    for ln in data['lines']:
-        if ln['teacher'] != name:
-            continue
-        label = 'لم تُدخل' if ln['state'] == 'none' else f'ناقصة لـ {ln["missing"]} من {ln["total"]}'
-        items.setdefault((ln['class'], ln['subject']), []).append(f'{ln["exam"]} ({label})')
     from django.db.models import Max
+    name, semesters, any_subject = teacher.full_name, [], False
+    for semester in SEMESTERS:
+        block = {'name': SEMESTERS[semester], 'items': [], 'subjects': 0, 'started': True}
+        # فصل لم يبدأ رصد أي علامة فيه بعد: لا يُحسب على المعلم
+        if not StudentMark.objects.filter(school_year=year, semester=semester).exclude(exam_type=AVG_TYPE).exists():
+            block['started'] = False
+            semesters.append(block)
+            continue
+        data = build(semester, year)
+        mine = [t for t in data['junior'] + data['senior'] if t['teacher'] == name]
+        block['subjects'] = sum(len(t['rows']) for t in mine)
+        any_subject = any_subject or bool(mine)
+        items = {}
+        for ln in data['lines']:
+            if ln['teacher'] != name:
+                continue
+            label = 'لم تُدخل' if ln['state'] == 'none' else f'ناقصة لـ {ln["missing"]} من {ln["total"]}'
+            items.setdefault((ln['class'], ln['subject']), []).append(f'{ln["exam"]} ({label})')
+        block['items'] = [{'class': c, 'subject': s, 'exams': e} for (c, s), e in items.items()]
+        semesters.append(block)
+    if not any_subject:
+        return None
     last = StudentMark.objects.filter(school_year=year).aggregate(at=Max('synced_at'))['at']
-    return {
-        'semester': SEMESTERS[semester],
-        'items': [{'class': c, 'subject': s, 'exams': e} for (c, s), e in items.items()],
-        'subjects': sum(len(t['rows']) for t in mine),
-        'last_sync': last,
-    }
+    return {'semesters': semesters, 'has_gaps': any(b['items'] for b in semesters), 'last_sync': last}

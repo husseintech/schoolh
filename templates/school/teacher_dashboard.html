@@ -10,22 +10,33 @@
 </div>
 
 {% if my_missing_marks %}
-<div class="card mb-4 border-{% if my_missing_marks.items %}warning{% else %}success{% endif %}" id="myMissingMarks">
-    <div class="card-header {% if my_missing_marks.items %}bg-warning-subtle{% else %}bg-success-subtle{% endif %} fw-bold">
-        <i class="bi bi-clipboard-check"></i> علاماتك في الإيسكول — {{ my_missing_marks.semester }}
+<div class="card mb-4 border-{% if my_missing_marks.has_gaps %}warning{% else %}success{% endif %}" id="myMissingMarks">
+    <div class="card-header {% if my_missing_marks.has_gaps %}bg-warning-subtle{% else %}bg-success-subtle{% endif %} fw-bold">
+        <i class="bi bi-clipboard-check"></i> علاماتك في الإيسكول
     </div>
     <div class="card-body">
-        {% if my_missing_marks.items %}
-        <p class="mb-2">لم تُدخل بعد:</p>
-        <ul class="mb-2">
-            {% for it in my_missing_marks.items %}
-            <li><strong>{{ it.class }} — {{ it.subject }}:</strong> {{ it.exams|join:"، " }}</li>
+        <div class="row g-3">
+            {% for sem in my_missing_marks.semesters %}
+            <div class="col-md-6">
+                <h6 class="fw-bold border-bottom pb-1">{{ sem.name }}</h6>
+                {% if not sem.started %}
+                <p class="text-muted mb-0">لم يبدأ رصد علاماته بعد.</p>
+                {% elif sem.items %}
+                <p class="mb-1">لم تُدخل بعد:</p>
+                <ul class="mb-0">
+                    {% for it in sem.items %}
+                    <li><strong>{{ it.class }} — {{ it.subject }}:</strong> {{ it.exams|join:"، " }}</li>
+                    {% endfor %}
+                </ul>
+                {% elif sem.subjects %}
+                <p class="mb-0 text-success"><i class="bi bi-check-circle-fill"></i> أدخلت كل علامات مباحثك ({{ sem.subjects }}). شكراً لك.</p>
+                {% else %}
+                <p class="text-muted mb-0">لا مباحث لك في هذا الفصل.</p>
+                {% endif %}
+            </div>
             {% endfor %}
-        </ul>
-        {% else %}
-        <p class="mb-2 text-success"><i class="bi bi-check-circle-fill"></i> أدخلت كل علامات مباحثك ({{ my_missing_marks.subjects }}). شكراً لك.</p>
-        {% endif %}
-        <small class="text-muted">حسب آخر قراءة للعلامات من الإيسكول{% if my_missing_marks.last_sync %} ({{ my_missing_marks.last_sync|date:"j/n/Y" }}){% endif %}. إن أدخلتها بعد ذلك فستختفي من هنا بعد القراءة التالية.</small>
+        </div>
+        <small class="text-muted d-block mt-2">حسب آخر قراءة للعلامات من الإيسكول{% if my_missing_marks.last_sync %} ({{ my_missing_marks.last_sync|date:"j/n/Y" }}){% endif %}. إن أدخلتها بعد ذلك فستختفي من هنا بعد القراءة التالية.</small>
     </div>
 </div>
 {% endif %}

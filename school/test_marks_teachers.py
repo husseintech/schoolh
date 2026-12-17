@@ -71,11 +71,12 @@ class MarksTeachersTests(TestCase):
         self.assertEqual(self.client.get(reverse('marks_teachers')).status_code, 302)
 
     def test_teacher_dashboard_lists_own_missing_only(self):
-        from unittest import mock
-        with mock.patch.object(marks_teachers, 'default_semester', return_value=1):
+        if True:
             self.client.force_login(self.math_t.user)
             page = self.client.get(reverse('dashboard'))
             self.assertContains(page, 'id="myMissingMarks"')
+            self.assertContains(page, 'الفصل الثاني')
+            self.assertContains(page, 'لم يبدأ رصد علاماته بعد')
             self.assertContains(page, '5أ — الرياضيات:')
             self.assertContains(page, 'نصف الفصل الأول (ناقصة لـ 1 من 3)')
             self.assertNotContains(page, 'اللغة العربية:')          # ليست من مباحثه
@@ -85,9 +86,8 @@ class MarksTeachersTests(TestCase):
             self.assertContains(page, 'يومي أول (لم تُدخل)')
 
     def test_teacher_without_marks_subjects_sees_no_panel(self):
-        from unittest import mock
         other = teacher('o', 'معلم آخر')
-        with mock.patch.object(marks_teachers, 'default_semester', return_value=1):
+        if True:
             self.client.force_login(other.user)
             self.assertNotContains(self.client.get(reverse('dashboard')), 'id="myMissingMarks"')
 
@@ -98,7 +98,15 @@ class MarksTeachersTests(TestCase):
                                        exam_type='نصف الفصل الأول', mark=15)
         result = marks_teachers.build(1, '2026-2027')
         self.assertFalse([ln for ln in result['lines'] if ln['teacher'] == 'معلم الرياضيات'])
-        from unittest import mock
-        with mock.patch.object(marks_teachers, 'default_semester', return_value=1):
-            self.client.force_login(self.math_t.user)
-            self.assertContains(self.client.get(reverse('dashboard')), 'أدخلت كل علامات مباحثك')
+        self.client.force_login(self.math_t.user)
+        self.assertContains(self.client.get(reverse('dashboard')), 'أدخلت كل علامات مباحثك')
+
+    def test_second_semester_gaps_shown_once_started(self):
+        MarksSubject.objects.create(school_year='2026-2027', semester=2, student_class=self.c5, subject='الرياضيات',
+                                    exam_types='يومي أول')
+        StudentMark.objects.create(student=self.students5[0], school_year='2026-2027', semester=2,
+                                   subject='الرياضيات', exam_type='يومي أول', mark=7)
+        result = marks_teachers.teacher_missing(self.math_t)
+        second = result['semesters'][1]
+        self.assertTrue(second['started'])
+        self.assertEqual(second['items'][0]['exams'], ['يومي أول (ناقصة لـ 2 من 3)'])
