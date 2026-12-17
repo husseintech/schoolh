@@ -155,10 +155,10 @@ def compare_marks(data):
                 'exam_types': [squeeze(t) for t in item.get('exam_types') or [] if squeeze(t)],
             })
         stat = {'class': school_class, 'students': 0, 'matched': 0, 'new': 0, 'changed': 0, 'same': 0}
-        names = by_class.get(school_class.id, {})
+        class_names = by_class.get(school_class.id, {})
         for pupil in marks.get('students') or []:
             stat['students'] += 1
-            candidates = names.get(name_key(pupil.get('name')), [])
+            candidates = class_names.get(name_key(pupil.get('name')), [])
             if len(candidates) != 1 or candidates[0].pk in seen_students:
                 unmatched.append(f'{school_class.name}: {squeeze(pupil.get("name"))}')
                 continue
@@ -180,10 +180,10 @@ def compare_marks(data):
                 if not key[4] and key not in existing:
                     # من دفتر العلامات (القراءة السريعة): نوع الامتحان بلا اسمه، فنطابق السجل الموجود بالنوع
                     # حتى لا تتكرر العلامة باسمين. إن كان للنوع امتحانان عندنا لا نخمّن.
-                    names = names_of_type.get(key[:4], [])
-                    if len(names) == 1:
-                        key = key[:4] + (names[0],)
-                    elif len(names) > 1:
+                    same_type = names_of_type.get(key[:4], [])
+                    if len(same_type) == 1:
+                        key = key[:4] + (same_type[0],)
+                    elif len(same_type) > 1:
                         problems.append(f'{student.full_name}: {subject} — أكثر من امتحان «{key[3]}»؛ استخدم القراءة الكاملة')
                         continue
                 if key not in existing:
@@ -198,7 +198,7 @@ def compare_marks(data):
                              'shown': grade_text or mark})
         # معدل الفصل لكل مبحث (للتقدير والترتيب) يُحفظ بنوع خاص ولا يظهر كامتحان
         for semester, subject, avg in pending_averages:
-            candidates = names.get(name_key(avg.get('name')), [])
+            candidates = class_names.get(name_key(avg.get('name')), [])
             value = parse_mark(avg.get('value'))
             if len(candidates) != 1 or value is None:
                 continue

@@ -315,6 +315,18 @@ class FastBookReadTests(TestCase):
         self.assertEqual((data['new'], len(data['changed'])), (0, 0))
         self.assertTrue(any('القراءة الكاملة' in p for p in data['problems']))
 
+    def test_second_student_after_type_match_still_reads(self):
+        # خلل سابق: اسم متغير مكرر جعل الطالب الثاني يفشل بعد مطابقة الأول بالنوع
+        from .marks import compare_marks
+        other = make_student('fb2', 'أحمد خالد', self.cls, '2')
+        data = self.payload([
+            {'semester': 1, 'subject': 'اللغة الإنجليزية', 'exam_type': 'يومي أول', 'exam_name': '', 'mark': '4'}])
+        data['classes'][0]['marks']['students'].append({'name': 'أحمد خالد', 'rows': [
+            {'semester': 1, 'subject': 'اللغة الإنجليزية', 'exam_type': 'يومي أول', 'exam_name': '', 'mark': '6'}]})
+        result = compare_marks(data)
+        self.assertEqual((result['new'], len(result['changed'])), (1, 1))
+        self.assertEqual(result['unmatched'], [])
+
     def test_page_offers_read_options(self):
         admin = User.objects.create_user('fb_admin')
         Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
