@@ -136,3 +136,35 @@ def marks_teachers(request):
         **data, 'year': year, 'semester': semester, 'semesters': SEMESTERS, 'show_all': show_all,
         'info': SchoolInfo.objects.first(), 'today': timezone.localdate(),
     })
+
+
+def default_semester():
+    month = timezone.localdate().month
+    return 1 if month >= 8 or month == 1 else 2
+
+
+def teacher_missing(teacher):
+    """ملخص قصير لما لم يُدخله المعلم نفسه (للوحة المعلم). None إن لم تكن له مباحث في العلامات."""
+    year = current_year()
+    if not year:
+        return None
+    semester = default_semester()
+    data = build(semester, year)
+    name = teacher.full_name
+    mine = [t for t in data['junior'] + data['senior'] if t['teacher'] == name]
+    if not mine:
+        return None
+    items = {}
+    for ln in data['lines']:
+        if ln['teacher'] != name:
+            continue
+        label = 'لم تُدخل' if ln['state'] == 'none' else f'ناقصة لـ {ln["missing"]} من {ln["total"]}'
+        items.setdefault((ln['class'], ln['subject']), []).append(f'{ln["exam"]} ({label})')
+    from django.db.models import Max
+    last = StudentMark.objects.filter(school_year=year).aggregate(at=Max('synced_at'))['at']
+    return {
+        'semester': SEMESTERS[semester],
+        'items': [{'class': c, 'subject': s, 'exams': e} for (c, s), e in items.items()],
+        'subjects': sum(len(t['rows']) for t in mine),
+        'last_sync': last,
+    }

@@ -9,7 +9,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import F
 from django.db.models import Count, Max, Q, Sum
 from django.db.models.functions import TruncMonth
@@ -690,8 +690,15 @@ def dashboard(request):
             teacher_notes = list(Note.objects.filter(
                 created_by=request.user,
             ).select_related('student__student_class').order_by('-created_at')[:10])
+            try:
+                from .marks_teachers import teacher_missing
+                with transaction.atomic():
+                    my_missing_marks = teacher_missing(teacher)
+            except DatabaseError:
+                my_missing_marks = None
             return render(request, 'school/teacher_dashboard.html', {
                 'teacher': teacher,
+                'my_missing_marks': my_missing_marks,
                 'classes': classes,
                 'schedule_entries': schedule_entries,
                 'schedule_days': SCHEDULE_DAYS,

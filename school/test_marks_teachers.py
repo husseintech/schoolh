@@ -69,3 +69,36 @@ class MarksTeachersTests(TestCase):
         self.assertContains(page, '5أ · اللغة العربية · يومي أول — غير مُدخل')
         self.client.force_login(self.math_t.user)
         self.assertEqual(self.client.get(reverse('marks_teachers')).status_code, 302)
+
+    def test_teacher_dashboard_lists_own_missing_only(self):
+        from unittest import mock
+        with mock.patch.object(marks_teachers, 'default_semester', return_value=1):
+            self.client.force_login(self.math_t.user)
+            page = self.client.get(reverse('dashboard'))
+            self.assertContains(page, 'id="myMissingMarks"')
+            self.assertContains(page, '5أ — الرياضيات:')
+            self.assertContains(page, 'نصف الفصل الأول (ناقصة لـ 1 من 3)')
+            self.assertNotContains(page, 'اللغة العربية:')          # ليست من مباحثه
+            self.client.force_login(self.ar_t.user)
+            page = self.client.get(reverse('dashboard'))
+            self.assertContains(page, '5أ — اللغة العربية:')
+            self.assertContains(page, 'يومي أول (لم تُدخل)')
+
+    def test_teacher_without_marks_subjects_sees_no_panel(self):
+        from unittest import mock
+        other = teacher('o', 'معلم آخر')
+        with mock.patch.object(marks_teachers, 'default_semester', return_value=1):
+            self.client.force_login(other.user)
+            self.assertNotContains(self.client.get(reverse('dashboard')), 'id="myMissingMarks"')
+
+    def test_teacher_all_entered_sees_thanks(self):
+        StudentMark.objects.filter(subject='الرياضيات', exam_type='نصف الفصل الأول').delete()
+        for st in self.students5:
+            StudentMark.objects.create(student=st, school_year='2026-2027', semester=1, subject='الرياضيات',
+                                       exam_type='نصف الفصل الأول', mark=15)
+        result = marks_teachers.build(1, '2026-2027')
+        self.assertFalse([ln for ln in result['lines'] if ln['teacher'] == 'معلم الرياضيات'])
+        from unittest import mock
+        with mock.patch.object(marks_teachers, 'default_semester', return_value=1):
+            self.client.force_login(self.math_t.user)
+            self.assertContains(self.client.get(reverse('dashboard')), 'أدخلت كل علامات مباحثك')

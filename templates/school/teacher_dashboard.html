@@ -9,6 +9,27 @@
     </h4>
 </div>
 
+{% if my_missing_marks %}
+<div class="card mb-4 border-{% if my_missing_marks.items %}warning{% else %}success{% endif %}" id="myMissingMarks">
+    <div class="card-header {% if my_missing_marks.items %}bg-warning-subtle{% else %}bg-success-subtle{% endif %} fw-bold">
+        <i class="bi bi-clipboard-check"></i> علاماتك في الإيسكول — {{ my_missing_marks.semester }}
+    </div>
+    <div class="card-body">
+        {% if my_missing_marks.items %}
+        <p class="mb-2">لم تُدخل بعد:</p>
+        <ul class="mb-2">
+            {% for it in my_missing_marks.items %}
+            <li><strong>{{ it.class }} — {{ it.subject }}:</strong> {{ it.exams|join:"، " }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="mb-2 text-success"><i class="bi bi-check-circle-fill"></i> أدخلت كل علامات مباحثك ({{ my_missing_marks.subjects }}). شكراً لك.</p>
+        {% endif %}
+        <small class="text-muted">حسب آخر قراءة للعلامات من الإيسكول{% if my_missing_marks.last_sync %} ({{ my_missing_marks.last_sync|date:"j/n/Y" }}){% endif %}. إن أدخلتها بعد ذلك فستختفي من هنا بعد القراءة التالية.</small>
+    </div>
+</div>
+{% endif %}
+
 {% if classes %}
 <div class="row g-4 mb-4">
     {% for class_obj in classes %}
