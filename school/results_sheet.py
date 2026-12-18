@@ -40,7 +40,14 @@ SIGNERS = ['guardian', 'principal', 'director']
 DATE_SLOTS = ['1', '2', 'c']             # الفصل الأول، الفصل الثاني، فحص الإكمال
 FOOTER_KEYS = [f'{who}_{slot}_{part}' for who in SIGNERS for slot in DATE_SLOTS for part in ('d', 'm', 'y')]
 ROW_TEXT_KEYS = ['name', 'national_id', 'nationality', 'birth_place', 'day', 'month', 'year',
-                 'respect', 'attendance', 'repeated', 'result']
+                 'respect', 'attendance', 'repeated', 'result', 'notes']
+# خيارات النتيجة السنوية كما في «إعادة احتساب النتائج» في الإيسكول
+RESULT_CHOICES = ['ناجح ويرفع', 'يرفع', 'لم يستكمل متطلبات النجاح', 'يكلف بمهمة', 'أدى مهماته ويرفع',
+                  'لم يرفع بسبب تجاوز نسبة الغياب المسموح', 'انتقل بتاريخ', 'ترك المدرسة بتاريخ']
+DATED_CHOICES = ('انتقل بتاريخ', 'ترك المدرسة بتاريخ')     # التاريخ يُكتب في الملاحظات ويظهر في الجدول
+PROMOTED_NOTE = 'لعدم الاستفادة من رسوبه.'
+RESPECT_DEFAULT = 'جيد'
+COMPLETION_MAX = 3                       # الراسب في 3 معدلات سنوية أو أقل يتقدم لفحص الإكمال
 
 
 def is_admin(user):
@@ -108,6 +115,75 @@ def suggested_result(marks):
     return 'ناجح ويرفع' if values and all(v >= 50 for v in values) else ''
 
 
+def failed_subjects(marks, subjects):
+    """المباحث التي معدلها السنوي أقل من 50 (من خانات الجدول نفسه، بعد أي تعديل)."""
+    out = []
+    for subject in subjects:
+        triple = (marks or {}).get(subject) or ['', '', '']
+        try:
+            value = Decimal(str(triple[2]).strip())
+        except Exception:
+            continue
+        if value < 50:
+            out.append(subject)
+    return out
+
+
+def completion_for(marks, subjects):
+    """خانات فحص الإكمال: اسم المبحث والعلامة فارغة، لمن رسب في 1-3 معدلات سنوية فقط."""
+    failed = failed_subjects(marks, subjects)
+    if not 1 <= len(failed) <= COMPLETION_MAX:
+        return [['', ''], ['', ''], ['', '']]
+    return [[s, ''] for s in failed] + [['', '']] * (COMPLETION_MAX - len(failed))
+
+
+def marks_complete(marks, subjects, sheet_stage):
+    """اكتملت علامات السنة: معدل سنوي رقمي لكل مبحث (5+)، أو تقدير الفصلين لكل مبحث (1-4)."""
+    for subject in subjects:
+        triple = (marks or {}).get(subject) or ['', '', '']
+        if sheet_stage == 'upper':
+            try:
+                Decimal(str(triple[2]).strip())
+            except Exception:
+                return False
+        elif not (str(triple[0]).strip() and str(triple[1]).strip()):
+            return False
+    return bool(subjects)
+
+
+def completion_empty(row):
+    return not any(str(c).strip() for pair in (row.get('completion') or []) for c in pair)
+
+
+def choice_of(result):
+    """الخيار المحفوظ في النتيجة (الأطول أولاً حتى لا يُقرأ «ناجح ويرفع» على أنه «يرفع»)."""
+    text = ' '.join(str(result or '').split())
+    for choice in sorted(RESULT_CHOICES, key=len, reverse=True):
+        if text.startswith(choice):
+            return choice
+    return ''
+
+
+def compose_result(choice, notes):
+    if choice in DATED_CHOICES and notes:
+        return f'{choice} {notes}'
+    return choice
+
+
+def ensure_defaults(data):
+    """مرة واحدة لكل جدول: «جيد» في احترام النظام، ومباحث الإكمال من المعدلات. يعيد True إن تغيّر شيء."""
+    if data.get('defaults_v1'):
+        return False
+    for row in data.get('rows', []):
+        if not str(row.get('respect', '')).strip():
+            row['respect'] = RESPECT_DEFAULT
+        row.setdefault('notes', '')
+        if data.get('stage') == 'upper' and completion_empty(row):
+            row['completion'] = completion_for(row.get('marks'), data.get('subjects', []))
+    data['defaults_v1'] = True
+    return True
+
+
 def _match(subject, synced):
     """اسم المبحث في الجدول ← اسمه في علامات الإيسكول المزامنة (بالاسم نفسه، ثم بنوع المبحث)."""
     key = plain(subject)
@@ -135,8 +211,8 @@ def student_row(student, subjects, marks_by_subject, absences, days=SCHOOL_DAYS)
         'nationality': 'فلسطينية', 'birth_place': student.birth_place,
         'day': f'{birth.day:02d}' if birth else '', 'month': f'{birth.month:02d}' if birth else '',
         'year': str(birth.year) if birth else '',
-        'marks': marks, 'respect': '', 'attendance': str(max(days - absences, 0)),
-        'repeated': '', 'completion': [['', ''], ['', ''], ['', '']], 'result': suggested_result(marks),
+        'marks': marks, 'respect': RESPECT_DEFAULT, 'attendance': str(max(days - absences, 0)),
+        'repeated': '', 'completion': completion_for(marks, subjects), 'result': suggested_result(marks), 'notes': '',
     }
 
 
@@ -176,8 +252,17 @@ def new_sheet_data(school_class, school_year, days=SCHOOL_DAYS):
             'address': 'الخليل/يطا', 'guardian': guardian, 'days': str(days),
         },
         'footer': {k: '' for k in FOOTER_KEYS},
-        'rows': platform_rows(school_class, school_year, subjects, days),
+        'rows': _lower_no_completion(platform_rows(school_class, school_year, subjects, days), stage(level)),
+        'defaults_v1': True,
     }
+
+
+def _lower_no_completion(rows, sheet_stage):
+    # فحص الإكمال في جدول الصف الخامس فما فوق فقط
+    if sheet_stage != 'upper':
+        for row in rows:
+            row['completion'] = [['', ''], ['', ''], ['', '']]
+    return rows
 
 
 def fill_empty(data, school_class, school_year):
@@ -201,8 +286,16 @@ def fill_empty(data, school_class, school_year):
                 if not str(current[i]).strip() and triple[i]:
                     current[i] = triple[i]
                     filled += 1
+        # مباحث الإكمال من المعدلات (بعد تعبئتها)، إن كانت خانات الإكمال فارغة
+        if data.get('stage') == 'upper' and completion_empty(row):
+            proposed = completion_for(marks, data['subjects'])
+            if not completion_empty({'completion': proposed}):
+                row['completion'] = proposed
+                filled += 1
     for sid, source in fresh.items():
         if sid not in seen:
+            if data.get('stage') != 'upper':
+                source['completion'] = [['', ''], ['', ''], ['', '']]
             data['rows'].append(source)
             added += 1
     return added, filled
@@ -219,7 +312,7 @@ def clean_data(raw, subjects):
     for item in (raw.get('rows') or [])[:200]:
         if not isinstance(item, dict):
             continue
-        row = {k: text(item.get(k), 120 if k in ('name', 'result') else 40) for k in ROW_TEXT_KEYS}
+        row = {k: text(item.get(k), 120 if k in ('name', 'result', 'notes') else 40) for k in ROW_TEXT_KEYS}
         sid = item.get('student')
         row['student'] = sid if isinstance(sid, int) else None
         marks = item.get('marks') or {}
@@ -341,6 +434,8 @@ def results_sheet(request, class_id):
     if created:
         sheet = ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=request.user,
                                             data=new_sheet_data(school_class, year, year_days(year)))
+    elif ensure_defaults(sheet.data):
+        sheet.save(update_fields=['data'])
     return render(request, 'school/results_sheet.html', {
         'sheet': sheet, 'data': sheet.data, 'school_class': school_class, 'created': created,
         'per_page': PER_PAGE, 'logo': '/static/images/palestine_logo.png', 'is_admin': is_admin(request.user),
@@ -383,3 +478,61 @@ def results_sheet_save(request, class_id):
         return JsonResponse({'ok': True, 'message': message, 'saved': sheet.updated_at.strftime('%Y/%m/%d %H:%M')})
     messages.success(request, message)
     return redirect('results_sheet', class_id=class_id)
+
+
+@login_required
+def results_decisions(request, class_id):
+    """النتيجة السنوية والملاحظات والسمات والصفوف المعادة لكل طالب (مثل «إعادة احتساب النتائج» في الإيسكول)."""
+    school_class = get_object_or_404(Class.objects.select_related('guardian'), pk=class_id)
+    if not can_edit(request.user, school_class):
+        messages.error(request, 'تستطيع فتح جدول الصف الذي تربيه فقط')
+        return redirect('dashboard')
+    year = current_year() or ''
+    sheet = ResultsSheet.objects.filter(student_class=school_class, school_year=year).first()
+    if not sheet:
+        return redirect('results_sheet', class_id=class_id)
+    data = sheet.data
+    if ensure_defaults(data):
+        sheet.save(update_fields=['data'])
+    rows = data.get('rows', [])
+    if request.method == 'POST':
+        def text(name, i, limit):
+            return ' '.join(request.POST.get(f'{name}_{i}', '').split())[:limit]
+        with transaction.atomic():
+            sheet = ResultsSheet.objects.select_for_update().get(pk=sheet.pk)
+            data = sheet.data
+            rows = data.get('rows', [])
+            for i, row in enumerate(rows):
+                if f'choice_{i}' not in request.POST:
+                    continue
+                choice = text('choice', i, 60)
+                notes = text('notes', i, 120)
+                row['notes'] = notes
+                if choice != '__keep__':        # «كما في الجدول»: نتيجة كُتبت يدوياً وليست من الخيارات
+                    row['result'] = compose_result(choice if choice in RESULT_CHOICES else '', notes)
+                row['respect'] = text('respect', i, 40)
+                row['repeated'] = text('repeated', i, 40)
+            sheet.data = data
+            sheet.updated_by = request.user
+            sheet.save()
+        messages.success(request, 'تم حفظ النتائج والملاحظات، وظهرت في الجدول المدرسي.')
+        return redirect('results_decisions', class_id=class_id)
+    items = []
+    for i, row in enumerate(rows):
+        choice = choice_of(row.get('result'))
+        notes = row.get('notes', '')
+        if choice in DATED_CHOICES and not notes:
+            notes = str(row.get('result', ''))[len(choice):].strip()
+        items.append({
+            'i': i, 'name': row.get('name', ''), 'choice': choice, 'notes': notes,
+            'free_result': '' if choice else row.get('result', ''),
+            'respect': row.get('respect', ''), 'repeated': row.get('repeated', ''),
+            'failed': failed_subjects(row.get('marks'), data.get('subjects', [])),
+            'complete': marks_complete(row.get('marks'), data.get('subjects', []), data.get('stage')),
+            'completion': [p[0] for p in row.get('completion') or [] if p and str(p[0]).strip()],
+        })
+    return render(request, 'school/results_decisions.html', {
+        'school_class': school_class, 'sheet': sheet, 'items': items, 'choices': RESULT_CHOICES,
+        'dated': DATED_CHOICES, 'promoted_note': PROMOTED_NOTE, 'upper': data.get('stage') == 'upper',
+        'is_admin': is_admin(request.user), 'year': year,
+    })

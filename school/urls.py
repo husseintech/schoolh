@@ -162,6 +162,7 @@ urlpatterns = [
     path('marks/results-sheet/bulk/', results_sheet.results_sheets_bulk, name='results_sheets_bulk'),
     path('marks/results-sheet/<int:class_id>/', results_sheet.results_sheet, name='results_sheet'),
     path('marks/results-sheet/<int:class_id>/save/', results_sheet.results_sheet_save, name='results_sheet_save'),
+    path('marks/results-sheet/<int:class_id>/decisions/', results_sheet.results_decisions, name='results_decisions'),
     path('marks/missing/', marks.marks_missing, name='marks_missing'),
     path('my-marks/', marks.my_marks, name='my_marks'),
     path('marks/top/', marks_reports.marks_top, name='marks_top'),

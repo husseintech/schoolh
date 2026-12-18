@@ -153,3 +153,99 @@ class ResultsSheetTests(TestCase):
         self.client.force_login(self.guardian.user)
         self.client.post(reverse('results_sheets_bulk'), {'days': '100'})
         self.assertEqual(ResultsSheet.objects.get(student_class=self.c5).data['header']['days'], '176')
+
+
+class ResultsDecisionsTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user('rd_admin')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        self.c5 = Class.objects.create(name='5أ')
+        self.c3 = Class.objects.create(name='3أ')
+        self.a = student('rda', 'أحمد علي', self.c5, '400000011', 1)
+        self.b = student('rdb', 'سامر خالد', self.c5, '400000012', 2)
+        self.k = student('rdk', 'كريم سالم', self.c3, '400000013', 1)
+        avg_marks(self.a, 'اللغة العربية', 1, 40)       # راسب في مبحثين → إكمال
+        avg_marks(self.a, 'اللغة العربية', 2, 44)
+        avg_marks(self.a, 'الرياضيات', 1, 30)
+        avg_marks(self.a, 'الرياضيات', 2, 35)
+        avg_marks(self.a, 'العلوم والحياة', 1, 80)
+        avg_marks(self.a, 'العلوم والحياة', 2, 70)
+        avg_marks(self.k, 'الرياضيات', 1, 20)          # الصفوف 1-4: لا فحص إكمال
+        avg_marks(self.k, 'الرياضيات', 2, 20)
+
+    def test_defaults_respect_good_and_completion_subjects(self):
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        rows = ResultsSheet.objects.get(student_class=self.c5).data['rows']
+        self.assertEqual({r['respect'] for r in rows}, {'جيد'})
+        self.assertEqual(rows[0]['completion'], [['اللغة العربية', ''], ['الرياضيات', ''], ['', '']])
+        self.assertEqual(rows[1]['completion'], [['', ''], ['', ''], ['', '']])
+        self.client.get(reverse('results_sheet', args=[self.c3.pk]))
+        self.assertEqual(ResultsSheet.objects.get(student_class=self.c3).data['rows'][0]['completion'],
+                         [['', ''], ['', ''], ['', '']])
+
+    def test_more_than_three_failures_no_completion(self):
+        marks = {s: ['30', '30', '30'] for s in ['أ', 'ب', 'ج', 'د']}
+        self.assertEqual(results_sheet.completion_for(marks, list(marks)), [['', ''], ['', ''], ['', '']])
+        marks = {s: ['30', '30', '30'] for s in ['أ', 'ب', 'ج']}
+        self.assertEqual([p[0] for p in results_sheet.completion_for(marks, list(marks))], ['أ', 'ب', 'ج'])
+
+    def test_old_sheet_gets_defaults_once(self):
+        data = results_sheet.new_sheet_data(self.c5, '2026-2027')
+        for row in data['rows']:
+            row['respect'] = ''
+            row['completion'] = [['', ''], ['', ''], ['', '']]
+        del data['defaults_v1']
+        sheet = ResultsSheet.objects.create(student_class=self.c5, school_year='2026-2027', data=data)
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        sheet.refresh_from_db()
+        self.assertEqual(sheet.data['rows'][0]['respect'], 'جيد')
+        self.assertEqual(sheet.data['rows'][0]['completion'][0][0], 'اللغة العربية')
+        sheet.data['rows'][0]['respect'] = ''          # مسحه المربي عمداً: لا يعود
+        sheet.save()
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        sheet.refresh_from_db()
+        self.assertEqual(sheet.data['rows'][0]['respect'], '')
+
+    def test_decisions_page_saves_into_sheet(self):
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        url = reverse('results_decisions', args=[self.c5.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'لم يرفع بسبب تجاوز نسبة الغياب المسموح')
+        self.assertContains(page, 'rd-chip c')                   # مباحث الإكمال ظاهرة
+        r = self.client.post(url, {
+            'choice_0': 'يرفع', 'notes_0': 'لعدم الاستفادة من رسوبه.', 'respect_0': 'جيد', 'repeated_0': 'الثالث',
+            'choice_1': 'ترك المدرسة بتاريخ', 'notes_1': '15/3/2026', 'respect_1': 'جيد جداً', 'repeated_1': '',
+        })
+        self.assertEqual(r.status_code, 302)
+        rows = ResultsSheet.objects.get(student_class=self.c5).data['rows']
+        self.assertEqual((rows[0]['result'], rows[0]['notes'], rows[0]['repeated']), ('يرفع', 'لعدم الاستفادة من رسوبه.', 'الثالث'))
+        self.assertEqual(rows[1]['result'], 'ترك المدرسة بتاريخ 15/3/2026')
+        self.assertEqual(rows[1]['respect'], 'جيد جداً')
+        page = self.client.get(url)                               # يُقرأ الخيار والتاريخ من جديد
+        self.assertContains(page, '<option value="ترك المدرسة بتاريخ" selected>', html=False)
+        self.assertContains(page, 'value="15/3/2026"')
+
+    def test_manual_result_kept_and_choice_parsing(self):
+        self.assertEqual(results_sheet.choice_of('ناجح ويرفع'), 'ناجح ويرفع')
+        self.assertEqual(results_sheet.choice_of('يرفع'), 'يرفع')
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        sheet = ResultsSheet.objects.get(student_class=self.c5)
+        sheet.data['rows'][0]['result'] = 'مكمل'
+        sheet.save()
+        url = reverse('results_decisions', args=[self.c5.pk])
+        self.assertContains(self.client.get(url), 'كما في الجدول: مكمل')
+        self.client.post(url, {'choice_0': '__keep__', 'notes_0': '', 'respect_0': 'جيد', 'repeated_0': ''})
+        sheet.refresh_from_db()
+        self.assertEqual(sheet.data['rows'][0]['result'], 'مكمل')
+
+    def test_guardian_only_own_class(self):
+        tu = User.objects.create_user('rd_t')
+        Profile.objects.update_or_create(user=tu, defaults={'role': 'teacher'})
+        t = Teacher.objects.create(user=tu, full_name='مربي')
+        self.c3.guardian = t
+        self.c3.save()
+        self.client.force_login(tu)
+        self.assertEqual(self.client.get(reverse('results_decisions', args=[self.c5.pk])).status_code, 302)
+        self.client.get(reverse('results_sheet', args=[self.c3.pk]))
+        self.assertEqual(self.client.get(reverse('results_decisions', args=[self.c3.pk])).status_code, 200)

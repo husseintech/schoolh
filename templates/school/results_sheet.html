@@ -89,6 +89,7 @@ body.printing .dt { border-bottom: 0; }
       <option value="0.85">85%</option><option value="0.8">80%</option><option value="0.75">75%</option><option value="0.7">70%</option>
     </select></label>
   <button type="button" class="b-soft b-prev" id="preview">👁 معاينة الطباعة</button>
+  <a class="b-soft" id="decisions" href="{% url 'results_decisions' school_class.id %}" onclick="return confirmLeave()">📝 النتائج والملاحظات</a>
   <button type="button" class="b-soft" id="add">＋ إضافة طالب</button>
   <form method="post" action="{% url 'results_sheet_save' school_class.id %}" style="display:inline" onsubmit="return confirmLeave(this)">{% csrf_token %}
     <input type="hidden" name="action" value="fill"><button class="b-soft" title="لا يغيّر أي خانة فيها قيمة">↻ تعبئة الفارغ من المنصة</button></form>
@@ -361,7 +362,7 @@ body.printing .dt { border-bottom: 0; }
   document.getElementById('add').onclick = function () {
     var marks = {}; S.forEach(function (s) { marks[s] = ['', '', '']; });
     DATA.rows.push({student: null, name: '', national_id: '', nationality: 'فلسطينية', birth_place: '', day: '', month: '', year: '',
-      marks: marks, respect: '', attendance: '', repeated: '', completion: [['', ''], ['', ''], ['', '']], result: ''});
+      marks: marks, respect: 'جيد', attendance: '', repeated: '', completion: [['', ''], ['', ''], ['', '']], result: '', notes: ''});
     markDirty(); render();
     var last = root.querySelectorAll('td.nm [contenteditable]'); if (last.length) last[DATA.rows.length - 1].focus();
   };

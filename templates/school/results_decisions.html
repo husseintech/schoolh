@@ -1,0 +1,97 @@
+{% extends 'school/base.html' %}
+{% block title %}النتائج السنوية — {{ school_class.name }}{% endblock %}
+{% block page_heading %}النتائج السنوية والملاحظات — {{ school_class.name }}{% endblock %}
+{% block content %}
+<style>
+.rd-table{width:100%;border-collapse:collapse;background:#fff;font-size:.92rem}
+.rd-table th,.rd-table td{border:1px solid #dde3ea;padding:6px 8px;vertical-align:middle}
+.rd-table thead th{background:#f1f5f9;font-weight:800;text-align:center;position:sticky;top:0;z-index:1}
+.rd-table td.n{text-align:center;width:40px;color:#64748b}
+.rd-table td.nm{font-weight:700;min-width:190px}
+.rd-table select,.rd-table input{width:100%;min-width:110px}
+.rd-table tr.fail td.nm{color:#b91c1c}
+.rd-chip{display:inline-block;background:#fee2e2;color:#991b1b;border-radius:10px;padding:1px 8px;margin:1px;font-size:.8rem}
+.rd-chip.c{background:#fef3c7;color:#92400e}
+.rd-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+</style>
+
+<div class="rd-bar">
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'results_sheet' school_class.id %}"><i class="bi bi-table"></i> الجدول المدرسي</a>
+    <button type="button" class="btn btn-outline-success btn-sm" id="allGood">«جيد» في احترام النظام للجميع</button>
+    <button type="button" class="btn btn-outline-primary btn-sm" id="passAll" title="لمن اكتملت علاماته ولا معدل راسب عنده ونتيجته فارغة">«ناجح ويرفع» لمن نجح في كل المباحث</button>
+    <span class="text-muted small">السنة <bdi dir="ltr">{{ year }}</bdi></span>
+</div>
+
+<div class="alert alert-light border small">
+    <div>• <strong>يرفع:</strong> اكتب سبب الترفيع في الملاحظات حسب قرار اللجنة (يُقترح «{{ promoted_note }}» تلقائياً ويمكن تغييره).</div>
+    <div>• <strong>ناجح ويرفع:</strong> لمن نجح في جميع المباحث.</div>
+    <div>• <strong>ترك المدرسة / انتقل بتاريخ:</strong> اكتب التاريخ في الملاحظات (مثل 15/3/2026)، ويظهر في الجدول بعد النتيجة.</div>
+    {% if upper %}<div>• عمود «المعدلات الراسبة» من المعدل السنوي في الجدول. من رسب في 3 مباحث أو أقل تُكتب مباحثه في «نتائج فحص الإكمال» تلقائياً والعلامة فارغة.</div>{% endif %}
+    <div>• ما تحفظه هنا يظهر مباشرة في الجدول المدرسي. إن كان الجدول مفتوحاً في نافذة أخرى فحدّثه قبل الحفظ هناك.</div>
+</div>
+
+<form method="post">{% csrf_token %}
+<div class="table-responsive">
+<table class="rd-table">
+    <thead><tr>
+        <th>الرقم</th><th>اسم الطالب</th>
+        {% if upper %}<th>المعدلات الراسبة</th>{% endif %}
+        <th>النتيجة</th><th>ملاحظات</th><th>احترام النظام (السمات والسلوك)</th><th>الصفوف المعادة</th>
+    </tr></thead>
+    <tbody>
+    {% for it in items %}
+    <tr class="{% if it.failed %}fail{% endif %}" data-pass="{% if it.complete and not it.failed %}1{% else %}0{% endif %}">
+        <td class="n">{{ forloop.counter }}</td>
+        <td class="nm">{{ it.name }}</td>
+        {% if upper %}<td>
+            {% for s in it.failed %}<span class="rd-chip">{{ s }}</span>{% empty %}<span class="text-success small">—</span>{% endfor %}
+            {% if it.completion %}<div class="small mt-1">إكمال: {% for s in it.completion %}<span class="rd-chip c">{{ s }}</span>{% endfor %}</div>{% endif %}
+        </td>{% endif %}
+        <td>
+            <select name="choice_{{ it.i }}" class="form-select form-select-sm choice" aria-label="نتيجة {{ it.name }}">
+                <option value="">— اختيار —</option>
+                {% if it.free_result %}<option value="__keep__" selected>كما في الجدول: {{ it.free_result }}</option>{% endif %}
+                {% for c in choices %}<option value="{{ c }}" {% if c == it.choice %}selected{% endif %}>{{ c }}</option>{% endfor %}
+            </select>
+        </td>
+        <td><input name="notes_{{ it.i }}" class="form-control form-control-sm notes" value="{{ it.notes }}" maxlength="120" aria-label="ملاحظات {{ it.name }}"></td>
+        <td><input name="respect_{{ it.i }}" class="form-control form-control-sm respect" value="{{ it.respect }}" maxlength="40" aria-label="احترام النظام {{ it.name }}"></td>
+        <td><input name="repeated_{{ it.i }}" class="form-control form-control-sm" value="{{ it.repeated }}" maxlength="40" placeholder="مثل: الثالث" aria-label="الصفوف المعادة {{ it.name }}"></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" class="text-center text-muted">لا يوجد طلاب في الجدول.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<div class="mt-3"><button class="btn btn-success"><i class="bi bi-save"></i> حفظ النتائج</button></div>
+</form>
+
+<script>
+(function () {
+    var PROMOTED = '{{ promoted_note|escapejs }}';
+    var DATED = [{% for d in dated %}'{{ d|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+    function hint(select) {
+        var notes = select.closest('tr').querySelector('.notes');
+        notes.placeholder = DATED.indexOf(select.value) >= 0 ? 'التاريخ، مثل 15/3/2026' : '';
+    }
+    document.querySelectorAll('select.choice').forEach(function (s) {
+        hint(s);
+        s.addEventListener('change', function () {
+            var notes = s.closest('tr').querySelector('.notes');
+            if (s.value === 'يرفع' && !notes.value.trim()) notes.value = PROMOTED;
+            if (s.value !== 'يرفع' && notes.value.trim() === PROMOTED) notes.value = '';
+            hint(s);
+        });
+    });
+    document.getElementById('allGood').onclick = function () {
+        document.querySelectorAll('input.respect').forEach(function (i) { i.value = 'جيد'; });
+    };
+    document.getElementById('passAll').onclick = function () {
+        document.querySelectorAll('tbody tr[data-pass="1"] select.choice').forEach(function (s) {
+            if (!s.value) { s.value = 'ناجح ويرفع'; s.dispatchEvent(new Event('change')); }
+        });
+    };
+})();
+</script>
+{% endblock %}
