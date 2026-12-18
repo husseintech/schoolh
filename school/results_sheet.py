@@ -184,6 +184,113 @@ def ensure_defaults(data):
     return True
 
 
+# ─── العلامات الجزئية (قبل اكتمال امتحانات الفصل) ──────────────────────────────
+# عند التفعيل يُكتب في خانة الفصل الفارغة مجموع العلامات المُدخلة حتى الآن، ويُحفظ ما كُتب في
+# row['partial'] = {المبحث: {'0'|'1': القيمة}} حتى يُزال بالضبط عند الإلغاء. الخانة التي عدّلها
+# المستخدم بيده تخرج من السجل فلا تُمس.
+
+def partial_sources(school_class, school_year, subjects):
+    """{student_id: {المبحث في الجدول: [(قيمة، مكتملة؟) للفصل الأول، للثاني]}}"""
+    students = list(Student.objects.filter(student_class=school_class).values_list('pk', flat=True))
+    grouped = {}
+    for m in StudentMark.objects.filter(school_year=school_year, student_id__in=students):
+        grouped.setdefault(m.student_id, {}).setdefault(m.subject, {}).setdefault(m.semester, []).append(m)
+    out = {}
+    for sid, by_subject in grouped.items():
+        for subject in subjects:
+            source = _match(subject, by_subject)
+            pair = []
+            for semester in (1, 2):
+                rows = by_subject.get(source, {}).get(semester, []) if source else []
+                summary = subject_summary(rows)
+                full = show(summary['average']) or summary['grade'] or ''
+                if full:
+                    pair.append((full, True))
+                    continue
+                marks = [r.mark for r in summary['exams'] if r.mark is not None and not r.grade_text]
+                pair.append((show(sum(marks, Decimal(0))), False) if marks else ('', False))
+            out.setdefault(sid, {})[subject] = pair
+    return out
+
+
+def apply_partial(data, school_class, school_year):
+    """يفعّل العلامات الجزئية أو يحدّثها. يعيد عدد الخانات التي تغيّرت."""
+    data.setdefault('header', {})['partial'] = '1'
+    sources = partial_sources(school_class, school_year, data.get('subjects', []))
+    changed = 0
+    for row in data.get('rows', []):
+        src = sources.get(row.get('student'))
+        record = row.get('partial') or {}
+        marks = row.setdefault('marks', {})
+        for subject in data.get('subjects', []):
+            triple = marks.setdefault(subject, ['', '', ''])
+            kept = record.get(subject) or {}
+            for i in (0, 1):
+                value, complete = (src or {}).get(subject, [('', False), ('', False)])[i]
+                current = str(triple[i]).strip()
+                key = str(i)
+                if key in kept:
+                    if current != kept[key]:          # عدّلها المستخدم: صارت له
+                        kept.pop(key)
+                        continue
+                    new = value
+                    if complete or not new:
+                        kept.pop(key)
+                    else:
+                        kept[key] = new
+                    if new != current:
+                        triple[i] = new
+                        changed += 1
+                elif not current and value:
+                    triple[i] = value
+                    changed += 1
+                    if not complete:
+                        kept[key] = value
+            if kept:
+                record[subject] = kept
+            else:
+                record.pop(subject, None)
+        if record:
+            row['partial'] = record
+        else:
+            row.pop('partial', None)
+    return changed
+
+
+def remove_partial(data):
+    """يزيل ما كتبته العلامات الجزئية فقط (ما لم يُعدَّل باليد). يعيد عدد الخانات المُفرغة."""
+    data.setdefault('header', {})['partial'] = ''
+    cleared = 0
+    for row in data.get('rows', []):
+        for subject, kept in (row.pop('partial', None) or {}).items():
+            triple = (row.get('marks') or {}).get(subject)
+            if not triple:
+                continue
+            for key, value in kept.items():
+                i = int(key)
+                if str(triple[i]).strip() == value:
+                    triple[i] = ''
+                    cleared += 1
+    return cleared
+
+
+def carry_partial(old_rows, new_rows):
+    """عند الحفظ من المتصفح: يبقى سجل الخانات الجزئية لما لم يتغير فقط."""
+    old = {r.get('student'): r.get('partial') for r in old_rows if r.get('student') is not None and r.get('partial')}
+    for row in new_rows:
+        record = old.get(row.get('student'))
+        if not record:
+            continue
+        kept = {}
+        for subject, cells in record.items():
+            triple = (row.get('marks') or {}).get(subject) or ['', '', '']
+            same = {k: v for k, v in cells.items() if str(triple[int(k)]).strip() == v}
+            if same:
+                kept[subject] = same
+        if kept:
+            row['partial'] = kept
+
+
 def _match(subject, synced):
     """اسم المبحث في الجدول ← اسمه في علامات الإيسكول المزامنة (بالاسم نفسه، ثم بنوع المبحث)."""
     key = plain(subject)
@@ -434,8 +541,13 @@ def results_sheet(request, class_id):
     if created:
         sheet = ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=request.user,
                                             data=new_sheet_data(school_class, year, year_days(year)))
-    elif ensure_defaults(sheet.data):
-        sheet.save(update_fields=['data'])
+    else:
+        changed = ensure_defaults(sheet.data)
+        # العلامات الجزئية مفعّلة: تُحدَّث بما أُدخل منذ آخر فتح (وتحل محلها العلامة الكاملة حين تكتمل)
+        if sheet.data.get('header', {}).get('partial'):
+            changed = apply_partial(sheet.data, school_class, year) or changed
+        if changed:
+            sheet.save(update_fields=['data'])
     return render(request, 'school/results_sheet.html', {
         'sheet': sheet, 'data': sheet.data, 'school_class': school_class, 'created': created,
         'per_page': PER_PAGE, 'logo': '/static/images/palestine_logo.png', 'is_admin': is_admin(request.user),
@@ -457,16 +569,30 @@ def results_sheet_save(request, class_id):
         except ValueError:
             return JsonResponse({'ok': False, 'error': 'بيانات غير مفهومة'}, status=400)
         cleaned = clean_data(raw, data['subjects'])
+        partial_flag = data['header'].get('partial', '')
         data['header'].update(cleaned['header'])
+        data['header']['partial'] = partial_flag          # يتغير بزره فقط
         data['footer'] = cleaned['footer']
+        carry_partial(data.get('rows', []), cleaned['rows'])
         data['rows'] = cleaned['rows']
         message = 'تم حفظ الجدول.'
     elif action == 'fill':
         added, filled = fill_empty(data, sheet.student_class, sheet.school_year)
+        if data.get('header', {}).get('partial'):
+            filled += apply_partial(data, sheet.student_class, sheet.school_year)
         message = f'عُبّئت {filled} خانة فارغة من المنصة، وأضيف {added} طالباً جديداً.'
+    elif action == 'partial_on':
+        changed = apply_partial(data, sheet.student_class, sheet.school_year)
+        message = (f'أُدرجت العلامات المُدخلة حتى الآن في {changed} خانة (علامات جزئية بخط مائل على الشاشة).'
+                   if changed else 'فُعّلت العلامات الجزئية، ولا توجد خانات فارغة لها علامات مُدخلة.')
+    elif action == 'partial_off':
+        cleared = remove_partial(data)
+        message = f'أُزيلت العلامات الجزئية من {cleared} خانة. الخانات التي عدّلتها بيدك بقيت كما هي.'
     elif action == 'reset':
         data = new_sheet_data(sheet.student_class, sheet.school_year, school_days(sheet.data))
         data['footer'] = sheet.data.get('footer') or data['footer']
+        if sheet.data.get('header', {}).get('partial'):
+            apply_partial(data, sheet.student_class, sheet.school_year)
         message = 'أعيد إنشاء الجدول من بيانات المنصة.'
     else:
         return JsonResponse({'ok': False, 'error': 'إجراء غير معروف'}, status=400)

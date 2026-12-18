@@ -249,3 +249,67 @@ class ResultsDecisionsTests(TestCase):
         self.assertEqual(self.client.get(reverse('results_decisions', args=[self.c5.pk])).status_code, 302)
         self.client.get(reverse('results_sheet', args=[self.c3.pk]))
         self.assertEqual(self.client.get(reverse('results_decisions', args=[self.c3.pk])).status_code, 200)
+
+
+class PartialMarksTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user('pm_admin')
+        Profile.objects.update_or_create(user=admin, defaults={'role': 'admin'})
+        self.client.force_login(admin)
+        self.c5 = Class.objects.create(name='5أ')
+        self.a = student('pma', 'أحمد علي', self.c5, '400000021', 1)
+
+        def mark(subject, exam, value, semester=1):
+            StudentMark.objects.create(student=self.a, school_year='2026-2027', semester=semester, subject=subject,
+                                       exam_type=exam, mark=value)
+        self.mark = mark
+        mark('الرياضيات', 'يومي أول', 8)                # بلا نهائي: غير مكتملة
+        mark('الرياضيات', 'نصف الفصل الأول', 17)
+        mark('الرياضيات', AVG_TYPE, 25)
+        avg_marks(self.a, 'اللغة العربية', 1, 70)        # مكتملة (فيها نهائي)
+        self.url = reverse('results_sheet_save', args=[self.c5.pk])
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+
+    def sheet(self):
+        return ResultsSheet.objects.get(student_class=self.c5)
+
+    def test_toggle_inserts_sum_then_removes_it(self):
+        row = self.sheet().data['rows'][0]
+        self.assertEqual(row['marks']['الرياضيات'][0], '')              # ناقصة: فارغة افتراضياً
+        self.assertEqual(row['marks']['اللغة العربية'][0], '70')
+        self.client.post(self.url, {'action': 'partial_on'})
+        data = self.sheet().data
+        self.assertEqual(data['header']['partial'], '1')
+        self.assertEqual(data['rows'][0]['marks']['الرياضيات'][0], '25')   # 8 + 17
+        self.assertEqual(data['rows'][0]['partial'], {'الرياضيات': {'0': '25'}})
+        page = self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        self.assertContains(page, 'العلامات الجزئية ظاهرة')
+        self.client.post(self.url, {'action': 'partial_off'})
+        data = self.sheet().data
+        self.assertEqual(data['rows'][0]['marks']['الرياضيات'][0], '')
+        self.assertEqual(data['rows'][0]['marks']['اللغة العربية'][0], '70')   # الكاملة لا تُمس
+        self.assertNotIn('partial', data['rows'][0])
+
+    def test_manual_edit_survives_removal(self):
+        self.client.post(self.url, {'action': 'partial_on'})
+        data = self.sheet().data
+        data['rows'][0]['marks']['الرياضيات'][0] = '30'                     # عدّلها المربي
+        self.client.post(self.url, {'action': 'save', 'data': json.dumps(data)}, HTTP_X_REQUESTED_WITH='fetch')
+        self.assertNotIn('partial', self.sheet().data['rows'][0])
+        self.client.post(self.url, {'action': 'partial_off'})
+        self.assertEqual(self.sheet().data['rows'][0]['marks']['الرياضيات'][0], '30')
+
+    def test_save_keeps_record_and_refresh_updates_then_completes(self):
+        self.client.post(self.url, {'action': 'partial_on'})
+        data = self.sheet().data
+        data['rows'][0]['partial'] = {}                                     # المتصفح لا يرسل السجل بشكل موثوق
+        self.client.post(self.url, {'action': 'save', 'data': json.dumps(data)}, HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual(self.sheet().data['rows'][0]['partial'], {'الرياضيات': {'0': '25'}})
+        self.mark('الرياضيات', 'يومي ثاني', 9)                               # علامة جديدة
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        self.assertEqual(self.sheet().data['rows'][0]['marks']['الرياضيات'][0], '34')
+        self.mark('الرياضيات', 'الاختبار النهائي', 40)                       # اكتملت: المعدل الرسمي
+        self.client.get(reverse('results_sheet', args=[self.c5.pk]))
+        row = self.sheet().data['rows'][0]
+        self.assertEqual(row['marks']['الرياضيات'][0], '25')               # معدل الفصل من الإيسكول
+        self.assertNotIn('partial', row)

@@ -38,6 +38,8 @@ tr.stu td { height: 18px; }
 [contenteditable]:focus { background: #fff7cc; box-shadow: 0 0 0 2px #f59e0b; }
 .ed:hover { background: #eef6ff; }
 td.res { min-width: 80px; }
+.b-part.on { background: #b45309; }
+@media screen { .part { font-style: italic; color: #92400e; border-bottom: 1px dashed #d97706; } }
 .del { display: none; }
 @media screen { tr.stu:hover .del { display: inline-block; position: absolute; margin-right: -26px; border: 0; background: #fee2e2; color: #b91c1c; border-radius: 4px; cursor: pointer; font-size: 11px; } }
 table.foot { width: 100%; border-collapse: collapse; margin-top: 4px; font-weight: 700; }
@@ -89,6 +91,9 @@ body.printing .dt { border-bottom: 0; }
       <option value="0.85">85%</option><option value="0.8">80%</option><option value="0.75">75%</option><option value="0.7">70%</option>
     </select></label>
   <button type="button" class="b-soft b-prev" id="preview">👁 معاينة الطباعة</button>
+  <form method="post" action="{% url 'results_sheet_save' school_class.id %}" style="display:inline" onsubmit="return confirmLeave(this)">{% csrf_token %}
+    {% if data.header.partial %}<input type="hidden" name="action" value="partial_off"><button class="b-soft b-part on" title="إزالة المجاميع الجزئية من خانات الفصول (ما عدّلته بيدك يبقى)">✓ العلامات الجزئية ظاهرة — إخفاؤها</button>
+    {% else %}<input type="hidden" name="action" value="partial_on"><button class="b-soft b-part" title="كتابة مجموع العلامات المُدخلة حتى الآن في خانات الفصول الفارغة رغم عدم اكتمالها">◐ إظهار العلامات الجزئية</button>{% endif %}</form>
   <a class="b-soft" id="decisions" href="{% url 'results_decisions' school_class.id %}" onclick="return confirmLeave()">📝 النتائج والملاحظات</a>
   <button type="button" class="b-soft" id="add">＋ إضافة طالب</button>
   <form method="post" action="{% url 'results_sheet_save' school_class.id %}" style="display:inline" onsubmit="return confirmLeave(this)">{% csrf_token %}
@@ -98,6 +103,7 @@ body.printing .dt { border-bottom: 0; }
   <span class="status" id="status">آخر حفظ: {{ sheet.updated_at|date:'Y/m/d H:i' }}</span>
 </div>
 {% if messages %}<div class="hint">{% for m in messages %}{{ m }} {% endfor %}</div>{% endif %}
+{% if data.header.partial %}<div class="hint" style="background:#fff7ed;color:#92400e">العلامات الجزئية مفعّلة: الخانات <i>المائلة</i> فيها مجموع ما أُدخل حتى الآن من امتحانات الفصل، وتتحدث تلقائياً عند فتح الجدول بعد كل قراءة من الإيسكول، وتحل محلها العلامة النهائية حين تكتمل. تُطبع كأي علامة.</div>{% endif %}
 <div class="hint">للطباعة: «ملاءمة تلقائية للصفحة» تجعل كل صفحة تملأ ورقة A4 عرضية بالضبط. في نافذة الطباعة اترك «الهوامش: افتراضي» و«المقياس: افتراضي» (الهوامش مضبوطة داخل الصفحة).<br>اضغط على أي خانة لتعديلها، ثم «حفظ التعديلات». تواريخ التوقيع في أسفل الصفحة الأولى تتكرر تلقائياً في كل الصفحات. المعدل السنوي يُحسب تلقائياً عند تعديل علامتي الفصلين.</div>
 <div id="sheet" class="{{ data.stage }}"></div>
 
@@ -216,6 +222,9 @@ body.printing .dt { border-bottom: 0; }
             if (i < 2) { var a = annual(triple[0], triple[1]); if (a) { triple[2] = a; spans[2].textContent = a; lowMark(spans[2]); } }
           });
           if (i === 2) lowMark(spans[i]);
+          if (i < 2 && row.partial && row.partial[s] && row.partial[s][String(i)] === String(triple[i]).trim()) {
+            spans[i].classList.add('part'); spans[i].title = 'علامة جزئية: مجموع ما أُدخل حتى الآن';
+          }
         }
         tr.appendChild(td);
       })(i);
