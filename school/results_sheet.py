@@ -583,7 +583,7 @@ def results_sheet_save(request, class_id):
         message = f'عُبّئت {filled} خانة فارغة من المنصة، وأضيف {added} طالباً جديداً.'
     elif action == 'partial_on':
         changed = apply_partial(data, sheet.student_class, sheet.school_year)
-        message = (f'أُدرجت العلامات المُدخلة حتى الآن في {changed} خانة (علامات جزئية بخط مائل على الشاشة).'
+        message = (f'أُدرجت العلامات المُدخلة حتى الآن في {changed} خانة.'
                    if changed else 'فُعّلت العلامات الجزئية، ولا توجد خانات فارغة لها علامات مُدخلة.')
     elif action == 'partial_off':
         cleared = remove_partial(data)
