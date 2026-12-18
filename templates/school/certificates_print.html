@@ -1,0 +1,178 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>شهادات {{ school_class.name }} — {% if semester == 1 %}الفصل الأول{% else %}نهاية العام{% endif %}</title>
+<style>
+/* شهادات الإيسكول: الفصل الأول A4 عرضي من نصفين، ونهاية العام A4 طولي. كل شهادة ورقة كاملة بهوامش متساوية. */
+@page { size: A4 {% if semester == 1 %}landscape{% else %}portrait{% endif %}; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9edf2; color: #000; font-family: Tahoma, 'Arial', sans-serif; }
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; justify-content: center; align-items: center; padding: 10px;
+  background: #1e3a5f; color: #fff; font-size: 13px; }
+.toolbar button, .toolbar a { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; text-decoration: none; }
+.b-print { background: #16a34a; color: #fff; } .b-back { background: transparent; color: #cbd5e1; border: 1px solid #64748b !important; }
+.page { background: #fff; margin: 16px auto; box-shadow: 0 3px 18px rgba(0,0,0,.25); padding: 10mm 12mm; overflow: hidden;
+  page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+.land { width: 297mm; height: 210mm; }
+.port { width: 210mm; height: 297mm; }
+.frame { height: 100%; border: 3px double #000; padding: 3px; }
+.frame-in { height: 100%; border: 1px solid #000; }
+@media print {
+  body { background: #fff; } .toolbar { display: none; }
+  .page { margin: 0; box-shadow: none; }
+}
+b, .b { font-weight: 700; }
+.u { text-decoration: underline; }
+.dots { border-bottom: 1.5px dotted #000; min-height: 22px; }
+
+/* ── الفصل الأول (عرضي) ── */
+.land .frame-in { display: flex; }
+.half { width: 50%; height: 100%; padding: 4mm 5mm; display: flex; flex-direction: column; }
+.half.front { border-left: 1px solid #000; }
+.s1-head { display: grid; grid-template-columns: 1fr 34mm 1fr; white-space: nowrap; align-items: center; font-size: 10.5px; font-weight: 700; line-height: 2; }
+.s1-head .c { text-align: center; }
+.s1-head .c img { height: 20mm; }
+.s1-head .bism { font-size: 10px; margin-bottom: 1mm; }
+.s1-head .l { text-align: center; }
+.s1-head hr { grid-column: 1 / -1; }
+.rule { border: 0; border-top: 2px solid #000; margin: 2mm 0; }
+.info { display: grid; grid-template-columns: 1fr 1fr; font-size: 11px; line-height: 1.9; margin-bottom: 2mm; }
+table.m { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.m th, table.m td { border: 1px solid #000; text-align: center; padding: 2px 3px; }
+table.m th { background: #d9d9d9; font-weight: 800; }
+table.m td.sub { font-weight: 800; }
+.s1 table.m tr.r td { height: 9.6mm; font-weight: 700; }
+.s1.upper table.m tr.r td { height: 8.4mm; }
+.scale { font-size: 9px; margin-top: 2mm; }
+.back { font-size: 11.5px; font-weight: 700; }
+.back .title { font-size: 14px; text-align: center; margin: 3mm 0 6mm; }
+.back .row { display: flex; justify-content: space-between; margin-bottom: 7mm; }
+.back .note { font-weight: 400; font-size: 12.5px; line-height: 1.9; min-height: 16mm; margin: 1mm 0 5mm; }
+.back .note .dots { margin-top: 3mm; }
+.back .sign { display: flex; justify-content: space-between; align-items: flex-start; margin-top: auto; }
+.back .sign .nm { text-decoration: underline; }
+.back .stamp { display: flex; justify-content: space-between; margin: 10mm 0 6mm; }
+
+/* ── نهاية العام (طولي) ── */
+.port .frame-in { padding: 5mm 7mm; display: flex; flex-direction: column; }
+.s2-head { text-align: center; font-size: 12.5px; line-height: 1.55; }
+.s2-head .bism { font-size: 10px; font-weight: 700; }
+.s2-head img { height: 17mm; display: block; margin: 1mm auto; }
+.s2-info { display: grid; grid-template-columns: 1.3fr 1fr; font-size: 12.5px; line-height: 1.85; margin: 4mm 6mm 3mm; }
+.s2 table.m { font-size: 12px; }
+.s2 table.m td { height: 6.6mm; }
+.s2 table.m td.sub { text-align: right; padding-right: 6px; font-weight: 400; font-size: 13px; }
+.s2 table.m td.res { text-align: right; padding-right: 6px; }
+table.att { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 5mm; }
+table.att td { border: 1px solid #000; padding: 2px 5px; height: 6.5mm; }
+.box { display: flex; border: 1px solid #000; margin-top: 5mm; min-height: 23mm; font-size: 12px; }
+.box .k { width: 47%; white-space: nowrap; border-left: 1px solid #000; padding: 3mm; line-height: 2.2; }
+.box .v { flex: 1; padding: 3mm 4mm; font-size: 12.5px; line-height: 1.8; display: flex; align-items: center; }
+.box .v .dots { width: 100%; }
+.s2-sign { display: flex; justify-content: space-around; font-size: 12.5px; margin-top: auto; padding-top: 6mm; }
+.s2-foot { font-size: 11px; line-height: 1.7; margin-top: auto; }
+.s2-foot .top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 1.5mm; }
+.spacer { flex: 1; }
+.dir-ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <a class="b-back" href="{% url 'certificates_class' school_class.id semester %}">← رجوع</a>
+  <span>{{ certs|length }} شهادة — {{ school_class.name }} — {% if semester == 1 %}الفصل الأول (A4 عرضي){% else %}نهاية العام (A4 طولي){% endif %}</span>
+  <button class="b-print" onclick="window.print()">🖨 طباعة</button>
+  <span style="font-size:12px;color:#cbd5e1">في نافذة الطباعة: الهوامش «افتراضي» والمقياس «افتراضي»</span>
+</div>
+
+{% for c in certs %}
+{% if semester == 1 %}
+<div class="page land"><div class="frame"><div class="frame-in s1 {% if head.upper %}upper{% endif %}">
+  <div class="half front">
+    <div class="s1-head">
+      <div>دولـــــــة فلســــــــطين<br>وزارة التربيـــــة والتعليـــــم العالــــي<br>مديرية: {{ head.directorate }}<br>مدرسة: {{ head.school }}</div>
+      <div class="c"><div class="bism">بسم الله الرحمن الرحيم</div><img src="{{ logo }}" alt=""></div>
+      <div class="l">النتائـــــج المدرســـــية<br>{{ head.grade_short }}<br>الفصـــــل الدراســـــي الأول<br>العام الدراسي <span class="dir-ltr">{{ head.year }}</span> م</div>
+    </div>
+    <hr class="rule">
+    <div class="info">
+      <div>الاسم: {{ c.name }}</div><div>الجنسية: {{ c.nationality }}</div>
+      <div>الشعبة: {{ head.section }}</div><div>مكان الولادة: {{ c.birth_place }}</div>
+      <div>المدينة/القرية/المخيم: {{ c.residence }}</div><div>تاريخ الولادة: <span class="dir-ltr">{{ c.birth }}</span>{% if c.birth %}م{% endif %}</div>
+    </div>
+    <table class="m">
+      {% if head.upper %}
+      <tr><th>المبحث</th><th>النهاية<br>العظمى</th><th>النهاية<br>الصغرى</th><th>العلامة<br>المستحقة</th><th>التقدير</th></tr>
+      {% for l in c.lines %}<tr class="r"><td class="sub">{{ l.subject }}</td><td>100</td><td>50</td><td>{{ l.mark }}</td><td>{{ l.grade }}</td></tr>{% endfor %}
+      {% else %}
+      <tr><th style="width:55%">المبحث</th><th>الفصل الأول</th></tr>
+      {% for l in c.lines %}<tr class="r"><td class="sub">{{ l.subject }}</td><td>{{ l.grade }}</td></tr>{% endfor %}
+      {% endif %}
+    </table>
+    {% if head.upper %}<div class="scale"><b>ملاحظات:</b><br>90-100 ممتاز، 80-89 جيد جداً، 70-79 جيد، 60-69 متوسط، 50-59 مقبول، 49 فما دون (غير مرضٍ).</div>{% endif %}
+  </div>
+  <div class="half back">
+    <div class="title u">ملاحظات:</div>
+    <div class="row"><span>عدد أيام دوام الطالب في الفصل الدراسي الأول:</span><span>( {{ c.present }} )</span></div>
+    <div class="row"><span>عدد أيام الدوام الرسمي الكامل في الفصل الدراسي الأول:</span><span>( {{ c.official_days }} )</span></div>
+    <div>ملحوظات مربي الصف حول الالتزام بالدوام والسلوك:</div>
+    <div class="note">{% if c.guardian_note %}{{ c.guardian_note }}{% else %}<div class="dots"></div><div class="dots"></div>{% endif %}</div>
+    <div>ملحوظات مدير المدرسة:</div>
+    <div class="note">{% if c.principal_note %}{{ c.principal_note }}{% else %}<div class="dots"></div>{% endif %}</div>
+    <div class="sign">
+      <div>توقيع مربي/ـة الصف: <span class="nm">{{ head.guardian }}</span></div>
+      <div>توقيع مدير/ـة المدرسة: <span class="nm">{{ head.principal }}</span></div>
+    </div>
+    <div class="stamp"><div>التاريخ: <span class="dir-ltr">{{ issue }}</span> م</div><div>خاتم المدرسة:</div></div>
+  </div>
+</div></div></div>
+{% else %}
+<div class="page port"><div class="frame"><div class="frame-in s2">
+  <div class="s2-head">
+    <div class="bism">بسم الله الرحمن الرحيم</div>
+    <img src="{{ logo }}" alt="">
+    دولـــــــة فلســــــــطين<br>وزارة التربيـــــة والتعليـــــم العالــــي<br>
+    مديرية التربية والتعليم/ {{ head.directorate }}<br>مدرسة {{ head.school }}<br>{{ head.grade }}
+  </div>
+  <div class="s2-info">
+    <div>اسم الطالب/ة: {{ c.name }}</div><div>رقم الهوية: {{ c.national_id }}</div>
+    <div>مكان الولادة: {{ c.birth_place }}</div><div>تاريخ الولادة: <span class="dir-ltr">{{ c.birth }}</span>{% if c.birth %}م{% endif %}</div>
+    <div>الجنسية: {{ c.nationality }}</div><div>مكان السكن: {{ c.residence }}</div>
+  </div>
+  <table class="m">
+    {% if head.upper %}
+    <tr><th rowspan="2" style="width:30%">المبحث</th><th rowspan="2">النهاية العظمى</th><th colspan="3">العلامة المستحقة</th><th rowspan="2">التقدير السنوي</th></tr>
+    <tr><th>الفصل الأول</th><th>الفصل الثاني</th><th>المعدل السنوي</th></tr>
+    {% for l in c.lines %}<tr><td class="sub">{{ l.subject }}</td><td>100</td><td>{{ l.first }}</td><td>{{ l.second }}</td><td>{{ l.year }}</td><td>{{ l.grade }}</td></tr>{% endfor %}
+    <tr><td class="sub">النتيجة السنوية</td><td colspan="5" class="res">{{ c.result }}</td></tr>
+    {% else %}
+    <tr><th rowspan="2" style="width:36%">المبحث</th><th colspan="3">التقديرات</th><th rowspan="2">ملاحظات</th></tr>
+    <tr><th>الفصل الأول</th><th>الفصل الثاني</th><th>التقدير السنوي</th></tr>
+    {% for l in c.lines %}<tr><td class="sub">{{ l.subject }}</td><td>{{ l.first }}</td><td>{{ l.second }}</td><td>{{ l.grade }}</td><td></td></tr>{% endfor %}
+    <tr><td class="sub">النتيجة السنوية</td><td colspan="4" class="res">{{ c.result }}</td></tr>
+    {% endif %}
+  </table>
+  <table class="att">
+    <tr><td>عدد أيام الدوام الرسمي:</td><td>عدد أيام الحضور:</td><td>عدد أيام الغياب:</td><td>احترام النظام:</td><td>النظافة والترتيب:</td></tr>
+    <tr><td>{{ c.official_days }}</td><td>{{ c.present }}</td><td>{{ c.absent }}</td><td>{{ c.respect }}</td><td>{{ c.clean }}</td></tr>
+  </table>
+  <div class="box"><div class="k">ملحوظات مربي/ة الصف:<br>اسم مربي/ـة الصف: {{ head.guardian }}</div>
+    <div class="v">{% if c.guardian_note %}{{ c.guardian_note }}{% else %}<div class="dots"></div>{% endif %}</div></div>
+  <div class="box"><div class="k">ملحوظات مدير/ة المدرسة:<br>اسم مدير/ة المدرسة: {{ head.principal }}</div>
+    <div class="v">{% if c.principal_note %}{{ c.principal_note }}{% else %}<div class="dots"></div>{% endif %}</div></div>
+  <div class="s2-sign"><span>خاتم المدرسة</span><span>توقيع مدير المدرسة</span></div>
+  <div class="spacer"></div>
+  <div class="s2-foot">
+    <div class="top"><span>تنبيهات هامة:</span><span>تاريخ إصدار الشهادات: <span class="dir-ltr">{{ issue }}</span> م</span></div>
+    1) العلامـات والتقديـرات: {{ scale }}<br>
+    2) تبدأ الدراسة للعام الدراسي القادم <span class="dir-ltr">{{ next_year }}</span>م صباح يوم {% if settings.next_day %}{{ settings.next_day }}{% else %}......{% endif %}
+    بتاريخ <span class="dir-ltr">{{ settings.next_y|default:"...." }}/{{ settings.next_m|default:"..." }}/{{ settings.next_d|default:"..." }}</span>م.
+  </div>
+</div></div></div>
+{% endif %}
+{% empty %}
+<p style="text-align:center;padding:40px">لا يوجد طلاب في الجدول المدرسي لهذا الصف.</p>
+{% endfor %}
+</body>
+</html>

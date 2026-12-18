@@ -591,6 +591,8 @@ def results_sheet_save(request, class_id):
     elif action == 'reset':
         data = new_sheet_data(sheet.student_class, sheet.school_year, school_days(sheet.data))
         data['footer'] = sheet.data.get('footer') or data['footer']
+        if sheet.data.get('certs'):
+            data['certs'] = sheet.data['certs']      # ملاحظات الشهادات وإعداداتها لا تضيع بإعادة الإنشاء
         if sheet.data.get('header', {}).get('partial'):
             apply_partial(data, sheet.student_class, sheet.school_year)
         message = 'أعيد إنشاء الجدول من بيانات المنصة.'

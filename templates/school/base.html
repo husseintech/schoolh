@@ -1096,6 +1096,9 @@
         <a href="{% url 'results_sheets' %}" class="nav-link {% if request.resolver_match.url_name == 'results_sheets' or request.resolver_match.url_name == 'results_sheet' %}active{% endif %}">
             <i class="bi bi-table"></i> الجدول المدرسي
         </a>
+        <a href="{% url 'certificates_hub' %}" class="nav-link {% if request.resolver_match.url_name == 'certificates_hub' or request.resolver_match.url_name == 'certificates_class' %}active{% endif %}">
+            <i class="bi bi-award-fill"></i> شهادات الطلاب
+        </a>
         {% endif %}
         <a href="{% url 'marks_missing' %}" class="nav-link {% if request.resolver_match.url_name == 'marks_missing' %}active{% endif %}">
             <i class="bi bi-exclamation-triangle-fill"></i> العلامات غير المدخلة

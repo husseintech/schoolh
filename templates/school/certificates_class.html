@@ -1,0 +1,94 @@
+{% extends 'school/base.html' %}
+{% block title %}شهادات {{ school_class.name }} — {{ semester_name }}{% endblock %}
+{% block page_heading %}شهادات الطلاب — {{ school_class.name }}{% endblock %}
+{% block content %}
+<style>
+.ct-tabs { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+.ct-table { width:100%; border-collapse:collapse; background:#fff; font-size:.9rem; }
+.ct-table th, .ct-table td { border:1px solid #dde3ea; padding:6px 8px; vertical-align:middle; }
+.ct-table thead th { background:#f1f5f9; font-weight:800; text-align:center; position:sticky; top:0; z-index:1; }
+.ct-table td.n { text-align:center; width:36px; color:#64748b; }
+.ct-table td.nm { font-weight:700; min-width:170px; }
+.ct-table textarea { width:100%; min-width:220px; resize:vertical; font-size:.88rem; }
+.lv { display:inline-block; border-radius:10px; padding:1px 8px; font-size:.78rem; font-weight:700; }
+.lv-top { background:#dcfce7; color:#166534; } .lv-vgood { background:#e0f2fe; color:#075985; }
+.lv-good { background:#fef9c3; color:#854d0e; } .lv-mid { background:#ffedd5; color:#9a3412; }
+.lv-weak { background:#fee2e2; color:#991b1b; } .lv- { background:#f1f5f9; color:#64748b; }
+.marks-mini { font-size:.75rem; color:#475569; margin-top:3px; line-height:1.6; }
+.alt { font-size:.75rem; padding:0 6px; }
+</style>
+
+<div class="ct-tabs">
+    <a class="btn btn-sm {% if semester == 1 %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'certificates_class' school_class.id 1 %}">الفصل الأول</a>
+    <a class="btn btn-sm {% if semester == 2 %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'certificates_class' school_class.id 2 %}">نهاية العام</a>
+    <a class="btn btn-sm btn-success" href="{% url 'certificates_print' school_class.id semester %}" target="_blank"><i class="bi bi-printer"></i> طباعة شهادات الصف</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'results_sheet' school_class.id %}"><i class="bi bi-table"></i> الجدول المدرسي</a>
+    {% if is_admin %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'certificates_hub' %}">كل الصفوف والإعدادات</a>{% endif %}
+    <span class="text-muted small">{{ head.grade }} — الشعبة {{ head.section }} — <bdi dir="ltr">{{ year }}</bdi></span>
+</div>
+
+<div class="alert alert-light border small mb-3">
+    <div>• العلامات والنتيجة والحضور واحترام النظام تُؤخذ من <strong>الجدول المدرسي</strong> للصف (وهو من علامات الإيسكول)، فأي تعديل هناك يظهر في الشهادة تلقائياً.</div>
+    <div>• <strong>اقتراح العبارات</strong> يكتب عبارة لمربي الصف وأخرى للمدير حسب مستوى الطالب في علامات الشهادة{% if semester == 1 %} وغيابه في الفصل الأول{% endif %}، ويمكن تعديل أي عبارة أو اختيار غيرها من القائمة.</div>
+    {% if not is_admin %}<div>• ملحوظات المدير يكتبها المدير، وتظهر لك هنا للاطلاع.</div>{% endif %}
+    {% if missing %}<div class="text-danger">• {{ missing }} خانة علامة فارغة في شهادات هذا الصف (علامات لم تكتمل بعد في الجدول المدرسي).</div>{% endif %}
+</div>
+
+<form method="post" class="d-flex gap-2 flex-wrap mb-2">{% csrf_token %}
+    <button name="action" value="suggest_empty" class="btn btn-sm btn-outline-success"><i class="bi bi-magic"></i> اقتراح العبارات للخانات الفارغة</button>
+    <button name="action" value="suggest_all" class="btn btn-sm btn-outline-warning" onclick="return confirm('سيستبدل كل العبارات الحالية بعبارات مقترحة. متابعة؟')"><i class="bi bi-arrow-repeat"></i> إعادة الاقتراح للجميع</button>
+</form>
+
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="save">
+<div class="table-responsive">
+<table class="ct-table">
+    <thead><tr>
+        <th>#</th><th>الطالب ومستواه</th>
+        <th>ملحوظات مربي الصف{% if semester == 1 %} (الدوام والسلوك){% endif %}</th>
+        <th>ملحوظات مدير المدرسة</th>
+        {% if semester == 2 %}<th>النظافة والترتيب</th>{% endif %}
+        <th>طباعة</th>
+    </tr></thead>
+    <tbody>
+    {% for c in certs %}
+    <tr>
+        <td class="n">{{ forloop.counter }}</td>
+        <td class="nm">{{ c.name }}
+            <div><span class="lv lv-{{ c.level }}">{{ c.level_name }}{% if c.average != None %} · {{ c.average }}{% endif %}</span>
+            {% if semester == 1 %}<span class="text-muted small">غياب {{ c.absent }}</span>{% endif %}</div>
+            <div class="marks-mini">{% for l in c.lines %}{{ l.subject }}: {% if semester == 1 and head.upper %}{{ l.mark|default:"—" }}{% else %}{{ l.grade|default:"—" }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+        </td>
+        <td>
+            <textarea name="guardian_{{ c.student }}" rows="2" maxlength="160" class="form-control form-control-sm">{{ c.guardian_note }}</textarea>
+            {% if c.options_guardian %}<select class="form-select form-select-sm mt-1 alt-pick" data-target="guardian_{{ c.student }}" aria-label="عبارة أخرى للمربي">
+                <option value="">— اختر عبارة أخرى —</option>{% for o in c.options_guardian %}<option>{{ o }}</option>{% endfor %}</select>{% endif %}
+        </td>
+        <td>
+            {% if is_admin %}
+            <textarea name="principal_{{ c.student }}" rows="2" maxlength="160" class="form-control form-control-sm">{{ c.principal_note }}</textarea>
+            {% if c.options_principal %}<select class="form-select form-select-sm mt-1 alt-pick" data-target="principal_{{ c.student }}" aria-label="عبارة أخرى للمدير">
+                <option value="">— اختر عبارة أخرى —</option>{% for o in c.options_principal %}<option>{{ o }}</option>{% endfor %}</select>{% endif %}
+            {% else %}<span class="small">{{ c.principal_note|default:"—" }}</span>{% endif %}
+        </td>
+        {% if semester == 2 %}<td><input name="clean_{{ c.student }}" value="{{ c.clean }}" maxlength="30" class="form-control form-control-sm" style="min-width:90px"></td>{% endif %}
+        <td class="text-center"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'certificates_print' school_class.id semester %}?student={{ c.student }}" title="طباعة شهادة هذا الطالب"><i class="bi bi-printer"></i></a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="text-center text-muted">لا يوجد طلاب في الجدول المدرسي لهذا الصف.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<div class="mt-3"><button class="btn btn-success"><i class="bi bi-save"></i> حفظ الملحوظات</button></div>
+</form>
+<script>
+document.querySelectorAll('select.alt-pick').forEach(function (s) {
+    s.addEventListener('change', function () {
+        if (!s.value) return;
+        var t = document.querySelector('[name="' + s.dataset.target + '"]');
+        if (t) t.value = s.value;
+        s.value = '';
+    });
+});
+</script>
+{% endblock %}

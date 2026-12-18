@@ -1,0 +1,58 @@
+{% extends 'school/base.html' %}
+{% block title %}شهادات الطلاب{% endblock %}
+{% block page_heading %}شهادات الطلاب المدرسية{% endblock %}
+{% block content %}
+<div class="row g-4">
+<div class="col-lg-8">
+    <div class="card"><div class="card-header fw-bold"><i class="bi bi-award"></i> الصفوف — <bdi dir="ltr">{{ year }}</bdi></div>
+    <div class="card-body p-0">
+    <table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>الصف</th><th>الشكل</th><th class="text-center">الفصل الأول</th><th class="text-center">نهاية العام</th></tr></thead>
+        <tbody>
+        {% for it in items %}
+        <tr>
+            <td class="fw-bold">{{ it.class.name }} <span class="text-muted small">({{ it.students }} طالباً)</span></td>
+            <td class="small text-muted">{% if it.stage == 'early' %}1-2: تقديرات، 6 مباحث{% elif it.stage == 'middle' %}3-4: تقديرات، 7 مباحث{% else %}5 فأعلى: علامات، 9 مباحث{% endif %}</td>
+            {% for sem, n in it.notes.items %}
+            <td class="text-center">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'certificates_class' it.class.id sem %}">الملحوظات</a>
+                <a class="btn btn-sm btn-outline-success" target="_blank" href="{% url 'certificates_print' it.class.id sem %}"><i class="bi bi-printer"></i></a>
+                <div class="small text-muted">ملحوظات المربي: {{ n }}/{{ it.students }}</div>
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div></div>
+</div>
+<div class="col-lg-4">
+    <div class="card"><div class="card-header fw-bold"><i class="bi bi-gear"></i> إعدادات الشهادات (لكل الصفوف)</div>
+    <div class="card-body">
+    <form method="post">{% csrf_token %}
+        <h6 class="fw-bold">شهادة الفصل الأول</h6>
+        <label class="form-label small">عدد أيام الدوام الرسمي الكامل في الفصل الأول</label>
+        <input name="sem1_days" class="form-control form-control-sm mb-2" value="{{ settings.sem1_days }}" inputmode="numeric">
+        <label class="form-label small">آخر يوم في الفصل الأول (يُحسب الغياب حتى هذا اليوم)</label>
+        <input type="date" name="sem1_end" class="form-control form-control-sm mb-2" value="{{ settings.sem1_end }}">
+        <label class="form-label small">تاريخ إصدار شهادات الفصل الأول (فارغ = يوم الطباعة)</label>
+        <input type="date" name="issue_1" class="form-control form-control-sm mb-3" value="{{ settings.issue_1 }}">
+        <h6 class="fw-bold">شهادة نهاية العام</h6>
+        <div class="small text-muted mb-1">أيام الدوام الرسمي والحضور والنتيجة من الجدول المدرسي.</div>
+        <label class="form-label small">تاريخ إصدار الشهادات (فارغ = يوم الطباعة)</label>
+        <input type="date" name="issue_2" class="form-control form-control-sm mb-2" value="{{ settings.issue_2 }}">
+        <label class="form-label small">بداية العام القادم: اليوم والتاريخ</label>
+        <div class="d-flex gap-1 mb-3" dir="rtl">
+            <input name="next_day" class="form-control form-control-sm" placeholder="اليوم" value="{{ settings.next_day }}" style="width:34%">
+            <input name="next_d" class="form-control form-control-sm" placeholder="يوم" value="{{ settings.next_d }}" inputmode="numeric">
+            <input name="next_m" class="form-control form-control-sm" placeholder="شهر" value="{{ settings.next_m }}" inputmode="numeric">
+            <input name="next_y" class="form-control form-control-sm" placeholder="سنة" value="{{ settings.next_y }}" inputmode="numeric">
+        </div>
+        <button class="btn btn-success btn-sm w-100"><i class="bi bi-save"></i> حفظ لكل الصفوف</button>
+    </form>
+    <hr>
+    <div class="small text-muted">سلّم التقديرات المطبوع: {{ scale }}</div>
+    </div></div>
+</div>
+</div>
+{% endblock %}
