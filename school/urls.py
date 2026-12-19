@@ -72,6 +72,7 @@ urlpatterns = [
     path('curriculum-assistant/pages/<int:page_id>/', curriculum_assistant_views.curriculum_source_page, name='curriculum_source_page'),
     path('curriculum-assistant/manage/', curriculum_assistant_views.curriculum_assistant_manage, name='curriculum_assistant_manage'),
     path('curriculum-assistant/admin/', curriculum_assistant_views.curriculum_assistant_admin, name='curriculum_assistant_admin'),
+    path('curriculum-assistant/admin/lessons/<int:lesson_id>/content/publish/', curriculum_assistant_views.curriculum_content_publish, name='curriculum_content_publish'),
     path('curriculum-assistant/admin/lessons/<int:lesson_id>/', curriculum_assistant_views.curriculum_lesson_admin, name='curriculum_lesson_admin'),
     path('curriculum-assistant/lessons/', curriculum_lessons_views.curriculum_lessons_hub, name='curriculum_lessons_hub'),
     path('curriculum-assistant/lessons/<int:lesson_id>/', curriculum_lessons_views.curriculum_lesson_student, name='curriculum_lesson_student'),

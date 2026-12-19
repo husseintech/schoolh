@@ -28,12 +28,13 @@
     <section class="cl-card cl-unit-card" style="margin-bottom:14px">
         <h2>{{ unit.title }}</h2>
         <div class="cl-table-wrap"><table class="cl-table">
-            <thead><tr><th>الدرس</th><th>الصفحات</th><th>فيديو</th><th>أوراق العمل</th><th>للتصحيح</th><th></th></tr></thead>
+            <thead><tr><th>الدرس</th><th>الصفحات</th><th>الشرح والتدريب</th><th>فيديو</th><th>أوراق العمل</th><th>للتصحيح</th><th></th></tr></thead>
             <tbody>
             {% for lesson in unit.lessons %}
             <tr>
                 <td><strong>{{ lesson.title }}</strong></td>
                 <td>{% if lesson.start_printed_page %}{{ lesson.start_printed_page }}{% if lesson.end_printed_page and lesson.end_printed_page != lesson.start_printed_page %}–{{ lesson.end_printed_page }}{% endif %}{% else %}—{% endif %}</td>
+                <td>{% if lesson.has_content %}<span class="cl-badge {% if lesson.content_published %}cl-badge--ok{% else %}cl-badge--warn{% endif %}">{% if lesson.content_published %}منشور{% else %}بانتظار الاعتماد{% endif %}</span>{% else %}<span class="cl-badge cl-badge--muted">لم يُعدّ</span>{% endif %}</td>
                 <td><span class="cl-badge {% if lesson.video_total %}cl-badge--ok{% else %}cl-badge--muted{% endif %}">{{ lesson.video_total }}</span></td>
                 <td><span class="cl-badge {% if lesson.sheet_total %}cl-badge--ok{% else %}cl-badge--muted{% endif %}">{{ lesson.sheet_total }}</span></td>
                 <td>{% if lesson.waiting_total %}<span class="cl-badge cl-badge--warn">{{ lesson.waiting_total }}</span>{% else %}—{% endif %}</td>
