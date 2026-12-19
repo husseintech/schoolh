@@ -1,0 +1,87 @@
+{% extends 'school/base.html' %}
+{% block title %}أوراق عمل المنهاج{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_lessons.css?v=20261219a">{% endblock %}
+{% block content %}
+<div class="cl-shell">
+    <section class="cl-hero">
+        <div>
+            <span class="cl-kicker"><i class="bi bi-pencil-square"></i> للمعلم</span>
+            <h1>أوراق العمل والتسليمات</h1>
+            <p>ارفع ورقة العمل واختر الدرس والشعبة، فتظهر في صفحة الدرس عند طلابك. ثم استلم حلولهم وصحّحها من هنا.</p>
+        </div>
+        <a class="cl-btn cl-btn--quiet" style="background:#fff" href="{% url 'curriculum_assistant_manage' %}"><i class="bi bi-stars"></i> إدارة مساعد المنهاج</a>
+    </section>
+
+    <div class="cl-layout">
+        <main class="cl-main">
+            <section class="cl-card">
+                <h2>أوراقي</h2>
+                {% if worksheets %}
+                <div style="display:flex;flex-direction:column;gap:12px">
+                {% for sheet in worksheets %}
+                <article class="cl-sheet">
+                    <header>
+                        <div><h3>{{ sheet.title }}</h3><small style="color:#52667a">{{ sheet.lesson.source.subject_name }} — {{ sheet.lesson.title }} — {{ sheet.student_class.name }}{% if sheet.due_date %} — آخر موعد {{ sheet.due_date|date:"j F" }}{% endif %}</small></div>
+                        <span class="cl-badge {% if sheet.is_published %}cl-badge--ok{% else %}cl-badge--muted{% endif %}">{% if sheet.is_published %}منشورة{% else %}مسودة{% endif %}</span>
+                    </header>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <span class="cl-badge cl-badge--info">سلّم {{ sheet.submitted }} من {{ sheet.class_size }}</span>
+                        {% if sheet.waiting %}<span class="cl-badge cl-badge--warn">{{ sheet.waiting }} بانتظار التصحيح</span>{% endif %}
+                    </div>
+                    <div class="cl-actions">
+                        <a class="cl-btn cl-btn--solid" href="{% url 'curriculum_worksheet_detail' sheet.pk %}"><i class="bi bi-list-check"></i> التسليمات والتصحيح</a>
+                        <a class="cl-btn cl-btn--quiet" href="{% url 'curriculum_worksheet_file' sheet.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark"></i> فتح الورقة</a>
+                        {% if can_add %}
+                        <form method="post">{% csrf_token %}<input type="hidden" name="worksheet_id" value="{{ sheet.pk }}"><input type="hidden" name="action" value="{% if sheet.is_published %}unpublish{% else %}publish{% endif %}"><button class="cl-btn" type="submit">{% if sheet.is_published %}إخفاء عن الطلاب{% else %}نشر للطلاب{% endif %}</button></form>
+                        {% endif %}
+                        {% if can_delete %}
+                        <form method="post" data-confirm="سيُحذف «{{ sheet.title }}» مع {{ sheet.submitted }} تسليم. هل أنت متأكد؟">{% csrf_token %}<input type="hidden" name="worksheet_id" value="{{ sheet.pk }}"><input type="hidden" name="action" value="delete"><button class="cl-btn cl-btn--danger" type="submit" aria-label="حذف {{ sheet.title }}"><i class="bi bi-trash3"></i></button></form>
+                        {% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+                </div>
+                {% else %}
+                <div class="cl-empty"><i class="bi bi-inbox"></i> لم ترفع أوراق عمل بعد. استخدم النموذج لرفع أول ورقة.</div>
+                {% endif %}
+            </section>
+        </main>
+
+        <aside class="cl-side cl-card" style="max-width:420px">
+            <h2>ورقة عمل جديدة</h2>
+            {% if not can_add %}
+            <div class="cl-empty">ليس لديك صلاحية رفع أوراق العمل.</div>
+            {% elif not classes or not lessons %}
+            <div class="cl-empty">لا توجد شعب أو دروس مرتبطة بحسابك. تواصل مع الإدارة لتعيين صفك ومادتك.</div>
+            {% else %}
+            <form class="cl-form" style="border:0;padding:0" method="post" enctype="multipart/form-data">
+                {% csrf_token %}<input type="hidden" name="action" value="create">
+                <label for="wsTitle">عنوان الورقة</label>
+                <input id="wsTitle" class="form-control" name="title" maxlength="160" placeholder="مثال: ورقة عمل ٢" required>
+                <label for="wsLesson">الدرس</label>
+                <select id="wsLesson" class="form-select" name="lesson_id" required>
+                    <option value="">اختر الدرس</option>
+                    {% regroup lessons by source as groups %}
+                    {% for group in groups %}<optgroup label="{{ group.grouper.subject_name }} — الفصل {{ group.grouper.term }}">{% for lesson in group.list %}<option value="{{ lesson.pk }}">{{ lesson.title }}</option>{% endfor %}</optgroup>{% endfor %}
+                </select>
+                <label for="wsClass">الشعبة</label>
+                <select id="wsClass" class="form-select" name="class_id" required>
+                    {% for row in classes %}<option value="{{ row.pk }}">{{ row.name }}</option>{% endfor %}
+                </select>
+                <label for="wsDue">آخر موعد للتسليم (اختياري)</label>
+                <input id="wsDue" class="form-control" type="date" name="due_date">
+                <label for="wsMax">الدرجة العظمى</label>
+                <input id="wsMax" class="form-control cl-score-input" type="number" name="max_score" min="1" max="100" value="10">
+                <label for="wsInstr">تعليمات للطلاب (اختياري)</label>
+                <textarea id="wsInstr" class="form-control" name="instructions" rows="2" maxlength="2000"></textarea>
+                <label for="wsFile">ملف الورقة (PDF أو صورة حتى 4 ميغابايت)</label>
+                <div><input id="wsFile" class="form-control" type="file" name="file" accept="image/*,application/pdf,.pdf" data-shrink required><small data-file-name style="color:#52667a"></small></div>
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="wsPublish" name="publish" checked><label class="form-check-label" for="wsPublish">انشرها للطلاب الآن</label></div>
+                <button class="cl-btn cl-btn--solid" type="submit"><i class="bi bi-cloud-arrow-up"></i> رفع الورقة</button>
+            </form>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="/static/school/js/curriculum_lessons.js?v=20261219a"></script>{% endblock %}

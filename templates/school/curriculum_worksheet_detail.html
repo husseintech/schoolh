@@ -1,0 +1,66 @@
+{% extends 'school/base.html' %}
+{% block title %}تسليمات {{ worksheet.title }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_lessons.css?v=20261219a">{% endblock %}
+{% block content %}
+<div class="cl-shell">
+    <nav class="cl-crumbs"><a href="{% url 'curriculum_worksheets_manage' %}">أوراق العمل</a><span>›</span><span>{{ worksheet.lesson.source.subject_name }}</span><span>›</span><span>{{ worksheet.lesson.title }}</span></nav>
+    <section class="cl-hero">
+        <div>
+            <span class="cl-kicker">{{ worksheet.student_class.name }}{% if worksheet.due_date %} — آخر موعد {{ worksheet.due_date|date:"j F" }}{% endif %}</span>
+            <h1>{{ worksheet.title }}</h1>
+            <p>{{ worksheet.is_published|yesno:"منشورة للطلاب,مسودة غير ظاهرة للطلاب" }} — الدرجة العظمى {{ worksheet.max_score }}</p>
+        </div>
+        <a class="cl-btn cl-btn--quiet" style="background:#fff" href="{% url 'curriculum_worksheet_file' worksheet.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark"></i> فتح الورقة</a>
+    </section>
+
+    <div class="cl-stats" style="margin-bottom:16px">
+        <div class="cl-stat"><strong>{{ total }}</strong><span>طلاب الشعبة</span></div>
+        <div class="cl-stat"><strong>{{ counts.waiting|add:counts.graded }}</strong><span>سلّموا</span></div>
+        <div class="cl-stat cl-stat--warn"><strong>{{ counts.waiting }}</strong><span>بانتظار التصحيح</span></div>
+        <div class="cl-stat"><strong>{{ counts.missing }}</strong><span>لم يسلّموا</span></div>
+    </div>
+
+    <div class="cl-filter">
+        <a href="?" class="{% if not filter %}is-active{% endif %}">الكل</a>
+        <a href="?filter=waiting" class="{% if filter == 'waiting' %}is-active{% endif %}">بانتظار التصحيح</a>
+        <a href="?filter=missing" class="{% if filter == 'missing' %}is-active{% endif %}">لم يسلّم</a>
+        <a href="?filter=graded" class="{% if filter == 'graded' %}is-active{% endif %}">مُصحَّح</a>
+    </div>
+
+    <section class="cl-card">
+        <div class="cl-table-wrap">
+        <table class="cl-table">
+            <thead><tr><th>الطالب</th><th>الحالة</th><th>الحل</th><th>الدرجة والملاحظة</th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+            <tr>
+                <td><strong>{{ row.student.full_name }}</strong>{% if row.submission.student_note %}<br><small style="color:#52667a">ملاحظة الطالب: {{ row.submission.student_note }}</small>{% endif %}</td>
+                <td>
+                    {% if row.state == 'missing' %}<span class="cl-badge cl-badge--bad">لم يسلّم</span>
+                    {% elif row.state == 'waiting' %}<span class="cl-badge cl-badge--warn">بانتظار التصحيح</span>
+                    {% else %}<span class="cl-badge cl-badge--ok">مُصحَّح</span>{% endif %}
+                    {% if row.late %}<br><small style="color:#991b1b">سُلّم بعد الموعد</small>{% endif %}
+                    {% if row.submission %}<br><small style="color:#52667a">{{ row.submission.submitted_at|date:"j/n H:i" }}</small>{% endif %}
+                </td>
+                <td>{% if row.submission %}<a class="cl-btn cl-btn--quiet" href="{% url 'curriculum_submission_file' row.submission.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-image"></i> فتح الحل</a>{% else %}—{% endif %}</td>
+                <td>
+                    {% if row.submission %}
+                    <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">{% csrf_token %}
+                        <input type="hidden" name="submission_id" value="{{ row.submission.pk }}"><input type="hidden" name="filter" value="{{ filter }}">
+                        <input class="form-control cl-score-input" type="number" name="score" min="0" max="{{ worksheet.max_score }}" value="{{ row.submission.score|default_if_none:'' }}" aria-label="درجة {{ row.student.full_name }}" required>
+                        <span>/ {{ worksheet.max_score }}</span>
+                        <input class="form-control" style="max-width:240px" name="teacher_comment" maxlength="1000" value="{{ row.submission.teacher_comment }}" placeholder="ملاحظة للطالب" aria-label="ملاحظة لـ {{ row.student.full_name }}">
+                        <button class="cl-btn cl-btn--solid" type="submit">حفظ</button>
+                    </form>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4"><div class="cl-empty">لا يوجد طلاب في هذا العرض.</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

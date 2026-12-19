@@ -1,0 +1,119 @@
+{% extends 'school/base.html' %}
+{% block title %}{{ lesson.title }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_lessons.css?v=20261219a">{% endblock %}
+{% block content %}
+<div class="cl-shell">
+    <nav class="cl-crumbs">
+        {% if is_preview %}<a href="{% url 'curriculum_assistant_admin' %}?lesson={{ lesson.pk }}">إدارة الدرس</a>{% else %}<a href="{% url 'curriculum_lessons_hub' %}">دروسي</a>{% endif %}
+        <span>›</span><span>{{ source.subject_name }}</span><span>›</span><span>{{ lesson.unit_title|default:"دروس المادة" }}</span>
+    </nav>
+    {% if is_preview %}<div class="cl-empty" style="margin-bottom:12px"><i class="bi bi-eye"></i> أنت تعاين الدرس كما يراه الطالب. لا يمكنك التسليم من هذه المعاينة.</div>{% endif %}
+    <section class="cl-hero">
+        <div>
+            <span class="cl-kicker">{{ lesson.unit_title|default:"دروس المادة" }}</span>
+            <h1>{{ lesson.title }}</h1>
+            <div class="cl-chips">
+                {% if lesson.start_printed_page %}<span class="cl-chip"><i class="bi bi-book"></i> صفحات {{ lesson.start_printed_page }}{% if lesson.end_printed_page and lesson.end_printed_page != lesson.start_printed_page %}–{{ lesson.end_printed_page }}{% endif %} في الكتاب</span>{% endif %}
+                {% if videos %}<span class="cl-chip"><i class="bi bi-play-circle-fill"></i> {{ videos.count }} فيديو</span>{% endif %}
+                <span class="cl-chip"><i class="bi bi-pencil-square"></i> {{ sheets|length }} ورقة عمل</span>
+            </div>
+        </div>
+    </section>
+
+    <div class="cl-layout">
+        <main class="cl-main">
+            <div class="cl-tabs" role="tablist">
+                <a class="cl-tab {% if tab == 'explain' %}is-active{% endif %}" href="?tab=explain" role="tab" aria-selected="{% if tab == 'explain' %}true{% else %}false{% endif %}"><i class="bi bi-book"></i> الشرح</a>
+                <a class="cl-tab {% if tab == 'video' %}is-active{% endif %}" href="?tab=video" role="tab" aria-selected="{% if tab == 'video' %}true{% else %}false{% endif %}"><i class="bi bi-play-circle"></i> الفيديو</a>
+                <a class="cl-tab {% if tab == 'sheets' %}is-active{% endif %}" href="?tab=sheets" role="tab" aria-selected="{% if tab == 'sheets' %}true{% else %}false{% endif %}"><i class="bi bi-pencil-square"></i> أوراق العمل{% if open_sheets %} <span class="cl-count">{{ open_sheets }}</span>{% endif %}</a>
+                {% if assistant_enabled and not is_preview %}<a class="cl-tab {% if tab == 'ask' %}is-active{% endif %}" href="?tab=ask" role="tab" aria-selected="{% if tab == 'ask' %}true{% else %}false{% endif %}"><i class="bi bi-stars"></i> اسأل المساعد</a>{% endif %}
+            </div>
+
+            {% if tab == 'explain' %}
+            <section class="cl-card">
+                <h2>صفحات الدرس في كتابك</h2>
+                {% if pages %}
+                <ul class="cl-list">
+                    {% for page in pages %}
+                    <li><a class="cl-row" href="{% url 'curriculum_source_page' page.pk %}"><strong>{% if page.printed_page_number %}صفحة {{ page.printed_page_number }}{% else %}صفحة PDF {{ page.pdf_page_number }}{% endif %}</strong><span class="cl-badge cl-badge--muted">عرض النص</span></a></li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="cl-empty">لم تُربط صفحات هذا الدرس بعد.</div>
+                {% endif %}
+            </section>
+            {% elif tab == 'video' %}
+            <section class="cl-card">
+                <h2>شرح بالفيديو</h2>
+                {% if videos %}
+                {% for item in videos.items %}
+                <div style="margin-bottom:18px">
+                    <h3 style="font-size:1.05rem;font-weight:800">{{ item.title }}</h3>
+                    <div style="position:relative;aspect-ratio:16/9;max-width:820px;border-radius:14px;overflow:hidden;background:#0f172a">
+                        <iframe src="{{ item.embed_url }}" title="{{ item.title }}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="cl-empty"><i class="bi bi-camera-video-off"></i> لم تُضف إدارة المدرسة فيديو لهذا الدرس بعد.</div>
+                {% endif %}
+            </section>
+            {% elif tab == 'sheets' %}
+            <section class="cl-card">
+                <h2>أوراق العمل</h2>
+                {% if sheets %}
+                <div style="display:flex;flex-direction:column;gap:14px">
+                {% for row in sheets %}
+                <article class="cl-sheet">
+                    <header>
+                        <div><h3>{{ row.sheet.title }}</h3><small style="color:#52667a">{% if is_preview %}الشعبة: {{ row.sheet.student_class.name }}{% endif %}{% if row.sheet.due_date %} آخر موعد للتسليم: {{ row.sheet.due_date|date:"l j F" }}{% endif %}</small></div>
+                        {% if not is_preview %}<span class="cl-badge cl-badge--{{ row.tone }}">{{ row.status_label }}</span>{% endif %}
+                    </header>
+                    {% if row.sheet.instructions %}<p style="margin:0;line-height:1.9">{{ row.sheet.instructions|linebreaksbr }}</p>{% endif %}
+                    <div class="cl-actions"><a class="cl-btn" href="{% url 'curriculum_worksheet_file' row.sheet.pk %}" target="_blank" rel="noopener"><i class="bi bi-download"></i> فتح الورقة</a>
+                        {% if row.submission %}<a class="cl-btn cl-btn--quiet" href="{% url 'curriculum_submission_file' row.submission.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-check"></i> حلّي المُسلَّم</a>{% endif %}</div>
+                    {% if row.submission and row.submission.score is not None %}
+                    <div class="cl-grade"><b>{{ row.submission.score }} من {{ row.sheet.max_score }}</b>{% if row.submission.teacher_comment %}<br>ملاحظة المعلم: {{ row.submission.teacher_comment }}{% endif %}</div>
+                    {% endif %}
+                    {% if row.can_submit and not is_preview %}
+                    <form class="cl-form" method="post" action="{% url 'curriculum_worksheet_submit' row.sheet.pk %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <label for="sol{{ row.sheet.pk }}">{% if row.submission %}استبدل حلّك (قبل أن يصححه المعلم){% else %}ارفع حلّك{% endif %}</label>
+                        <div><input id="sol{{ row.sheet.pk }}" class="form-control" type="file" name="solution" accept="image/*,application/pdf,.pdf" data-shrink required><small data-file-name style="color:#52667a"></small></div>
+                        <small style="color:#52667a">التقط صورة واضحة لحلّك بالجوال أو ارفع ملف PDF (حتى 4 ميغابايت).</small>
+                        <label for="note{{ row.sheet.pk }}">ملاحظة للمعلم (اختياري)</label>
+                        <textarea id="note{{ row.sheet.pk }}" class="form-control" name="student_note" rows="2" maxlength="{{ max_note_length }}"></textarea>
+                        <div><button class="cl-btn cl-btn--solid" type="submit"><i class="bi bi-send"></i> إرسال إلى المعلم</button></div>
+                    </form>
+                    {% endif %}
+                </article>
+                {% endfor %}
+                </div>
+                {% else %}
+                <div class="cl-empty"><i class="bi bi-inbox"></i> لا توجد أوراق عمل لهذا الدرس الآن.</div>
+                {% endif %}
+            </section>
+            {% elif tab == 'ask' %}
+            <section class="cl-card">
+                <h2>اسأل مساعد المنهاج</h2>
+                <p>يجيبك من كتاب هذا الدرس فقط، فلا يخمّن.</p>
+                <a class="cl-btn cl-btn--solid" href="{% url 'curriculum_assistant' %}?source={{ source.pk }}&lesson={{ lesson.pk }}"><i class="bi bi-stars"></i> افتح المساعد على هذا الدرس</a>
+            </section>
+            {% endif %}
+
+            <div class="cl-pager">
+                {% if previous_lesson %}<a class="cl-btn cl-btn--quiet" href="{% url 'curriculum_lesson_student' previous_lesson.pk %}"><i class="bi bi-chevron-right"></i> {{ previous_lesson.title|truncatechars:34 }}</a>{% else %}<span></span>{% endif %}
+                {% if next_lesson %}<a class="cl-btn cl-btn--quiet" href="{% url 'curriculum_lesson_student' next_lesson.pk %}">{{ next_lesson.title|truncatechars:34 }} <i class="bi bi-chevron-left"></i></a>{% endif %}
+            </div>
+        </main>
+
+        <aside class="cl-side cl-card">
+            <h2>{{ lesson.unit_title|default:"دروس المادة" }}</h2>
+            <nav class="cl-nav-list">
+                {% for item in siblings %}<a href="{% url 'curriculum_lesson_student' item.pk %}" class="{% if item.pk == lesson.pk %}is-current{% endif %}">{{ item.title }}</a>{% endfor %}
+            </nav>
+        </aside>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="/static/school/js/curriculum_lessons.js?v=20261219a"></script>{% endblock %}

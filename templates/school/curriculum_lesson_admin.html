@@ -1,0 +1,56 @@
+{% extends 'school/base.html' %}
+{% block title %}إدارة درس {{ lesson.title }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_lessons.css?v=20261219a">{% endblock %}
+{% block content %}
+<div class="cl-shell">
+    <nav class="cl-crumbs"><a href="{% url 'curriculum_assistant_admin' %}">مصادر المنهاج</a><span>›</span><span>{{ source.subject_name }}</span><span>›</span><span>{{ lesson.unit_title|default:"دروس المادة" }}</span></nav>
+    <section class="cl-hero">
+        <div>
+            <span class="cl-kicker">إدارة الدرس</span>
+            <h1>{{ lesson.title }}</h1>
+            <div class="cl-chips">
+                <span class="cl-chip"><i class="bi bi-file-earmark-text"></i> {{ page_count }} صفحة في الكتاب</span>
+                {% if review_count %}<span class="cl-chip"><i class="bi bi-eye"></i> {{ review_count }} تحتاج مراجعة</span>{% endif %}
+            </div>
+        </div>
+        <a class="cl-btn cl-btn--quiet" style="background:#fff" href="{% url 'curriculum_lesson_student' lesson.pk %}"><i class="bi bi-eye"></i> معاينة كما يراه الطالب</a>
+    </section>
+
+    <div class="cl-layout">
+        <main class="cl-main">
+            <section class="cl-card">
+                <h2><i class="bi bi-play-circle"></i> الفيديوهات ({{ videos|length }})</h2>
+                {% if videos %}
+                <ul class="cl-list">
+                    {% for video in videos %}
+                    <li class="cl-row"><a href="https://www.youtube.com/watch?v={{ video.youtube_video_id }}" target="_blank" rel="noopener"><i class="bi bi-play-circle-fill"></i> {{ video.title }}</a>
+                        <form method="post" action="{% url 'curriculum_assistant_admin' %}" data-confirm="حذف الفيديو «{{ video.title }}» من الدرس؟">{% csrf_token %}<input type="hidden" name="action" value="delete_video"><input type="hidden" name="video_id" value="{{ video.pk }}"><input type="hidden" name="next" value="{% url 'curriculum_lesson_admin' lesson.pk %}"><button class="cl-btn cl-btn--danger" type="submit" aria-label="حذف {{ video.title }}"><i class="bi bi-trash3"></i></button></form>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}<div class="cl-empty">لم يُضف فيديو لهذا الدرس بعد.</div>{% endif %}
+                <form class="cl-form" method="post" action="{% url 'curriculum_assistant_admin' %}" style="margin-top:12px">
+                    {% csrf_token %}<input type="hidden" name="action" value="add_video"><input type="hidden" name="lesson_id" value="{{ lesson.pk }}"><input type="hidden" name="next" value="{% url 'curriculum_lesson_admin' lesson.pk %}">
+                    <label for="vt">عنوان الفيديو للطالب</label><input id="vt" class="form-control" name="video_title" maxlength="240" required>
+                    <label for="vu">رابط YouTube</label><input id="vu" class="form-control" type="url" name="video_url" maxlength="800" placeholder="https://www.youtube.com/watch?v=..." required>
+                    <div><button class="cl-btn cl-btn--solid" type="submit"><i class="bi bi-plus-circle"></i> اعتماد الفيديو</button></div>
+                </form>
+            </section>
+
+            <section class="cl-card" style="margin-top:14px">
+                <h2><i class="bi bi-pencil-square"></i> أوراق العمل ({{ worksheets|length }})</h2>
+                {% if worksheets %}
+                <ul class="cl-list">
+                    {% for sheet in worksheets %}
+                    <li><a class="cl-row" href="{% url 'curriculum_worksheet_detail' sheet.pk %}"><span><strong>{{ sheet.title }}</strong><br><small>{{ sheet.student_class.name }} — {{ sheet.is_published|yesno:"منشورة,مسودة" }}</small></span>
+                        <span><span class="cl-badge cl-badge--info">{{ sheet.submitted }} تسليم</span>{% if sheet.waiting %} <span class="cl-badge cl-badge--warn">{{ sheet.waiting }} للتصحيح</span>{% endif %}</span></a></li>
+                    {% endfor %}
+                </ul>
+                {% else %}<div class="cl-empty">لا توجد أوراق عمل لهذا الدرس. يرفعها معلم المادة من صفحة «أوراق عمل المنهاج».</div>{% endif %}
+                <div class="cl-actions" style="margin-top:10px"><a class="cl-btn" href="{% url 'curriculum_worksheets_manage' %}"><i class="bi bi-cloud-arrow-up"></i> رفع ورقة عمل</a></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="/static/school/js/curriculum_lessons.js?v=20261219a"></script>{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'school/base.html' %}
+{% block title %}دروسي وأوراق العمل{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_lessons.css?v=20261219a">{% endblock %}
+{% block content %}
+<div class="cl-shell">
+    <section class="cl-hero">
+        <div>
+            <span class="cl-kicker"><i class="bi bi-journal-bookmark-fill"></i> دروس الصف الرابع</span>
+            <h1>دروسي</h1>
+            <p>اختر المادة ثم الدرس، فتجد فيه الشرح والفيديو وأوراق العمل التي يرسلها لك معلمك.</p>
+        </div>
+        {% if assistant_enabled and supported %}<a class="cl-btn cl-btn--quiet" style="background:#fff" href="{% url 'curriculum_assistant' %}"><i class="bi bi-stars"></i> اسأل مساعد المنهاج</a>{% endif %}
+    </section>
+
+    {% if not supported %}
+    <div class="cl-empty"><i class="bi bi-hourglass-split"></i> دروس المنهاج متاحة حالياً لطلاب الصف الرابع، وسنضيف بقية الصفوف قريباً.</div>
+    {% elif not sources %}
+    <div class="cl-empty"><i class="bi bi-journal-arrow-up"></i> يجري تجهيز كتب الصف الرابع، وستظهر هنا بعد نشرها.</div>
+    {% else %}
+
+    {% if todo %}
+    <section class="cl-card" style="margin-bottom:16px;border-color:#fde68a;background:#fffbeb">
+        <h2><i class="bi bi-pencil-square"></i> مطلوب منك ({{ todo|length }})</h2>
+        <ul class="cl-list">
+            {% for row in todo %}
+            <li><a class="cl-row" href="{% url 'curriculum_lesson_student' row.sheet.lesson_id %}?tab=sheets">
+                <span><strong>{{ row.sheet.title }}</strong><br><small>{{ row.sheet.lesson.source.subject_name }} — {{ row.sheet.lesson.title }}</small></span>
+                <span>{% if row.sheet.due_date %}<small>آخر موعد: {{ row.sheet.due_date|date:"j F" }}</small> {% endif %}<span class="cl-badge cl-badge--{{ row.tone }}">{{ row.status_label }}</span></span>
+            </a></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <div class="cl-subject-tabs">
+        {% for source in sources %}
+        <a class="cl-tab {% if selected_source.pk == source.pk %}is-active{% endif %}" href="?source={{ source.pk }}"><i class="bi {% if source.subject_code == 'math' %}bi-calculator{% elif source.subject_code == 'science' %}bi-lightbulb{% elif source.subject_code == 'english' %}bi-translate{% else %}bi-book{% endif %}"></i> {{ source.subject_name }}</a>
+        {% endfor %}
+    </div>
+
+    {% for unit in units %}
+    <section class="cl-card cl-unit-card" style="margin-bottom:14px">
+        <h2>{{ unit.title }}</h2>
+        <ul class="cl-list">
+            {% for entry in unit.lessons %}
+            <li><a class="cl-row" href="{% url 'curriculum_lesson_student' entry.lesson.pk %}">
+                <strong>{{ entry.lesson.title }}</strong>
+                <span style="display:flex;gap:6px;flex-wrap:wrap">
+                    {% if entry.videos %}<span class="cl-badge cl-badge--info"><i class="bi bi-play-circle-fill"></i> فيديو</span>{% endif %}
+                    {% if entry.open %}<span class="cl-badge cl-badge--warn"><i class="bi bi-pencil-square"></i> {{ entry.open }} مطلوبة</span>{% elif entry.sheets %}<span class="cl-badge cl-badge--ok"><i class="bi bi-check2-circle"></i> أوراقك مسلّمة</span>{% endif %}
+                </span>
+            </a></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% empty %}
+    <div class="cl-empty">لا توجد دروس في هذه المادة بعد.</div>
+    {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}
