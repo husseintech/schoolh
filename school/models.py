@@ -1541,6 +1541,67 @@ class CurriculumAnswerCache(models.Model):
         ]
 
 
+class CurriculumWorksheet(models.Model):
+    """ورقة عمل يرفعها معلم المادة لدرس وشعبة محددين، ويحلها الطلاب من صفحة الدرس."""
+
+    lesson = models.ForeignKey(CurriculumLesson, on_delete=models.CASCADE, related_name='worksheets')
+    student_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='curriculum_worksheets')
+    title = models.CharField('عنوان الورقة', max_length=160)
+    instructions = models.TextField('تعليمات للطلاب', blank=True)
+    file_name = models.CharField('اسم الملف', max_length=200)
+    content_type = models.CharField('نوع الملف', max_length=100)
+    file_size = models.PositiveIntegerField('حجم الملف بالبايت', default=0)
+    file_data = models.BinaryField('محتوى الملف', editable=False)
+    due_date = models.DateField('آخر موعد للتسليم', null=True, blank=True)
+    max_score = models.PositiveSmallIntegerField('الدرجة العظمى', default=10)
+    is_published = models.BooleanField('منشورة للطلاب', default=False)
+    published_at = models.DateTimeField('تاريخ النشر', null=True, blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField('تاريخ الرفع', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'ورقة عمل منهاج'
+        verbose_name_plural = 'أوراق عمل المنهاج'
+        ordering = ['lesson', '-created_at']
+        indexes = [
+            models.Index(fields=['lesson', 'student_class', 'is_published'], name='curr_ws_lesson_cls_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.title} — {self.lesson.title} — {self.student_class.name}'
+
+
+class CurriculumWorksheetSubmission(models.Model):
+    """حل طالب لورقة عمل، ويصححه المعلم بدرجة وملاحظة."""
+
+    worksheet = models.ForeignKey(CurriculumWorksheet, on_delete=models.CASCADE, related_name='submissions')
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='curriculum_submissions')
+    file_name = models.CharField('اسم الملف', max_length=200)
+    content_type = models.CharField('نوع الملف', max_length=100)
+    file_size = models.PositiveIntegerField('حجم الملف بالبايت', default=0)
+    file_data = models.BinaryField('محتوى الحل', editable=False)
+    student_note = models.TextField('ملاحظة الطالب', blank=True)
+    submitted_at = models.DateTimeField('وقت التسليم', default=timezone.now)
+    score = models.PositiveSmallIntegerField('الدرجة', null=True, blank=True)
+    teacher_comment = models.TextField('ملاحظة المعلم', blank=True)
+    graded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    graded_at = models.DateTimeField('وقت التصحيح', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'تسليم ورقة عمل'
+        verbose_name_plural = 'تسليمات أوراق العمل'
+        ordering = ['worksheet', 'student']
+        constraints = [
+            models.UniqueConstraint(fields=['worksheet', 'student'], name='uniq_curr_ws_submission'),
+        ]
+        indexes = [
+            models.Index(fields=['worksheet', 'graded_at'], name='curr_sub_ws_graded_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.student.full_name} — {self.worksheet.title}'
+
+
 class Warden(models.Model):
     QUALIFICATION_CHOICES = [
         ('university', 'جامعي'),

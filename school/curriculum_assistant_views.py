@@ -628,6 +628,9 @@ def curriculum_assistant_admin(request):
                 source.save(update_fields=['status'])
                 _audit(request.user, 'أرشفة مصدر منهاج', source.title)
                 messages.success(request, f'تمت أرشفة «{source.title}».')
+        next_url = str(request.POST.get('next') or '')
+        if next_url.startswith('/curriculum-assistant/admin/') and '//' not in next_url and '\\' not in next_url:
+            return redirect(next_url)
         return redirect('curriculum_assistant_admin')
 
     sources = CurriculumSource.objects.prefetch_related('lessons__videos').all()
@@ -650,6 +653,72 @@ def curriculum_assistant_admin(request):
         'visual_review_count': visual_review_count,
         'review_pages': review_pages,
         'drive_connected': GoogleDriveService().is_connected(),
+        'overview': _admin_overview(),
+    })
+
+
+def _admin_overview():
+    from django.db.models import Count, Q
+    from .models import CurriculumWorksheetSubmission
+    rows = []
+    lessons = (
+        CurriculumLesson.objects.filter(source__grade_level=4)
+        .select_related('source')
+        .annotate(
+            video_total=Count('videos', distinct=True),
+            sheet_total=Count('worksheets', distinct=True),
+        )
+        .order_by('source__subject_name', 'unit_order', 'lesson_order')
+    )
+    waiting = {
+        row['worksheet__lesson_id']: row['n']
+        for row in CurriculumWorksheetSubmission.objects.filter(score__isnull=True)
+        .values('worksheet__lesson_id').annotate(n=Count('pk'))
+    }
+    by_source = {}
+    for lesson in lessons:
+        lesson.waiting_total = waiting.get(lesson.pk, 0)
+        units = by_source.setdefault(lesson.source, {})
+        units.setdefault(lesson.unit_title or 'دروس المادة', []).append(lesson)
+    for source, units in by_source.items():
+        flat = [l for group in units.values() for l in group]
+        rows.append({
+            'source': source,
+            'units': [{'title': t, 'lessons': ls} for t, ls in units.items()],
+            'lesson_total': len(flat),
+            'video_total': sum(l.video_total for l in flat),
+            'sheet_total': sum(l.sheet_total for l in flat),
+            'waiting_total': sum(l.waiting_total for l in flat),
+        })
+    return rows
+
+
+@login_required
+def curriculum_lesson_admin(request, lesson_id):
+    if not _admin_only(request):
+        messages.error(request, 'هذه الصفحة متاحة لمدير المدرسة فقط.')
+        return redirect('dashboard')
+    lesson = get_object_or_404(
+        CurriculumLesson.objects.select_related('source'), pk=lesson_id, source__grade_level=4,
+    )
+    from .models import CurriculumWorksheet
+    from django.db.models import Count, Q
+    worksheets = (
+        CurriculumWorksheet.objects.filter(lesson=lesson).select_related('student_class')
+        .defer('file_data')
+        .annotate(
+            submitted=Count('submissions', distinct=True),
+            waiting=Count('submissions', filter=Q(submissions__score__isnull=True), distinct=True),
+        )
+        .order_by('-created_at')
+    )
+    return render(request, 'school/curriculum_lesson_admin.html', {
+        'lesson': lesson,
+        'source': lesson.source,
+        'videos': lesson.videos.order_by('position'),
+        'worksheets': worksheets,
+        'page_count': lesson.pages.count(),
+        'review_count': lesson.pages.filter(needs_visual_review=True).count(),
     })
 
 

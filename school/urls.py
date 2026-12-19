@@ -4,6 +4,7 @@ from . import views, certificate_views
 from . import visit_drive_views
 from . import student_assistant_views
 from . import curriculum_assistant_views
+from . import curriculum_lessons_views
 from . import social_committee_views
 from . import attendance_followup
 from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates
@@ -71,6 +72,14 @@ urlpatterns = [
     path('curriculum-assistant/pages/<int:page_id>/', curriculum_assistant_views.curriculum_source_page, name='curriculum_source_page'),
     path('curriculum-assistant/manage/', curriculum_assistant_views.curriculum_assistant_manage, name='curriculum_assistant_manage'),
     path('curriculum-assistant/admin/', curriculum_assistant_views.curriculum_assistant_admin, name='curriculum_assistant_admin'),
+    path('curriculum-assistant/admin/lessons/<int:lesson_id>/', curriculum_assistant_views.curriculum_lesson_admin, name='curriculum_lesson_admin'),
+    path('curriculum-assistant/lessons/', curriculum_lessons_views.curriculum_lessons_hub, name='curriculum_lessons_hub'),
+    path('curriculum-assistant/lessons/<int:lesson_id>/', curriculum_lessons_views.curriculum_lesson_student, name='curriculum_lesson_student'),
+    path('curriculum-assistant/worksheets/', curriculum_lessons_views.curriculum_worksheets_manage, name='curriculum_worksheets_manage'),
+    path('curriculum-assistant/worksheets/<int:worksheet_id>/', curriculum_lessons_views.curriculum_worksheet_detail, name='curriculum_worksheet_detail'),
+    path('curriculum-assistant/worksheets/<int:worksheet_id>/submit/', curriculum_lessons_views.curriculum_worksheet_submit, name='curriculum_worksheet_submit'),
+    path('curriculum-assistant/worksheets/<int:worksheet_id>/file/', curriculum_lessons_views.curriculum_worksheet_file, name='curriculum_worksheet_file'),
+    path('curriculum-assistant/submissions/<int:submission_id>/file/', curriculum_lessons_views.curriculum_submission_file, name='curriculum_submission_file'),
     path('curriculum-assistant/admin/sources/<int:source_id>/pdf/start/', curriculum_assistant_views.curriculum_pdf_upload_start, name='curriculum_pdf_upload_start'),
     path('curriculum-assistant/admin/sources/<int:source_id>/pdf/chunk/', curriculum_assistant_views.curriculum_pdf_upload_chunk, name='curriculum_pdf_upload_chunk'),
     path('login-report/', views.login_report, name='login_report'),

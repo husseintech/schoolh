@@ -1,6 +1,6 @@
 {% extends 'school/base.html' %}
 {% block title %}مصادر مساعد المنهاج{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_assistant.css?v=20260916c">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/curriculum_assistant.css?v=20260916c"><link rel="stylesheet" href="/static/school/css/curriculum_lessons.css?v=20261219a">{% endblock %}
 {% block content %}
 <div class="curriculum-admin">
     <div class="admin-title-row">
@@ -8,6 +8,37 @@
         <div class="source-only-badge"><i class="bi bi-shield-lock-fill"></i> الإجابة من المصدر فقط</div>
     </div>
 
+
+    <section class="cl-card" style="margin-bottom:18px">
+        <h2><i class="bi bi-diagram-3"></i> المنهاج حسب المادة والوحدة والدرس</h2>
+        <p style="color:#52667a">اختر الدرس لإدارة فيديوهاته وأوراق عمله وتسليمات الطلاب من مكان واحد.</p>
+        {% for row in overview %}
+        <details class="cl-unit-card" style="margin-bottom:10px" {% if forloop.first %}open{% endif %}>
+            <summary style="cursor:pointer;font-weight:800;padding:8px 0">{{ row.source.subject_name }} — الفصل {{ row.source.term }}
+                <span class="cl-badge cl-badge--muted">{{ row.lesson_total }} درس</span>
+                <span class="cl-badge cl-badge--info">{{ row.video_total }} فيديو</span>
+                <span class="cl-badge cl-badge--info">{{ row.sheet_total }} ورقة عمل</span>
+                {% if row.waiting_total %}<span class="cl-badge cl-badge--warn">{{ row.waiting_total }} بانتظار التصحيح</span>{% endif %}
+            </summary>
+            {% for unit in row.units %}
+            <h3 style="font-size:.95rem;font-weight:800;margin:12px 0 6px">{{ unit.title }}</h3>
+            <ul class="cl-list">
+                {% for lesson in unit.lessons %}
+                <li><a class="cl-row" href="{% url 'curriculum_lesson_admin' lesson.pk %}"><strong>{{ lesson.title }}</strong>
+                    <span style="display:flex;gap:6px;flex-wrap:wrap">
+                        <span class="cl-badge {% if lesson.video_total %}cl-badge--ok{% else %}cl-badge--muted{% endif %}"><i class="bi bi-play-circle"></i> {{ lesson.video_total }}</span>
+                        <span class="cl-badge {% if lesson.sheet_total %}cl-badge--ok{% else %}cl-badge--muted{% endif %}"><i class="bi bi-pencil-square"></i> {{ lesson.sheet_total }}</span>
+                        {% if lesson.waiting_total %}<span class="cl-badge cl-badge--warn">{{ lesson.waiting_total }} للتصحيح</span>{% endif %}
+                    </span></a></li>
+                {% endfor %}
+            </ul>
+            {% endfor %}
+        </details>
+        {% empty %}
+        <div class="cl-empty">لا توجد دروس بعد. استورد كتابًا من «الأدوات الفنية» أدناه.</div>
+        {% endfor %}
+    </section>
+    <details class="cl-card" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:800">الأدوات الفنية: الإعدادات، استيراد الكتب، النشر، المكتبة العامة للفيديو</summary>
     <div class="admin-grid">
         <form method="post" class="admin-card">
             {% csrf_token %}<input type="hidden" name="action" value="save_settings">
@@ -109,6 +140,7 @@
         </div>
     </section>
 
+    </details>
     {% if review_pages %}
     <section class="review-section"><div class="section-heading"><div><h2>صفحات تنتظر المراجعة</h2><p>افتح الصفحة وأضف وصفًا دقيقًا للصورة أو النشاط.</p></div></div><div class="review-links">{% for page in review_pages %}<a href="{% url 'curriculum_source_page' page.pk %}"><strong>{{ page.source.subject_name }}</strong><span>{% if page.printed_page_number %}صفحة {{ page.printed_page_number }}{% else %}PDF {{ page.pdf_page_number }}{% endif %}{% if page.lesson %} — {{ page.lesson.title }}{% endif %}</span><i class="bi bi-chevron-left"></i></a>{% endfor %}</div></section>
     {% endif %}
