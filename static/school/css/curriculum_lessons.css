@@ -54,3 +54,4 @@ a.cl-row:hover{background:var(--cl-soft)}
 .cl-subject-tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .cl-score-input{width:90px}
 @media (max-width:640px){.cl-hero{padding:20px}.cl-card{padding:16px}.cl-side{max-width:none}}
+.cl-stat--muted{opacity:.55}

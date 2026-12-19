@@ -298,8 +298,10 @@ class CurriculumAdminOverviewTests(CurriculumLessonWorksheetTests):
         self._sheet()
         self.client.force_login(self.admin)
         home = self.client.get(reverse('curriculum_assistant_admin'))
-        self.assertContains(home, 'الكسور المتكافئة')
-        self.assertContains(home, reverse('curriculum_lesson_admin', args=[self.lesson.pk]))
+        self.assertContains(home, 'الرياضيات')
+        sub = self.client.get(reverse('curriculum_assistant_admin'), {'source': self.math.pk})
+        self.assertContains(sub, 'الكسور المتكافئة')
+        self.assertContains(sub, reverse('curriculum_lesson_admin', args=[self.lesson.pk]))
         page = self.client.get(reverse('curriculum_lesson_admin', args=[self.lesson.pk]))
         self.assertContains(page, 'ورقة عمل ١')
         self.client.force_login(self.teacher_user)
@@ -351,3 +353,24 @@ class CurriculumDriveStorageTests(CurriculumLessonWorksheetTests):
         self.client.post(reverse('curriculum_worksheets_manage'), {'action': 'delete', 'worksheet_id': sheet.pk})
         self.assertNotIn(sheet.google_drive_file_id, FakeDrive.store)
         self.assertNotIn(sub_id, FakeDrive.store)
+
+
+class CurriculumAdminSubjectPageTests(CurriculumLessonWorksheetTests):
+    def test_subject_page_lists_units_and_lessons(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('curriculum_assistant_admin'), {'source': self.math.pk})
+        self.assertContains(page, 'الوحدة الرابعة')
+        self.assertContains(page, 'مقارنة الكسور')
+        self.assertContains(page, reverse('curriculum_lesson_admin', args=[self.lesson.pk]))
+        self.assertContains(page, 'data-pdf-upload')
+        home = self.client.get(reverse('curriculum_assistant_admin'))
+        self.assertContains(home, f'?source={self.math.pk}')
+        bad = self.client.get(reverse('curriculum_assistant_admin'), {'source': 'x;drop'})
+        self.assertEqual(bad.status_code, 200)
+
+    def test_publish_from_subject_page_returns_there(self):
+        self.client.force_login(self.admin)
+        target = f"{reverse('curriculum_assistant_admin')}?source={self.math.pk}"
+        response = self.client.post(reverse('curriculum_assistant_admin'), {'action': 'archive', 'source_id': self.math.pk, 'next': target})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], target)

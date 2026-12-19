@@ -640,6 +640,11 @@ def curriculum_assistant_admin(request):
     approved_videos = CurriculumLessonVideo.objects.select_related(
         'lesson__source',
     ).order_by('lesson__source__subject_name', 'lesson__lesson_order', 'position')
+    overview = _admin_overview()
+    selected = None
+    raw_source = str(request.GET.get('source') or '')
+    if raw_source.isdigit():
+        selected = next((row for row in overview if row['source'].pk == int(raw_source)), None)
     visual_review_count = CurriculumPage.objects.filter(needs_visual_review=True).count()
     review_pages = CurriculumPage.objects.filter(needs_visual_review=True).select_related(
         'source', 'lesson',
@@ -653,7 +658,14 @@ def curriculum_assistant_admin(request):
         'visual_review_count': visual_review_count,
         'review_pages': review_pages,
         'drive_connected': GoogleDriveService().is_connected(),
-        'overview': _admin_overview(),
+        'overview': overview,
+        'selected': selected,
+        'selected_units': selected['units'] if selected else [],
+        'grade_cards': [
+            {'grade': 1, 'name': 'الصف الأول'}, {'grade': 2, 'name': 'الصف الثاني'},
+            {'grade': 3, 'name': 'الصف الثالث'}, {'grade': 4, 'name': 'الصف الرابع'},
+        ],
+        'show_tools': request.GET.get('tools') == '1',
     })
 
 
