@@ -1418,6 +1418,44 @@ class CurriculumLesson(models.Model):
         return f'{self.source.subject_name}: {self.title}'
 
 
+class CurriculumLessonContent(models.Model):
+    """شرح الدرس وتمارينه المعدّة خصيصًا (يُراجع قبل النشر)."""
+    lesson = models.OneToOneField(CurriculumLesson, on_delete=models.CASCADE, related_name='content')
+    explanation = models.TextField('الشرح', blank=True)
+    key_points = models.JSONField('أهم الأفكار', default=list, blank=True)
+    examples = models.JSONField('أمثلة محلولة', default=list, blank=True)
+    practice_items = models.JSONField('بنود ورقة التدريب', default=list, blank=True)
+    is_published = models.BooleanField('منشور للطلاب', default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'محتوى درس'
+        verbose_name_plural = 'محتوى الدروس'
+
+    def __str__(self):
+        return f'محتوى: {self.lesson.title}'
+
+
+class CurriculumQuizQuestion(models.Model):
+    lesson = models.ForeignKey(CurriculumLesson, on_delete=models.CASCADE, related_name='quiz_questions')
+    position = models.PositiveSmallIntegerField('الترتيب', default=1)
+    text = models.CharField('السؤال', max_length=400)
+    options = models.JSONField('الخيارات', default=list)
+    correct_index = models.PositiveSmallIntegerField('رقم الإجابة الصحيحة (يبدأ من 0)')
+    explanation = models.CharField('تفسير الإجابة', max_length=400, blank=True)
+
+    class Meta:
+        verbose_name = 'سؤال اختبار'
+        verbose_name_plural = 'أسئلة الاختبار'
+        ordering = ['lesson', 'position']
+        constraints = [
+            models.UniqueConstraint(fields=['lesson', 'position'], name='uniq_curr_quiz_position'),
+        ]
+
+    def __str__(self):
+        return self.text[:60]
+
+
 class CurriculumLessonVideo(models.Model):
     lesson = models.ForeignKey(CurriculumLesson, on_delete=models.CASCADE, related_name='videos')
     title = models.CharField('عنوان الفيديو', max_length=240)

@@ -24,12 +24,28 @@
         <main class="cl-main">
             <div class="cl-tabs" role="tablist">
                 <a class="cl-tab {% if tab == 'explain' %}is-active{% endif %}" href="?tab=explain" role="tab" aria-selected="{% if tab == 'explain' %}true{% else %}false{% endif %}"><i class="bi bi-book"></i> الشرح</a>
+                {% if content %}<a class="cl-tab {% if tab == 'practice' %}is-active{% endif %}" href="?tab=practice" role="tab" aria-selected="{% if tab == 'practice' %}true{% else %}false{% endif %}"><i class="bi bi-patch-question"></i> تدرّب</a>{% endif %}
                 <a class="cl-tab {% if tab == 'video' %}is-active{% endif %}" href="?tab=video" role="tab" aria-selected="{% if tab == 'video' %}true{% else %}false{% endif %}"><i class="bi bi-play-circle"></i> الفيديو</a>
                 <a class="cl-tab {% if tab == 'sheets' %}is-active{% endif %}" href="?tab=sheets" role="tab" aria-selected="{% if tab == 'sheets' %}true{% else %}false{% endif %}"><i class="bi bi-pencil-square"></i> أوراق العمل{% if open_sheets %} <span class="cl-count">{{ open_sheets }}</span>{% endif %}</a>
                 {% if assistant_enabled and not is_preview %}<a class="cl-tab {% if tab == 'ask' %}is-active{% endif %}" href="?tab=ask" role="tab" aria-selected="{% if tab == 'ask' %}true{% else %}false{% endif %}"><i class="bi bi-stars"></i> اسأل المساعد</a>{% endif %}
             </div>
 
             {% if tab == 'explain' %}
+            {% if content %}
+            <section class="cl-card">
+                <h2>شرح الدرس</h2>
+                {% if is_preview and not content.is_published %}<div class="cl-empty" style="margin-bottom:10px">هذا المحتوى غير منشور بعد، ويراه الإدارة فقط.</div>{% endif %}
+                <div style="line-height:2">{{ content.explanation|linebreaks }}</div>
+                {% if content.key_points %}
+                <h3 style="font-size:1.05rem;font-weight:800;margin-top:14px">أتذكّر</h3>
+                <ul>{% for point in content.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if content.examples %}
+                <h3 style="font-size:1.05rem;font-weight:800;margin-top:14px">أمثلة محلولة</h3>
+                {% for ex in content.examples %}<div class="cl-sheet" style="margin-bottom:8px"><b>{{ ex.q }}</b><div>{{ ex.a }}</div></div>{% endfor %}
+                {% endif %}
+            </section>
+            {% endif %}
             <section class="cl-card">
                 <h2>صفحات الدرس في كتابك</h2>
                 {% if pages %}
@@ -42,6 +58,26 @@
                 <div class="cl-empty">لم تُربط صفحات هذا الدرس بعد.</div>
                 {% endif %}
             </section>
+            {% elif tab == 'practice' and content %}
+            <section class="cl-card" id="cl-quiz">
+                <h2>اختبار قصير</h2>
+                <p style="color:#52667a">اختر الإجابة ثم اضغط «تحقق». هذا تدريب لك ولا تُسجَّل نتيجته.</p>
+                {% for q in questions %}
+                <fieldset class="cl-sheet" data-q data-correct="{{ q.correct_index }}" data-expl="{{ q.explanation }}" style="margin-bottom:10px">
+                    <legend style="font-size:1rem;font-weight:800">{{ forloop.counter }}. {{ q.text }}</legend>
+                    {% for opt in q.options %}<label style="display:block;padding:4px 0"><input type="radio" name="q{{ q.pk }}" value="{{ forloop.counter0 }}"> {{ opt }}</label>{% endfor %}
+                    <div data-result style="margin-top:6px;font-weight:700"></div>
+                </fieldset>
+                {% empty %}<div class="cl-empty">لا توجد أسئلة لهذا الدرس بعد.</div>{% endfor %}
+                {% if questions %}<button class="cl-btn cl-btn--solid" type="button" id="cl-quiz-check"><i class="bi bi-check2-circle"></i> تحقق</button> <strong id="cl-quiz-score"></strong>{% endif %}
+            </section>
+            {% if content.practice_items %}
+            <section class="cl-card">
+                <h2>ورقة تدريب للمراجعة</h2>
+                <p style="color:#52667a">حلّها في دفترك، وإن أرسل لك معلمك ورقة عمل فسلّمها من تبويب «أوراق العمل».</p>
+                <ol style="line-height:2.2">{% for item in content.practice_items %}<li>{{ item }}</li>{% endfor %}</ol>
+            </section>
+            {% endif %}
             {% elif tab == 'video' %}
             <section class="cl-card">
                 <h2>شرح بالفيديو</h2>

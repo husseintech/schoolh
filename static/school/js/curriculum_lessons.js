@@ -51,3 +51,23 @@
         });
     });
 })();
+
+(function () {
+    var btn = document.getElementById('cl-quiz-check');
+    if (!btn) { return; }
+    btn.addEventListener('click', function () {
+        var total = 0, ok = 0;
+        document.querySelectorAll('#cl-quiz [data-q]').forEach(function (box) {
+            total += 1;
+            var picked = box.querySelector('input:checked');
+            var out = box.querySelector('[data-result]');
+            if (!picked) { out.textContent = 'اختر إجابة.'; out.style.color = '#b45309'; return; }
+            if (picked.value === box.getAttribute('data-correct')) {
+                ok += 1; out.textContent = 'إجابة صحيحة. ' + (box.getAttribute('data-expl') || ''); out.style.color = '#15803d';
+            } else {
+                out.textContent = 'حاول مرة أخرى. ' + (box.getAttribute('data-expl') || ''); out.style.color = '#b91c1c';
+            }
+        });
+        document.getElementById('cl-quiz-score').textContent = ok + ' من ' + total;
+    });
+})();

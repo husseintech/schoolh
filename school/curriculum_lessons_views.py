@@ -28,6 +28,7 @@ from .curriculum_files import UploadRejected, process_upload
 from .models import (
     Class,
     CurriculumLesson,
+    CurriculumLessonContent,
     CurriculumLessonVideo,
     CurriculumSource,
     CurriculumWorksheet,
@@ -37,7 +38,7 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 
-LESSON_TABS = ('explain', 'video', 'sheets', 'ask')
+LESSON_TABS = ('explain', 'practice', 'video', 'sheets', 'ask')
 MAX_NOTE_LENGTH = 1000
 
 
@@ -303,7 +304,13 @@ def curriculum_lesson_student(request, lesson_id):
         sheets = _student_worksheets(student, lesson=lesson)
 
     pages = list(lesson.pages.order_by('pdf_page_number'))
+    content = CurriculumLessonContent.objects.filter(lesson=lesson).first()
+    if content and not (content.is_published or is_preview):
+        content = None
+    questions = list(lesson.quiz_questions.all()) if content else []
     return render(request, 'school/curriculum_lesson.html', {
+        'content': content,
+        'questions': questions,
         'lesson': lesson,
         'source': lesson.source,
         'tab': tab,

@@ -374,3 +374,44 @@ class CurriculumAdminSubjectPageTests(CurriculumLessonWorksheetTests):
         response = self.client.post(reverse('curriculum_assistant_admin'), {'action': 'archive', 'source_id': self.math.pk, 'next': target})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response['Location'], target)
+
+
+class CurriculumLessonContentTests(CurriculumLessonWorksheetTests):
+    def _content(self, published):
+        from school.models import CurriculumLessonContent, CurriculumQuizQuestion
+        CurriculumLessonContent.objects.create(
+            lesson=self.lesson, explanation='شرح تجريبي', key_points=['نقطة'],
+            examples=[{'q': 'سؤال', 'a': 'جواب'}], practice_items=['بند تدريب'], is_published=published)
+        CurriculumQuizQuestion.objects.create(
+            lesson=self.lesson, position=1, text='سؤال الاختبار', options=['أ', 'ب'], correct_index=1)
+
+    def test_unpublished_content_hidden_from_students(self):
+        self._content(False)
+        self.client.force_login(self.student_a.user)
+        page = self.client.get(f'/curriculum-assistant/lessons/{self.lesson.pk}/?tab=explain')
+        self.assertNotContains(page, 'شرح تجريبي')
+        self.assertNotContains(page, 'تدرّب')
+
+    def test_published_content_shown_with_quiz(self):
+        self._content(True)
+        self.client.force_login(self.student_a.user)
+        explain = self.client.get(f'/curriculum-assistant/lessons/{self.lesson.pk}/?tab=explain')
+        self.assertContains(explain, 'شرح تجريبي')
+        practice = self.client.get(f'/curriculum-assistant/lessons/{self.lesson.pk}/?tab=practice')
+        self.assertContains(practice, 'سؤال الاختبار')
+        self.assertContains(practice, 'بند تدريب')
+
+    def test_admin_previews_unpublished_content(self):
+        self._content(False)
+        self.client.force_login(self.admin)
+        page = self.client.get(f'/curriculum-assistant/lessons/{self.lesson.pk}/?tab=explain')
+        self.assertContains(page, 'شرح تجريبي')
+
+    def test_loader_command_creates_unpublished_pilot(self):
+        from django.core.management import call_command
+        from school.models import CurriculumLessonContent
+        CurriculumLesson.objects.filter(pk=self.lesson2.pk).update(lesson_order=17)
+        call_command('load_curriculum_content', verbosity=0)
+        content = CurriculumLessonContent.objects.get(lesson=self.lesson2)
+        self.assertFalse(content.is_published)
+        self.assertEqual(self.lesson2.quiz_questions.count(), 5)
