@@ -687,9 +687,13 @@ def _admin_overview():
         for row in CurriculumWorksheetSubmission.objects.filter(score__isnull=True)
         .values('worksheet__lesson_id').annotate(n=Count('pk'))
     }
+    from .models import CurriculumLessonContent
+    content_state = dict(CurriculumLessonContent.objects.values_list('lesson_id', 'is_published'))
     by_source = {}
     for lesson in lessons:
         lesson.waiting_total = waiting.get(lesson.pk, 0)
+        lesson.has_content = lesson.pk in content_state
+        lesson.content_published = content_state.get(lesson.pk, False)
         units = by_source.setdefault(lesson.source, {})
         units.setdefault(lesson.unit_title or 'دروس المادة', []).append(lesson)
     for source, units in by_source.items():
@@ -723,7 +727,10 @@ def curriculum_lesson_admin(request, lesson_id):
         )
         .order_by('-created_at')
     )
+    from .models import CurriculumLessonContent
     return render(request, 'school/curriculum_lesson_admin.html', {
+        'content': CurriculumLessonContent.objects.filter(lesson=lesson).first(),
+        'quiz_count': lesson.quiz_questions.count(),
         'lesson': lesson,
         'source': lesson.source,
         'videos': lesson.videos.order_by('position'),
@@ -731,6 +738,20 @@ def curriculum_lesson_admin(request, lesson_id):
         'page_count': lesson.pages.count(),
         'review_count': lesson.pages.filter(needs_visual_review=True).count(),
     })
+
+
+@login_required
+@require_POST
+def curriculum_content_publish(request, lesson_id):
+    if not _admin_only(request):
+        messages.error(request, 'هذه الصفحة متاحة لمدير المدرسة فقط.')
+        return redirect('dashboard')
+    from .models import CurriculumLessonContent
+    content = get_object_or_404(CurriculumLessonContent, lesson_id=lesson_id, lesson__source__grade_level=4)
+    content.is_published = request.POST.get('publish') == '1'
+    content.save(update_fields=['is_published', 'updated_at'])
+    messages.success(request, 'نُشر شرح الدرس للطلاب.' if content.is_published else 'أُخفي شرح الدرس عن الطلاب.')
+    return redirect('curriculum_lesson_admin', lesson_id=lesson_id)
 
 
 @login_required

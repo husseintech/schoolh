@@ -415,3 +415,23 @@ class CurriculumLessonContentTests(CurriculumLessonWorksheetTests):
         content = CurriculumLessonContent.objects.get(lesson=self.lesson2)
         self.assertFalse(content.is_published)
         self.assertEqual(self.lesson2.quiz_questions.count(), 5)
+
+
+class CurriculumContentNavTests(CurriculumLessonContentTests):
+    def test_admin_sees_badge_and_can_publish(self):
+        from school.models import CurriculumLessonContent
+        self._content(False)
+        self.client.force_login(self.admin)
+        page = self.client.get(f'/curriculum-assistant/admin/lessons/{self.lesson.pk}/')
+        self.assertContains(page, 'نشر للطلاب')
+        listing = self.client.get(f'/curriculum-assistant/admin/?source={self.math.pk}')
+        self.assertContains(listing, 'بانتظار الاعتماد')
+        self.client.post(f'/curriculum-assistant/admin/lessons/{self.lesson.pk}/content/publish/', {'publish': '1'})
+        self.assertTrue(CurriculumLessonContent.objects.get(lesson=self.lesson).is_published)
+
+    def test_student_cannot_publish(self):
+        from school.models import CurriculumLessonContent
+        self._content(False)
+        self.client.force_login(self.student_a.user)
+        self.client.post(f'/curriculum-assistant/admin/lessons/{self.lesson.pk}/content/publish/', {'publish': '1'})
+        self.assertFalse(CurriculumLessonContent.objects.get(lesson=self.lesson).is_published)

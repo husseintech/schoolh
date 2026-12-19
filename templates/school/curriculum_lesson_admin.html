@@ -19,6 +19,19 @@
     <div class="cl-layout">
         <main class="cl-main">
             <section class="cl-card">
+                <h2><i class="bi bi-journal-text"></i> الشرح والتدريب</h2>
+                {% if content %}
+                <p>شرح الدرس وأمثلته، و{{ quiz_count }} أسئلة اختبار، و{{ content.practice_items|length }} بنود تدريب. الحالة: <strong>{% if content.is_published %}منشور للطلاب{% else %}غير منشور (تراه الإدارة فقط){% endif %}</strong></p>
+                <div class="cl-actions">
+                    <a class="cl-btn" href="{% url 'curriculum_lesson_student' lesson.pk %}?tab=explain"><i class="bi bi-book"></i> معاينة الشرح</a>
+                    <a class="cl-btn" href="{% url 'curriculum_lesson_student' lesson.pk %}?tab=practice"><i class="bi bi-patch-question"></i> معاينة الاختبار</a>
+                    <form method="post" action="{% url 'curriculum_content_publish' lesson.pk %}" style="display:inline">{% csrf_token %}<input type="hidden" name="publish" value="{% if content.is_published %}0{% else %}1{% endif %}"><button class="cl-btn cl-btn--solid" type="submit">{% if content.is_published %}إخفاء عن الطلاب{% else %}نشر للطلاب{% endif %}</button></form>
+                </div>
+                {% else %}
+                <div class="cl-empty">لم يُعدّ شرح وتدريب لهذا الدرس بعد.</div>
+                {% endif %}
+            </section>
+            <section class="cl-card">
                 <h2><i class="bi bi-play-circle"></i> الفيديوهات ({{ videos|length }})</h2>
                 {% if videos %}
                 <ul class="cl-list">
