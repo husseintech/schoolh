@@ -705,7 +705,6 @@ def curriculum_lesson_admin(request, lesson_id):
     from django.db.models import Count, Q
     worksheets = (
         CurriculumWorksheet.objects.filter(lesson=lesson).select_related('student_class')
-        .defer('file_data')
         .annotate(
             submitted=Count('submissions', distinct=True),
             waiting=Count('submissions', filter=Q(submissions__score__isnull=True), distinct=True),

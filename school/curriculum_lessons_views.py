@@ -1,4 +1,5 @@
 """صفحة الدرس للطالب، وأوراق العمل والتسليم والتصحيح للمعلم."""
+import logging
 from datetime import datetime, time
 
 from django.contrib import messages
@@ -22,6 +23,7 @@ from .curriculum_assistant_views import (
     _student_is_supported,
     _teacher_curriculum_scope,
 )
+from open_learning.google_drive import GoogleDriveService
 from .curriculum_files import UploadRejected, process_upload
 from .models import (
     Class,
@@ -33,6 +35,8 @@ from .models import (
     Student,
 )
 
+logger = logging.getLogger(__name__)
+
 LESSON_TABS = ('explain', 'video', 'sheets', 'ask')
 MAX_NOTE_LENGTH = 1000
 
@@ -40,12 +44,58 @@ MAX_NOTE_LENGTH = 1000
 # ───────────────────────── أدوات مشتركة ─────────────────────────
 
 def _worksheet_light():
-    """أوراق العمل دون تحميل محتوى الملف (قد يصل لعدة ميغابايت)."""
-    return CurriculumWorksheet.objects.defer('file_data')
+    return CurriculumWorksheet.objects.all()
 
 
 def _submission_light():
-    return CurriculumWorksheetSubmission.objects.defer('file_data')
+    return CurriculumWorksheetSubmission.objects.all()
+
+
+WORKSHEET_FOLDER = 'أوراق عمل المنهاج'
+
+
+class DriveUnavailable(Exception):
+    pass
+
+
+def _drive_upload(name, content_type, data, folders):
+    """يرفع الملف إلى Google Drive ويعيد معرّفه؛ يرفع DriveUnavailable برسالة عربية عند الفشل."""
+    service = GoogleDriveService()
+    if not service.is_connected():
+        raise DriveUnavailable('Google Drive غير متصل بالمنصة حاليًا، فلم يُحفظ الملف. أبلغ الإدارة لإعادة الربط.')
+    try:
+        result = service.upload_to_folder_path(name, data, content_type, folders)
+    except Exception:
+        logger.exception('Curriculum worksheet Drive upload failed')
+        raise DriveUnavailable('تعذّر حفظ الملف في Google Drive الآن. حاول بعد قليل.')
+    return result['id']
+
+
+def _drive_delete(*file_ids):
+    ids = [value for value in file_ids if value]
+    if not ids:
+        return
+    try:
+        service = GoogleDriveService()
+        for file_id in ids:
+            service.delete_file(file_id)
+    except Exception:
+        logger.exception('Curriculum worksheet Drive delete failed')
+
+
+def _drive_response(file_id, content_type, filename):
+    if not file_id:
+        raise Http404()
+    try:
+        data, _mime, _name = GoogleDriveService().download_file(file_id)
+    except Exception:
+        logger.exception('Curriculum worksheet Drive download failed')
+        raise Http404()
+    return _file_response(data, content_type, filename)
+
+
+def _worksheet_folders(lesson, student_class, kind):
+    return [WORKSHEET_FOLDER, f'الصف {lesson.source.grade_level}', lesson.source.subject_name, str(student_class.name), kind]
 
 
 def _deadline_passed(worksheet, when=None):
@@ -293,13 +343,27 @@ def curriculum_worksheet_submit(request, worksheet_id):
         messages.error(request, str(exc))
         return redirect(back)
     note = str(request.POST.get('student_note') or '').strip()[:MAX_NOTE_LENGTH]
-    CurriculumWorksheetSubmission.objects.update_or_create(
-        worksheet=worksheet, student=student,
-        defaults={
-            'file_name': name, 'content_type': content_type, 'file_size': len(data),
-            'file_data': data, 'student_note': note, 'submitted_at': timezone.now(),
-        },
-    )
+    try:
+        drive_id = _drive_upload(
+            f'{student.pk}-{worksheet.pk}-{name}', content_type, data,
+            _worksheet_folders(worksheet.lesson, worksheet.student_class, 'حلول الطلاب'),
+        )
+    except DriveUnavailable as exc:
+        messages.error(request, str(exc))
+        return redirect(back)
+    old_id = existing.google_drive_file_id if existing else ''
+    try:
+        CurriculumWorksheetSubmission.objects.update_or_create(
+            worksheet=worksheet, student=student,
+            defaults={
+                'file_name': name, 'content_type': content_type, 'file_size': len(data),
+                'google_drive_file_id': drive_id, 'student_note': note, 'submitted_at': timezone.now(),
+            },
+        )
+    except Exception:
+        _drive_delete(drive_id)
+        raise
+    _drive_delete(old_id)
     messages.success(request, 'وصل حلّك إلى المعلم. بالتوفيق!')
     return redirect(back)
 
@@ -319,7 +383,7 @@ def curriculum_worksheet_file(request, worksheet_id):
         allowed = _can_manage_worksheet(request, worksheet)
     if not allowed:
         raise Http404()
-    return _file_response(worksheet.file_data, worksheet.content_type, worksheet.file_name)
+    return _drive_response(worksheet.google_drive_file_id, worksheet.content_type, worksheet.file_name)
 
 
 @login_required
@@ -335,7 +399,7 @@ def curriculum_submission_file(request, submission_id):
         allowed = _can_manage_worksheet(request, submission.worksheet)
     if not allowed:
         raise Http404()
-    return _file_response(submission.file_data, submission.content_type, submission.file_name)
+    return _drive_response(submission.google_drive_file_id, submission.content_type, submission.file_name)
 
 
 # ───────────────────────── المعلم ─────────────────────────
@@ -382,7 +446,11 @@ def curriculum_worksheets_manage(request):
                 messages.error(request, 'ليس لديك صلاحية حذف أوراق العمل.')
             else:
                 details = str(worksheet)
+                drive_ids = [worksheet.google_drive_file_id] + list(
+                    worksheet.submissions.values_list('google_drive_file_id', flat=True)
+                )
                 worksheet.delete()
+                _drive_delete(*drive_ids)
                 _audit(request.user, 'حذف ورقة عمل منهاج', details)
                 messages.success(request, 'تم حذف الورقة وتسليماتها.')
         return redirect('curriculum_worksheets_manage')
@@ -446,10 +514,15 @@ def _create_worksheet(request, classes, lesson_map):
         except ValueError:
             max_score = 10
         publish = request.POST.get('publish') == 'on'
+        try:
+            drive_id = _drive_upload(name, content_type, data, _worksheet_folders(lesson, student_class, 'أوراق العمل'))
+        except DriveUnavailable as exc:
+            messages.error(request, str(exc))
+            return redirect('curriculum_worksheets_manage')
         worksheet = CurriculumWorksheet.objects.create(
             lesson=lesson, student_class=student_class, title=title,
             instructions=str(request.POST.get('instructions') or '').strip()[:2000],
-            file_name=name, content_type=content_type, file_size=len(data), file_data=data,
+            file_name=name, content_type=content_type, file_size=len(data), google_drive_file_id=drive_id,
             due_date=due, max_score=max_score, is_published=publish,
             published_at=timezone.now() if publish else None, created_by=request.user,
         )

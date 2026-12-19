@@ -1,4 +1,5 @@
 import io
+from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -20,6 +21,29 @@ from school.models import (
     Teacher,
 )
 
+class FakeDrive:
+    store = {}
+    connected = True
+    counter = 0
+
+    def is_connected(self):
+        return FakeDrive.connected
+
+    def upload_to_folder_path(self, name, data, mimetype, folders):
+        FakeDrive.counter += 1
+        file_id = f'fake{FakeDrive.counter}'
+        FakeDrive.store[file_id] = (bytes(data), mimetype, name)
+        return {'id': file_id}
+
+    def download_file(self, file_id):
+        data, mimetype, name = FakeDrive.store[file_id]
+        return data, mimetype, name
+
+    def delete_file(self, file_id):
+        FakeDrive.store.pop(file_id, None)
+        return True
+
+
 PDF_BYTES = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'
 
 
@@ -35,6 +59,11 @@ def pdf(name='sheet.pdf', data=PDF_BYTES):
 
 class CurriculumLessonWorksheetTests(TestCase):
     def setUp(self):
+        FakeDrive.store = {}
+        FakeDrive.connected = True
+        patcher = mock.patch('school.curriculum_lessons_views.GoogleDriveService', FakeDrive)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.class_a = Class.objects.create(name='الصف الرابع أ')
         self.class_b = Class.objects.create(name='الصف الرابع ب')
         self.admin = self._user('lw-admin', 'admin')
@@ -84,10 +113,11 @@ class CurriculumLessonWorksheetTests(TestCase):
         return Student.objects.create(user=user, student_id=sid, full_name=name, student_class=school_class)
 
     def _sheet(self, published=True, school_class=None, lesson=None, **extra):
+        drive_id = FakeDrive().upload_to_folder_path('w.pdf', PDF_BYTES, 'application/pdf', [])['id']
         return CurriculumWorksheet.objects.create(
             lesson=lesson or self.lesson, student_class=school_class or self.class_a,
             title=extra.pop('title', 'ورقة عمل ١'), file_name='w.pdf', content_type='application/pdf',
-            file_size=len(PDF_BYTES), file_data=PDF_BYTES, is_published=published,
+            file_size=len(PDF_BYTES), google_drive_file_id=drive_id, is_published=published,
             created_by=self.teacher_user, **extra,
         )
 
@@ -130,7 +160,7 @@ class CurriculumLessonWorksheetTests(TestCase):
         self.client.post(url, {'solution': photo(), 'student_note': 'حللت الورقة'})
         submission = CurriculumWorksheetSubmission.objects.get(worksheet=sheet, student=self.student_a)
         self.assertEqual(submission.content_type, 'image/jpeg')
-        stored = Image.open(io.BytesIO(bytes(submission.file_data)))
+        stored = Image.open(io.BytesIO(FakeDrive.store[submission.google_drive_file_id][0]))
         self.assertLessEqual(max(stored.size), 1800)
         self.assertEqual(submission.student_note, 'حللت الورقة')
         self.client.post(url, {'solution': pdf('solution.pdf')})
@@ -285,3 +315,39 @@ class CurriculumAdminOverviewTests(CurriculumLessonWorksheetTests):
         self.assertRedirects(response, target, fetch_redirect_response=False)
         evil = self.client.post(reverse('curriculum_assistant_admin'), {'action': 'noop', 'next': '//evil.com'})
         self.assertRedirects(evil, reverse('curriculum_assistant_admin'), fetch_redirect_response=False)
+
+
+class CurriculumDriveStorageTests(CurriculumLessonWorksheetTests):
+    def test_files_live_in_drive_not_database(self):
+        self.client.force_login(self.student_a.user)
+        sheet = self._sheet()
+        self.client.post(reverse('curriculum_worksheet_submit', args=[sheet.pk]), {'solution': pdf('a.pdf')})
+        first = CurriculumWorksheetSubmission.objects.get()
+        first_id = first.google_drive_file_id
+        self.assertIn(first_id, FakeDrive.store)
+        self.client.post(reverse('curriculum_worksheet_submit', args=[sheet.pk]), {'solution': pdf('b.pdf')})
+        first.refresh_from_db()
+        self.assertNotEqual(first.google_drive_file_id, first_id)
+        self.assertNotIn(first_id, FakeDrive.store, 'يُحذف الحل القديم من Drive عند الاستبدال')
+
+    def test_drive_disconnected_saves_nothing(self):
+        FakeDrive.connected = False
+        self.client.force_login(self.student_a.user)
+        sheet = self._sheet()
+        self.client.post(reverse('curriculum_worksheet_submit', args=[sheet.pk]), {'solution': pdf()})
+        self.assertFalse(CurriculumWorksheetSubmission.objects.exists())
+        self.client.force_login(self.teacher_user)
+        self.client.post(reverse('curriculum_worksheets_manage'), {
+            'action': 'create', 'title': 'جديدة', 'lesson_id': self.lesson.pk, 'class_id': self.class_a.pk, 'file': pdf(),
+        })
+        self.assertFalse(CurriculumWorksheet.objects.filter(title='جديدة').exists())
+
+    def test_delete_worksheet_removes_drive_files(self):
+        sheet = self._sheet()
+        self.client.force_login(self.student_a.user)
+        self.client.post(reverse('curriculum_worksheet_submit', args=[sheet.pk]), {'solution': pdf()})
+        sub_id = CurriculumWorksheetSubmission.objects.get().google_drive_file_id
+        self.client.force_login(self.teacher_user)
+        self.client.post(reverse('curriculum_worksheets_manage'), {'action': 'delete', 'worksheet_id': sheet.pk})
+        self.assertNotIn(sheet.google_drive_file_id, FakeDrive.store)
+        self.assertNotIn(sub_id, FakeDrive.store)

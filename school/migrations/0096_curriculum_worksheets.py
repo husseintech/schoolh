@@ -48,7 +48,7 @@ class Migration(migrations.Migration):
                         default=0, verbose_name="حجم الملف بالبايت"
                     ),
                 ),
-                ("file_data", models.BinaryField(verbose_name="محتوى الملف")),
+                ("google_drive_file_id", models.CharField(blank=True, max_length=200, verbose_name="معرّف الملف في Google Drive")),
                 (
                     "due_date",
                     models.DateField(
@@ -134,7 +134,7 @@ class Migration(migrations.Migration):
                         default=0, verbose_name="حجم الملف بالبايت"
                     ),
                 ),
-                ("file_data", models.BinaryField(verbose_name="محتوى الحل")),
+                ("google_drive_file_id", models.CharField(blank=True, max_length=200, verbose_name="معرّف الحل في Google Drive")),
                 (
                     "student_note",
                     models.TextField(blank=True, verbose_name="ملاحظة الطالب"),
