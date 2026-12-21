@@ -29,9 +29,10 @@ table.data th { font-weight: 700; background: #fff; }
 th.rot { height: 92px; padding: 3px 0; }
 th.rot > span { writing-mode: vertical-rl; transform: rotate(180deg); display: inline-block; white-space: nowrap; }
 th.rot.wide > span { white-space: normal; max-height: 90px; line-height: 1.2; }
-td.nm { text-align: right; padding-right: 4px; min-width: 150px; }
+table.data td.nm { text-align: right; padding-right: 4px; min-width: 150px; }
 th.wrap { white-space: normal !important; }
-td.avg, th.avg { font-weight: 700; }
+table.data td.avg, table.data th.avg { font-weight: 700; }
+table.data th.sem { font-weight: 400; }
 tr.stu td { height: 18px; }
 .low { display: inline-block; border: 1.5px solid #d00; border-radius: 50%; padding: 0 3px; color: #d00; }
 [contenteditable] { outline: none; min-width: 12px; display: inline-block; }
@@ -182,14 +183,15 @@ body.printing .dt { border-bottom: 0; }
     }
     function rot(text, attrs, wide) { var th = el('th', attrs || {}); th.className = 'rot' + (wide ? ' wide' : ''); th.appendChild(el('span', {}, text)); return th; }
     S.forEach(function () {
-      r3.append(rot('الفصل الأول'), rot('الفصل الثاني'));
+      var t1 = rot('الفصل الأول'), t2 = rot('الفصل الثاني'); t1.classList.add('sem'); t2.classList.add('sem');
+      r3.append(t1, t2);
       var a = rot('المعدل السنوي'); a.classList.add('avg'); r3.appendChild(a);
     });
     r3.append(rot('احترام النظام', {rowspan: 2}), daysHead(), rot('الصف/ الصفوف التي أعادها الطالب/ة', {rowspan: 2}, true));
     if (upper) r3.appendChild(el('th', {colspan: 6}, 'نتائج فحص الإكمال'));
     r3.appendChild(rot('النتيجة السنوية', {rowspan: 2}));
     ['يوم', 'شهر', 'سنة'].forEach(function (t) { r4.appendChild(el('th', {}, t)); });
-    S.forEach(function () { for (var i = 0; i < 3; i++) r4.appendChild(el('th', {}, '100')); });
+    S.forEach(function () { for (var i = 0; i < 3; i++) r4.appendChild(el('th', {'class': i === 2 ? 'avg' : 'sem'}, '100')); });
     if (upper) for (var j = 0; j < 3; j++) r4.append(el('th', {}, 'اسم المبحث'), el('th', {}, 'العلامة'));
     thead.append(r1, r2, r3, r4);
     table.appendChild(thead);
