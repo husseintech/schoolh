@@ -1668,7 +1668,7 @@
     </script>
     {% if user.is_authenticated %}{% include 'school/_sidebar_grid.html' %}{% endif %}
     {% include 'school/_pwa_client.html' %}
-    {% if user.is_authenticated %}{% load marks_reminder_tags %}{% marks_reminder_popup %}{% endif %}
+    {% if user.is_authenticated %}{% load marks_reminder_tags %}{% marks_reminder_popup %}{% load agenda_reminder_tags %}{% agenda_reminder_popup %}{% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>

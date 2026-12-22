@@ -1,0 +1,63 @@
+{% if reminder %}
+<style>
+  #agendaReminder .modal-dialog{max-width:520px}
+  #agendaReminder .modal-content{border:0;border-radius:20px;overflow:hidden;background:#fff;color:#1f2d3d;box-shadow:0 24px 60px rgba(15,23,42,.35)}
+  #agendaReminder .agr-head{display:flex;align-items:center;gap:14px;background:#0A4733;color:#fff;padding:18px 20px}
+  #agendaReminder .agr-head i{font-size:1.9rem;color:#f2c14e;line-height:1}
+  #agendaReminder .agr-head h5{margin:0;font-weight:900;font-size:1.2rem;line-height:1.6;color:#fff}
+  #agendaReminder .agr-head p{margin:0;font-size:.88rem;color:#d5e8df}
+  #agendaReminder .agr-body{padding:16px 18px 4px;max-height:56vh;overflow:auto}
+  #agendaReminder .agr-task{border:1px solid #d9e4de;border-right:5px solid #d99b1c;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  #agendaReminder .agr-task h6{margin:0 0 4px;font-weight:800;font-size:1.05rem;color:#0A4733;overflow-wrap:anywhere}
+  #agendaReminder .agr-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 6px;line-height:1.75;font-size:.95rem}
+  #agendaReminder .agr-label{font-weight:700;font-size:.82rem;color:#526071}
+  #agendaReminder form{display:flex;gap:8px;margin-top:8px}
+  #agendaReminder form input[type=text]{flex:1;min-width:0;background:#fff;color:#1f2d3d;border-color:#c5d2cb}
+  #agendaReminder form button{white-space:nowrap}
+  #agendaReminder .agr-foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:8px 18px 18px}
+  @media (max-width:420px){#agendaReminder form{flex-direction:column}}
+  @media print{#agendaReminder{display:none!important}}
+</style>
+<div class="modal fade" id="agendaReminder" tabindex="-1" data-bs-backdrop="static" data-key="{{ reminder.key }}" aria-labelledby="agendaReminderTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="agr-head">
+      <i class="bi bi-calendar-check" aria-hidden="true"></i>
+      <div><h5 id="agendaReminderTitle">مهام اليوم للمتابعة</h5><p>{{ reminder.today|date:"l j/n/Y" }}</p></div>
+    </div>
+    <div class="agr-body" tabindex="0">
+      {% for task in reminder.tasks %}
+      <div class="agr-task">
+        <h6>{{ task.title }}</h6>
+        {% if task.description and task.description != task.title %}<p class="agr-text">{{ task.description }}</p>{% endif %}
+        {% if task.followup_actions %}<div class="agr-label">آلية المتابعة</div><p class="agr-text">{{ task.followup_actions }}</p>{% endif %}
+        <form method="post" action="{% url 'complete_agenda' task.id %}">{% csrf_token %}
+          <input type="text" class="form-control form-control-sm" name="completion_note" value="{{ task.completion_note }}" placeholder="كيف تم الإنجاز؟ (اختياري)" aria-label="كيف تم إنجاز: {{ task.title }}">
+          <button class="btn btn-sm btn-success fw-bold"><i class="bi bi-check-lg" aria-hidden="true"></i> تم الإنجاز</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="agr-foot">
+      <button type="button" class="btn btn-warning fw-bold px-4" data-bs-dismiss="modal">ذكّرني لاحقاً</button>
+      <a class="btn btn-outline-secondary" href="{% url 'agenda_list' %}">فتح الأجندة</a>
+    </div>
+  </div></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('agendaReminder');
+  if (window.top !== window.self) return;
+  // تظهر عند فتح المنصة وعند التحديث، لا عند كل انتقال بين الصفحات
+  var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+  var seen = null;
+  try { seen = sessionStorage.getItem('agendaReminder'); } catch (e) {}
+  if (seen === el.dataset.key && nav.type !== 'reload') return;
+  var wait = document.documentElement.classList.contains('splash-active') ? 2000 : 250;
+  setTimeout(function () {
+    if (!window.bootstrap) return;
+    bootstrap.Modal.getOrCreateInstance(el).show();
+    try { sessionStorage.setItem('agendaReminder', el.dataset.key); } catch (e) {}
+  }, wait);
+})();
+</script>
+{% endif %}
