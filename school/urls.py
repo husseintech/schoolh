@@ -7,7 +7,7 @@ from . import curriculum_assistant_views
 from . import curriculum_lessons_views
 from . import social_committee_views
 from . import attendance_followup
-from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates, marks_reminder
+from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates, marks_reminder, preschool_certificates
 from . import registers_views
 from . import exam_writer_views
 from . import level_analytics_views
@@ -360,6 +360,8 @@ urlpatterns = [
     path('certificates/manage/', certificate_views.certificates_manage, name='certificates_manage'),
     path('certificates/<int:nomination_id>/print/', certificate_views.certificate_print, name='certificate_print'),
     path('certificates/print-all/', certificate_views.certificates_print_all, name='certificates_print_all'),
+    path('certificates/preschool/', preschool_certificates.preschool_certificates, name='preschool_certificates'),
+    path('certificates/preschool/print/', preschool_certificates.preschool_certificates_print, name='preschool_certificates_print'),
     path('certificates/export/', certificate_views.certificates_export, name='certificates_export'),
 
     # WhatsApp group links

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شهادات تقدير الصف التمهيدي</title>
+<link rel="stylesheet" href="/static/school/fonts/certificates/fonts.css">
+<style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#e9edf1}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px;background:#fff;border-bottom:1px solid #d5dce5;font:600 15px Tajawal,Arial,sans-serif}
+.bar button,.bar a{border:0;border-radius:9px;padding:10px 20px;font:700 15px Tajawal,Arial,sans-serif;cursor:pointer;text-decoration:none;background:#eef2f6;color:#243c54}
+.bar button{background:#176b4d;color:#fff}
+.sheet{position:relative;width:297mm;height:210mm;margin:14px auto;overflow:hidden;background:#fff;break-after:page;color:#1d2433;font-family:'El Messiri','Amiri',serif;text-align:center}
+.sheet:last-of-type{break-after:auto}
+.sheet img{position:absolute;inset:0;width:100%;height:100%}
+.sheet>div{position:absolute}
+.m{--accent:#26547c}.f{--accent:#a9564c}
+.name{top:84.3mm;left:32mm;width:232mm;height:19mm;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:40pt;font-weight:700;color:var(--accent);line-height:1.2}
+@media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0}.sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="bar"><span>{{ rows|length }} شهادة</span><button type="button" onclick="window.print()">طباعة أو حفظ PDF</button><a href="{% url 'preschool_certificates' %}">رجوع للتعديل</a></div>
+{% for r in rows %}
+<section class="sheet {{ r.gender }}">
+  <img src="/static/school/img/preschool-certificates/{% if r.gender == 'f' %}girl{% else %}boy{% endif %}.jpg" alt="">
+  <div class="name"><span>{{ r.student.full_name }}</span></div>
+</section>
+{% empty %}<p style="text-align:center;font:600 18px Tajawal,Arial">لم تُحدَّد أي شهادة. ارجع واختر الطلاب.</p>{% endfor %}
+<script>
+document.fonts.ready.then(function(){document.querySelectorAll('.name').forEach(function(n){
+  var s=n.firstElementChild,size=40;while(s.offsetWidth>n.clientWidth&&size>20){size--;n.style.fontSize=size+'pt'}})});
+</script>
+</body></html>

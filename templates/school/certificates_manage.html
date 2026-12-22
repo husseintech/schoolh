@@ -77,6 +77,7 @@
                 <a href="{% url 'certificates_print_all' %}?{{ qs }}" class="btn btn-success" target="_blank"><i class="bi bi-printer"></i> طباعة المعتمدين المعروضين</a>
                 <a href="{% url 'certificates_print_all' %}?{{ qs }}&autosave=1" class="btn btn-outline-success" target="_blank"><i class="bi bi-images"></i> حفظ المعتمدين كصور JPG</a>
                 <a href="{% url 'certificates_export' %}?{{ qs }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel"></i> تصدير Excel</a>
+                {% if can_review %}<a href="{% url 'preschool_certificates' %}" class="btn fw-bold" style="background:#9dd6d7;color:#17324d"><i class="bi bi-balloon-heart-fill"></i> شهادات الصف التمهيدي</a>{% endif %}
                 {% if user.profile.role == 'admin' %}<a href="{% url 'marks_nominate' %}" class="btn btn-outline-success"><i class="bi bi-journal-check"></i> ترشيح المستحقين من العلامات</a>{% endif %}
                 {% if can_review %}<button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#addStudentModal"><i class="bi bi-person-plus"></i> إضافة طالب</button>{% endif %}
                 {% if classes_without %}

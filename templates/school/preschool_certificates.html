@@ -1,0 +1,42 @@
+{% extends 'school/base.html' %}
+{% block title %}شهادات الصف التمهيدي{% endblock %}
+{% block page_heading %}شهادات تقدير الصف التمهيدي{% endblock %}
+{% block content %}
+<style>
+.pk-seg{display:inline-flex;border:1px solid #d5dce5;border-radius:999px;overflow:hidden}
+.pk-seg input{position:absolute;opacity:0;pointer-events:none}
+.pk-seg label{padding:5px 18px;margin:0;cursor:pointer;font-weight:700;color:#667085}
+.pk-seg input:checked+label.m{background:#9dd6d7;color:#17324d}
+.pk-seg input:checked+label.f{background:#f9c9c6;color:#6d2f28}
+.pk-seg input:focus-visible+label{outline:2px solid #26547c;outline-offset:-2px}
+.pk-thumb{width:100%;border-radius:10px;border:1px solid #e3e8ef}
+</style>
+<form method="post">{% csrf_token %}
+<div class="row g-3 mb-3" style="max-width:640px">
+  <div class="col-6"><img class="pk-thumb" src="/static/school/img/preschool-certificates/boy.jpg" alt="تصميم الذكور الأزرق"><div class="small fw-bold text-center mt-1">للذكور</div></div>
+  <div class="col-6"><img class="pk-thumb" src="/static/school/img/preschool-certificates/girl.jpg" alt="تصميم الإناث الوردي"><div class="small fw-bold text-center mt-1">للإناث</div></div>
+</div>
+
+{% if unsure_count %}<div class="alert alert-warning"><i class="bi bi-exclamation-triangle-fill"></i> اقترحت المنصة «ذكر» أو «أنثى» من الاسم الأول. راجع القائمة، وخاصة <b>{{ unsure_count }}</b> بجانبها «تأكد»؛ يُحفظ اختيارك فلا تعيده لاحقاً.</div>{% endif %}
+
+<div class="card mb-3"><div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+  <label class="fw-bold mb-0"><input type="checkbox" class="form-check-input" id="pkAll" checked> كل الطلاب ({{ rows|length }})</label>
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-light" name="action" value="save"><i class="bi bi-save"></i> حفظ</button>
+    <button class="btn btn-success fw-bold" name="action" value="print"><i class="bi bi-printer-fill text-white"></i> حفظ ثم معاينة وطباعة</button></div>
+</div><div class="table-responsive"><table class="table align-middle mb-0"><tbody>
+{% for r in rows %}<tr>
+  <td style="width:44px"><input type="checkbox" class="form-check-input pk-one" name="ids" value="{{ r.student.pk }}" checked aria-label="طباعة شهادة {{ r.student.full_name }}"></td>
+  <td class="fw-bold">{{ r.student.full_name }} {% if r.unsure %}<span class="badge text-bg-warning">تأكد</span>{% endif %}</td>
+  <td class="text-end"><span class="pk-seg position-relative">
+    <input type="radio" name="gender_{{ r.student.pk }}" id="m{{ r.student.pk }}" value="m" {% if r.gender == 'm' %}checked{% endif %}><label class="m" for="m{{ r.student.pk }}">ذكر</label>
+    <input type="radio" name="gender_{{ r.student.pk }}" id="f{{ r.student.pk }}" value="f" {% if r.gender == 'f' %}checked{% endif %}><label class="f" for="f{{ r.student.pk }}">أنثى</label></span></td>
+</tr>{% empty %}<tr><td class="text-center text-muted py-4">لا يوجد طلاب في الصف التمهيدي.</td></tr>{% endfor %}
+</tbody></table></div></div>
+</form>
+<script>
+(function(){var all=document.getElementById('pkAll'),ones=[].slice.call(document.querySelectorAll('.pk-one'));
+all.addEventListener('change',function(){ones.forEach(function(c){c.checked=all.checked})});
+ones.forEach(function(c){c.addEventListener('change',function(){all.checked=ones.every(function(x){return x.checked})})});})();
+</script>
+{% endblock %}
