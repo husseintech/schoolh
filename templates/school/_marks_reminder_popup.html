@@ -1,0 +1,83 @@
+{% if reminder %}
+<style>
+  #marksReminder .modal-dialog{max-width:480px;padding-top:150px}
+  #marksReminder .modal-content{border:0;border-radius:22px;overflow:visible;box-shadow:0 24px 60px rgba(15,23,42,.35)}
+  #marksReminder .mrp-man{position:absolute;bottom:calc(100% - 26px);left:50%;width:210px;margin-left:-105px;pointer-events:none}
+  #marksReminder .mrp-head{position:relative;background:#b42318;color:#fff;border-radius:22px 22px 0 0;padding:18px 20px 14px;text-align:center}
+  #marksReminder .mrp-head h5{margin:0;font-weight:900;font-size:1.2rem;line-height:1.6}
+  #marksReminder .mrp-body{padding:16px 18px 6px;max-height:42vh;overflow:auto}
+  #marksReminder .mrp-sem{font-weight:800;color:#526071;font-size:.88rem;margin:2px 0 8px}
+  #marksReminder ul{list-style:none;margin:0 0 12px;padding:0}
+  #marksReminder li{background:#fff5f4;border:1px solid #fbd5d1;border-radius:12px;padding:9px 13px;margin-bottom:8px}
+  #marksReminder li b{display:block;color:#7a1a12;font-size:1rem}
+  #marksReminder li span{display:block;font-size:.88rem;color:#475467}
+  #marksReminder .mrp-foot{padding:10px 18px 18px;text-align:center}
+  #marksReminder .mrp-sign{font-weight:800;color:#1f2d3d;line-height:1.8;margin-bottom:12px}
+  #marksReminder .mrp-sign strong{display:block;font-size:1.12rem;color:#0A4733}
+  #marksReminder .mrp-note{font-size:.76rem;color:#667085;margin:10px 0 0}
+  #marksReminder .mrp-arm{transform-origin:158px 150px;animation:mrpWag 1s ease-in-out infinite alternate}
+  #marksReminder .mrp-steam{animation:mrpSteam 1.6s ease-in-out infinite alternate}
+  @keyframes mrpWag{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}
+  @keyframes mrpSteam{from{opacity:.35}to{opacity:1}}
+  @media (max-height:640px){#marksReminder .modal-dialog{padding-top:112px}#marksReminder .mrp-man{width:160px;margin-left:-80px}}
+  @media (prefers-reduced-motion:reduce){#marksReminder .mrp-arm,#marksReminder .mrp-steam{animation:none}}
+  @media print{#marksReminder{display:none!important}}
+</style>
+<div class="modal fade" id="marksReminder" tabindex="-1" data-bs-backdrop="static" aria-labelledby="marksReminderTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <svg class="mrp-man" viewBox="0 0 240 200" role="img" aria-label="شخصية كرتونية غاضبة تمسك عصا">
+      <!-- بخار الغضب -->
+      <g class="mrp-steam" fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round">
+        <path d="M62 40q-10-8-3-18"/><path d="M48 58q-13-3-13-15"/><path d="M150 26q8-7 3-17"/>
+      </g>
+      <!-- الجسم -->
+      <path d="M44 200c0-38 22-58 62-58s62 20 62 58z" fill="#26547c"/>
+      <path d="M88 142l18 22 18-22z" fill="#fff"/>
+      <path d="M101 160h10l5 34-10 6-10-6z" fill="#d99b1c"/>
+      <!-- اليد على الخصر -->
+      <path d="M54 164q-26 10-14 34" fill="none" stroke="#1d4263" stroke-width="17" stroke-linecap="round"/>
+      <!-- الذراع والعصا -->
+      <g class="mrp-arm">
+        <path d="M190 118L222 14" stroke="#8a5a2b" stroke-width="9" stroke-linecap="round"/>
+        <path d="M192 112L221 18" stroke="#b98146" stroke-width="3" stroke-linecap="round"/>
+        <path d="M158 160Q186 150 190 118" fill="none" stroke="#26547c" stroke-width="19" stroke-linecap="round"/>
+        <circle cx="192" cy="110" r="14" fill="#f2b48c"/>
+        <path d="M181 106h20M181 113h20" stroke="#d58f66" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+      <!-- الرأس -->
+      <circle cx="58" cy="94" r="11" fill="#f0a884"/><circle cx="154" cy="94" r="11" fill="#f0a884"/>
+      <path d="M58 86c0-34 18-52 48-52s48 18 48 52c0 38-20 62-48 62s-48-24-48-62z" fill="#f7b796"/>
+      <path d="M56 80c-4-38 20-56 50-56 32 0 54 18 50 56-6-16-14-24-22-28-18 8-42 8-58 0-8 6-16 14-20 28z" fill="#2b2b33"/>
+      <circle cx="76" cy="112" r="9" fill="#ee7f6b" opacity=".6"/><circle cx="136" cy="112" r="9" fill="#ee7f6b" opacity=".6"/>
+      <!-- العينان والحاجبان -->
+      <ellipse cx="87" cy="92" rx="10" ry="9" fill="#fff"/><ellipse cx="125" cy="92" rx="10" ry="9" fill="#fff"/>
+      <circle cx="90" cy="94" r="4.6" fill="#1d1d24"/><circle cx="122" cy="94" r="4.6" fill="#1d1d24"/>
+      <path d="M70 73l29 13M142 73l-29 13" stroke="#2b2b33" stroke-width="8" stroke-linecap="round"/>
+      <path d="M106 96q-9 13 0 14" fill="none" stroke="#d58f66" stroke-width="4" stroke-linecap="round"/>
+      <!-- الشارب والفم الزعلان -->
+      <path d="M106 114c-8-3-20 0-25 8 9 2 19 1 25-3 6 4 16 5 25 3-5-8-17-11-25-8z" fill="#2b2b33"/>
+      <path d="M90 137q16-14 32 0" fill="none" stroke="#8c2f24" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <div class="mrp-head"><h5 id="marksReminderTitle">بقي عليك من العلامات ما يلي</h5></div>
+    <div class="mrp-body" tabindex="0">
+      {% for sem in reminder.semesters %}
+      <div class="mrp-sem">{{ sem.name }}</div>
+      <ul>{% for it in sem.items %}<li><b>{{ it.subject }} — {{ it.class }}</b>{% for exam in it.exams %}<span>{{ exam }}</span>{% endfor %}</li>{% endfor %}</ul>
+      {% endfor %}
+    </div>
+    <div class="mrp-foot">
+      <div class="mrp-sign">مع تحياتي<strong>مدير المدرسة حسين حمامدة</strong></div>
+      <button type="button" class="btn btn-success fw-bold px-4" data-bs-dismiss="modal">حسناً، سأكملها</button>
+      <p class="mrp-note">حسب آخر قراءة للعلامات من الإيسكول{% if reminder.last_sync %} ({{ reminder.last_sync|date:"j/n/Y" }}){% endif %}. إن أدخلتها بعد ذلك فستختفي بعد القراءة التالية.</p>
+    </div>
+  </div></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('marksReminder');
+  // بعد شاشة الشعار الافتتاحية إن كانت ظاهرة
+  var wait = document.documentElement.classList.contains('splash-active') ? 2000 : 250;
+  setTimeout(function () { if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show(); }, wait);
+})();
+</script>
+{% endif %}

@@ -1,0 +1,19 @@
+{% if recipients %}
+<p class="mb-2">سيصل التذكير إلى <b>{{ recipients|length }}</b> معلماً، ويرى كل معلم علاماته الناقصة هو فقط:</p>
+<div class="mr-list">
+  {% for r in recipients %}
+  <div class="mr-row"><b>{{ r.teacher.full_name }}</b><span>{{ r.items|join:"، " }}</span></div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-success mb-0"><i class="bi bi-check-circle-fill"></i> لا توجد علامات ناقصة على أي معلم.</div>
+{% endif %}
+{% if unassigned %}
+<div class="alert alert-warning mt-3 mb-0 small"><b>لن يصل تذكير بهذه المواد</b> لأن معلمها غير محدد في جدول الحصص: {{ unassigned|join:"، " }}</div>
+{% endif %}
+<p class="small text-muted mt-3 mb-0">
+  النقص محسوب من آخر قراءة لعلامات الإيسكول{% if last_sync %} ({{ last_sync|date:"j/n/Y H:i" }}){% endif %}؛ زامن العلامات أولاً إن كانت قديمة.
+  {% if last_sent %}<br>آخر تذكير أُرسل: {{ last_sent|date:"j/n/Y H:i" }}.{% endif %}
+  <br>تبقى الشاشة تظهر للمعلم مع كل دخول لمدة {{ days }} أيام، أو حتى تكتمل علاماته.
+</p>
+{% if recipients %}<span data-can-send hidden></span>{% endif %}

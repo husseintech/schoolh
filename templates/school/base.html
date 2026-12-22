@@ -1668,6 +1668,7 @@
     </script>
     {% if user.is_authenticated %}{% include 'school/_sidebar_grid.html' %}{% endif %}
     {% include 'school/_pwa_client.html' %}
+    {% if user.is_authenticated %}{% load marks_reminder_tags %}{% marks_reminder_popup %}{% endif %}
     {% block extra_js %}{% endblock %}
 </body>
 </html>
