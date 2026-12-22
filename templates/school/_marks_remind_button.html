@@ -1,0 +1,41 @@
+<style>
+  .mr-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:50px;padding:9px 18px;font-weight:800;color:#fff;background:#b42318;box-shadow:0 6px 16px rgba(180,35,24,.25)}
+  .mr-btn:hover{background:#912018;color:#fff}.mr-btn:focus-visible{outline:3px solid #fda29b;outline-offset:2px}
+  .mr-list{max-height:44vh;overflow:auto;border:1px solid #e3e8ef;border-radius:12px}
+  .mr-row{padding:9px 13px;border-bottom:1px solid #eef2f6}.mr-row:last-child{border-bottom:0}
+  .mr-row b{display:block;color:#1f2d3d}.mr-row span{font-size:.86rem;color:#526071}
+</style>
+<button type="button" class="mr-btn" data-bs-toggle="modal" data-bs-target="#marksRemindModal">
+  <i class="bi bi-megaphone-fill"></i> تذكير المعلمين بالعلامات الناقصة
+</button>
+<div class="modal fade" id="marksRemindModal" tabindex="-1" aria-labelledby="marksRemindTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content" style="border-radius:18px">
+    <div class="modal-header"><h5 class="modal-title fs-6 fw-bold" id="marksRemindTitle">تذكير المعلمين بالعلامات الناقصة</h5>
+      <button type="button" class="btn-close" style="margin:0 auto 0 0" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
+    <div class="modal-body" id="marksRemindBody" aria-live="polite"></div>
+    <form class="modal-footer" method="post" action="{% url 'marks_remind' %}" id="marksRemindForm">{% csrf_token %}
+      <button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button>
+      <button type="submit" class="btn btn-danger fw-bold" disabled><i class="bi bi-send-fill"></i> إرسال التذكير الآن</button>
+    </form>
+  </div></div>
+</div>
+<script>
+(function () {
+  var modal = document.getElementById('marksRemindModal');
+  var body = document.getElementById('marksRemindBody'), form = document.getElementById('marksRemindForm');
+  var send = form.querySelector('[type=submit]');
+  document.body.appendChild(modal);
+  modal.addEventListener('show.bs.modal', function () {
+    send.disabled = true;
+    body.textContent = 'جاري حصر العلامات الناقصة…';
+    fetch(form.action, {credentials: 'same-origin'}).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      body.innerHTML = html;
+      send.disabled = !body.querySelector('[data-can-send]');
+    }).catch(function () { body.textContent = 'تعذر حصر العلامات. أغلق النافذة وحاول مرة أخرى.'; });
+  });
+  form.addEventListener('submit', function () { send.disabled = true; send.textContent = 'جاري الإرسال…'; });
+})();
+</script>
