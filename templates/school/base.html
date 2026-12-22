@@ -1310,6 +1310,9 @@
         </a>
         {% endif %}
         {% if user.profile.role == 'admin' %}
+        <a href="{% url 'reset_data' %}" class="nav-link {% if request.resolver_match.url_name == 'reset_data' %}active{% endif %}">
+            <i class="bi bi-database-fill-gear"></i> إدارة المنصة
+        </a>
         <a href="{% url 'audit_log_list' %}" class="nav-link {% if request.resolver_match.url_name == 'audit_log_list' %}active{% endif %}">
             <i class="bi bi-clock-history"></i> سجل التعديلات
         </a>

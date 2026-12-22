@@ -1,69 +1,114 @@
 {% extends 'school/base.html' %}
-{% block title %}تفريغ البيانات{% endblock %}
-{% block page_heading %}تفريغ البيانات (بداية عام جديد){% endblock %}
+{% block title %}إدارة المنصة{% endblock %}
+{% block page_heading %}إدارة المنصة: تفريغ البيانات{% endblock %}
 {% block content %}
-<div class="alert alert-warning">
-    <i class="bi bi-exclamation-triangle-fill"></i>
-    <strong>تنبيه:</strong> هذه الصفحة لحذف البيانات نهائياً عند بداية عام جديد. <u>ننصح بتنزيل نسخة احتياطية أولاً</u> من صفحة النسخ الاحتياطي قبل أي تفريغ.
+<div class="alert alert-warning d-flex flex-wrap align-items-center gap-3">
+    <div class="flex-grow-1">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <strong>الحذف نهائي ولا يمكن التراجع عنه من المنصة.</strong> نزّل نسخة احتياطية قبل أي تفريغ.
+    </div>
+    <a href="{% url 'backup_data' %}" class="btn btn-sm btn-success"><i class="bi bi-download"></i> النسخ الاحتياطي</a>
 </div>
+
+<input type="search" id="mtSearch" class="form-control mb-3" placeholder="ابحث عن جدول…" aria-label="ابحث عن جدول">
 
 <div class="row g-4">
-    <div class="col-md-5">
+    {% for g in groups %}
+    <div class="col-lg-6 mt-group">
         <div class="card">
-            <div class="card-header bg-danger text-white"><i class="bi bi-person-x-fill"></i> تفريغ سجلات كاملة مع ما يرتبط بها</div>
-            <div class="card-body">
-                <p class="text-muted small">تحذف القسم بالكامل مع كل البيانات المرتبطة به (مثال: حذف الطلاب يحذف ملاحظاتهم وأذوناتهم ومسوحهم).</p>
-                <div class="list-group">
-                    {% for key, label in full_groups %}
-                    <form method="post" class="list-group-item d-flex justify-content-between align-items-center" onsubmit="return confirm('سيتم حذف «{{ label }}» وجميع البيانات المرتبطة نهائياً. هل أنت متأكد؟')">
-                        {% csrf_token %}
-                        <span><strong>{{ label }}</strong> <span class="text-muted small">(كل سجلاته)</span></span>
-                        <input type="hidden" name="action" value="flush_related">
-                        <input type="hidden" name="key" value="{{ key }}">
-                        <input type="hidden" name="confirm" value="YES">
-                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> {% if c.key == 'exam_writer' %}حذف عام{% else %}تفريغ{% endif %}</button>
-                    </form>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong><i class="bi {{ g.icon }}"></i> {{ g.title }}</strong>
+                <span class="badge bg-secondary">{{ g.total }} سجل</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th>الجدول</th><th>السجلات</th><th></th></tr></thead>
+                    <tbody>
+                    {% for c in g.items %}
+                    <tr class="mt-row">
+                        <td>{{ c.label }}
+                            {% if c.detail %}<div class="small text-muted">{{ c.detail }}</div>{% endif %}
+                            {% if c.note %}<div class="small text-danger">{{ c.note }}</div>{% endif %}
+                        </td>
+                        <td><span class="badge {% if c.count %}bg-primary{% else %}bg-light text-muted{% endif %}">{{ c.count }}</span></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-outline-danger btn-sm text-nowrap" data-mt-action="flush_one" data-mt-key="{{ c.key }}" data-mt-label="{{ c.label }}" data-mt-count="{{ c.count }}" data-mt-note="{{ c.note }}"{% if not c.count %} disabled{% endif %}><i class="bi bi-trash"></i> تفريغ</button>
+                        </td>
+                    </tr>
                     {% endfor %}
-                </div>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-    <div class="col-md-7">
-        <div class="card">
-            <div class="card-header bg-warning text-dark"><i class="bi bi-eraser-fill"></i> تفريغ جداول بيانات محددة</div>
-            <div class="card-body">
-                <p class="text-muted small">اختر الجداول التي تريد تفريغها فقط دون المساس بالطلاب أو المعلمين.</p>
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered">
-                        <thead class="table-light">
-                            <tr><th>القسم</th><th>عدد السجلات</th><th></th></tr>
-                        </thead>
-                        <tbody>
-                            {% for c in counts %}
-                            <tr>
-                                <td>{{ c.label }}{% if c.detail %}<div class="small text-muted mt-1">{{ c.detail }}</div>{% endif %}</td>
-                                <td><span class="badge bg-secondary">{{ c.count }}</span></td>
-                                <td class="text-center">
-                                    <form method="post" style="display:inline" onsubmit="return confirm('سيتم حذف {{ c.count }} سجل من «{{ c.label }}» نهائياً. هل أنت متأكد؟')">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="flush_one">
-                                        <input type="hidden" name="key" value="{{ c.key }}">
-                                        <input type="hidden" name="confirm" value="YES">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> تفريغ</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    {% endfor %}
+</div>
+
+<div class="card border-danger mt-4">
+    <div class="card-header bg-danger text-white"><i class="bi bi-person-x-fill"></i> تفريغ كامل مع كل ما يرتبط به</div>
+    <div class="list-group list-group-flush">
+        {% for g in full_groups %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
+            <div><strong>{{ g.label }}</strong> <span class="badge bg-secondary">{{ g.count }}</span>
+                <div class="small text-danger">{{ g.note }}</div></div>
+            <button type="button" class="btn btn-danger btn-sm text-nowrap" data-mt-action="flush_related" data-mt-key="{{ g.key }}" data-mt-label="{{ g.label }}" data-mt-count="{{ g.count }}" data-mt-note="{{ g.note }}"{% if not g.count %} disabled{% endif %}><i class="bi bi-trash"></i> تفريغ كامل</button>
         </div>
+        {% endfor %}
     </div>
 </div>
 
-<div class="text-center mt-4">
-    <a href="{% url 'backup_data' %}" class="btn btn-outline-info"><i class="bi bi-database-check"></i> الذهاب للنسخ الاحتياطي</a>
-    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">العودة للوحة التحكم</a>
-</div>
+<details class="card mt-4">
+    <summary class="card-header"><i class="bi bi-shield-lock-fill"></i> جداول محمية لا تُفرّغ من هنا ({{ kept|length }})</summary>
+    <ul class="list-group list-group-flush">
+        {% for k in kept %}<li class="list-group-item"><strong>{{ k.label }}:</strong> <span class="text-muted">{{ k.why }}</span></li>{% endfor %}
+    </ul>
+</details>
+
+<div class="text-center mt-4"><a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">العودة للوحة التحكم</a></div>
+
+<dialog id="mtDialog" aria-labelledby="mtTitle" style="border:0;border-radius:14px;padding:0;width:min(440px,92vw);margin:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <form method="post" id="mtForm" class="p-4">
+        {% csrf_token %}
+        <input type="hidden" name="action"><input type="hidden" name="key">
+        <h5 id="mtTitle" class="text-danger fw-bold"></h5>
+        <p id="mtInfo" class="mb-2"></p>
+        <label for="mtConfirm" class="form-label">للتأكيد اكتب كلمة <strong>{{ confirm_word }}</strong></label>
+        <input type="text" name="confirm" id="mtConfirm" class="form-control mb-3" autocomplete="off" required>
+        <div class="d-flex gap-2">
+            <button type="submit" id="mtSubmit" class="btn btn-danger flex-grow-1" disabled>حذف نهائي</button>
+            <button type="button" id="mtCancel" class="btn btn-outline-secondary">إلغاء</button>
+        </div>
+    </form>
+</dialog>
+<script>
+(function () {
+    const dialog = document.getElementById('mtDialog'), form = document.getElementById('mtForm');
+    const input = document.getElementById('mtConfirm'), submit = document.getElementById('mtSubmit');
+    const word = '{{ confirm_word|escapejs }}';
+    document.querySelectorAll('[data-mt-action]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const d = button.dataset;
+            form.elements.action.value = d.mtAction;
+            form.elements.key.value = d.mtKey;
+            document.getElementById('mtTitle').textContent = 'تفريغ «' + d.mtLabel + '»';
+            document.getElementById('mtInfo').textContent = 'سيُحذف ' + d.mtCount + ' سجل نهائياً. ' + d.mtNote;
+            input.value = ''; submit.disabled = true;
+            dialog.showModal(); input.focus();
+        });
+    });
+    input.addEventListener('input', function () { submit.disabled = input.value.trim() !== word; });
+    form.addEventListener('submit', function () { submit.disabled = true; submit.textContent = 'جارٍ الحذف…'; });
+    document.getElementById('mtCancel').addEventListener('click', function () { dialog.close(); });
+    document.getElementById('mtSearch').addEventListener('input', function () {
+        const q = this.value.trim();
+        document.querySelectorAll('.mt-group').forEach(function (group) {
+            let any = false;
+            group.querySelectorAll('.mt-row').forEach(function (row) {
+                const show = row.cells[0].textContent.includes(q); row.hidden = !show; any = any || show;
+            });
+            group.hidden = !any;
+        });
+    });
+})();
+</script>
 {% endblock %}

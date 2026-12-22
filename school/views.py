@@ -17,8 +17,7 @@ from django.core.paginator import Paginator
 from django.utils import timezone
 from django.conf import settings
 from dotenv import set_key
-from .models import Profile, Student, Note, Teacher, TeacherNote, Announcement, Agenda, StudentLeave, StudentLevel, ExamAnalysis, Message, Class, Subject, UserPermission, DEFAULT_PERMISSIONS, has_perm, can_view, LessonLink, StudentLateness, SchoolInfo, Meeting, SupervisorVisit, Notification, InspectionVisit, VisitProgram, Nomination, Certificate, StudentAbsence, TeacherScheduleEntry, LoginCounter, LoginEvent, StudentSurvey, SurveyFieldFollowUp, WhatsAppGroup, IncomingLetter, OutgoingLetter, TeacherFollowup, ReciprocalVisit, ExternalSchoolVisit, NoObjection, AuditLog, StudentWarning, GuardianSummons, StudentAssistantLog, SocialCommitteePayment, SocialCommitteeExpense, Warden, WardenFollowup, VisitProgramDriveFile, ExamPaper
-from .models import CurriculumConversation
+from .models import Profile, Student, Note, Teacher, TeacherNote, Announcement, Agenda, StudentLeave, StudentLevel, ExamAnalysis, Message, Class, Subject, UserPermission, DEFAULT_PERMISSIONS, has_perm, can_view, LessonLink, StudentLateness, SchoolInfo, Meeting, SupervisorVisit, Notification, InspectionVisit, VisitProgram, StudentAbsence, TeacherScheduleEntry, LoginCounter, LoginEvent, StudentSurvey, SurveyFieldFollowUp, WhatsAppGroup, IncomingLetter, OutgoingLetter, TeacherFollowup, ReciprocalVisit, ExternalSchoolVisit, NoObjection, AuditLog, StudentWarning, GuardianSummons, Warden, WardenFollowup, VisitProgramDriveFile
 from .forms import (StudentForm, NoteForm, StudentEditForm, TeacherForm, TeacherEditForm,
     TeacherNoteForm, AnnouncementForm, AgendaForm, AgendaCompleteForm,
     StudentLeaveForm, StudentLevelForm, ExamAnalysisForm, MessageForm,
@@ -5641,17 +5640,20 @@ def backup_data(request):
         messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
         return redirect('dashboard')
 
+    import gzip
     import tempfile
     from django.core.management import call_command
 
-    EXCLUDED = ['contenttypes', 'sessions', 'admin']
+    # رمز Google Drive سرّي فلا يوضع في ملف يُنزَّل.
+    EXCLUDED = ['contenttypes', 'sessions', 'admin', 'open_learning.googledrivetoken']
 
     if request.method == 'POST':
         restore_file = request.FILES.get('backup_file')
-        if not restore_file or not restore_file.name.endswith('.json'):
+        if not restore_file or not restore_file.name.endswith(('.json', '.json.gz')):
             messages.error(request, 'يرجى اختيار ملف JSON صالح')
             return redirect('backup_data')
-        tmp = tempfile.NamedTemporaryFile(suffix='.json', delete=False, dir='/tmp' if os.getenv('VERCEL') else None)
+        tmp = tempfile.NamedTemporaryFile(
+            suffix='.json.gz' if restore_file.name.endswith('.gz') else '.json', delete=False, dir='/tmp' if os.getenv('VERCEL') else None)
         try:
             tmp.write(restore_file.read())
             tmp.close()
@@ -5668,179 +5670,17 @@ def backup_data(request):
         return render(request, 'school/backup_data.html')
 
     out = io.StringIO()
-    call_command('dumpdata', 'school', 'auth', exclude=EXCLUDED, stdout=out, verbosity=0)
-    filename = f'backup_{date.today().strftime("%Y%m%d")}.json'
-    response = HttpResponse(out.getvalue(), content_type='application/json')
+    call_command('dumpdata', 'school', 'open_learning', 'auth', exclude=EXCLUDED, stdout=out, verbosity=0)
+    # الضغط يُبقي الملف ضمن حد حجم الاستجابة في Vercel، وloaddata يقرأ json.gz مباشرة.
+    filename = f'backup_{date.today().strftime("%Y%m%d")}.json.gz'
+    response = HttpResponse(gzip.compress(out.getvalue().encode('utf-8')), content_type='application/gzip')
     response['Content-Disposition'] = f'attachment; filename={filename}'
     return response
 
 
 # ─── Reset / Flush Data ───────────────────────────────────────────────────────
 
-CLEARABLE_TABLES = [
-    ('leaves', 'أذونات المغادرة', StudentLeave, ['student']),
-    ('notes', 'ملاحظات الطلاب', Note, ['student']),
-    ('lateness', 'تأخيرات الطلاب', StudentLateness, ['student']),
-    ('absence', 'غياب الطلاب', StudentAbsence, ['student']),
-    ('levels', 'مستويات الطلاب', StudentLevel, ['student']),
-    ('survey', 'المسوح الصحية والاجتماعية', StudentSurvey, ['student']),
-    ('visits', 'زيارات المشرفين', SupervisorVisit, ['teacher']),
-    ('inspection_visits', 'الزيارات الإشرافية', InspectionVisit, ['teacher']),
-    ('visit_program', 'برنامج الزيارات', VisitProgram, ['teacher']),
-    ('meetings', 'اجتماعات المعلمين', Meeting, ['teacher']),
-    ('exams', 'تحليل الامتحانات', ExamAnalysis, []),
-    ('messages', 'الرسائل', Message, []),
-    ('announcements', 'الإعلانات', Announcement, []),
-    ('agenda', 'الأجندة', Agenda, []),
-    ('schedule', 'الجدول اليومي للمعلمين', TeacherScheduleEntry, []),
-    ('notifications', 'الإشعارات', Notification, []),
-    ('certificates', 'شهادات التقدير', Certificate, []),
-    ('nominations', 'ترشيحات المتفوقين', Nomination, []),
-    ('teacher_notes', 'ملاحظات المعلمين', TeacherNote, []),
-    ('social_committee', 'اللجنة الاجتماعية (المدفوعات والمشتريات)', SocialCommitteePayment, []),
-    ('lesson_links', 'روابط الدروس', LessonLink, []),
-    ('whatsapp_groups', 'روابط واتساب الصفوف', WhatsAppGroup, []),
-    ('incoming', 'سجل الوارد', IncomingLetter, ['created_by']),
-    ('outgoing', 'سجل الصادر', OutgoingLetter, ['created_by']),
-    ('teacher_followups', 'متابعة المعلمين', TeacherFollowup, ['teacher']),
-    ('reciprocal_visits', 'الزيارات التبادلية', ReciprocalVisit, ['teacher']),
-    ('external_school_visits', 'الزيارات إلى مدارس أخرى', ExternalSchoolVisit, ['teacher']),
-    ('no_objections', 'لا مانع', NoObjection, ['created_by']),
-    ('warnings', 'إنذارات الطلاب', StudentWarning, ['student']),
-    ('summons', 'استدعاءات أولياء الأمور', GuardianSummons, ['student']),
-    ('student_assistant_logs', 'سجل محادثات مساعد الطلاب', StudentAssistantLog, ['student']),
-    ('curriculum_conversations', 'محادثات مساعد المنهاج', CurriculumConversation, ['student']),
-]
-
-
-def get_clearable_tables():
-    """Central registry for every feature that offers independent year-start clearing.
-
-    Project rule: every new feature that stores operational records must be
-    registered here and covered by a reset-safety test before release.
-    """
-    from open_learning.models import SchoolRadioEntry
-    return [
-        *CLEARABLE_TABLES,
-        ('school_radio', 'ملف الإذاعة المدرسية وصورها', SchoolRadioEntry, []),
-        ('exam_writer', 'الاختبارات المكتوبة والأسئلة المحفوظة', ExamPaper, []),
-    ]
-
-DEPENDENT_MODELS = {
-    'students': [Note, StudentLeave, StudentLateness, StudentAbsence, StudentLevel, StudentSurvey, LoginCounter, StudentWarning, GuardianSummons, StudentAssistantLog, CurriculumConversation],
-    'teachers': [TeacherNote, Meeting, SupervisorVisit, InspectionVisit, VisitProgram, TeacherScheduleEntry, TeacherFollowup, ReciprocalVisit, ExternalSchoolVisit],
-    'classes': [Student, TeacherScheduleEntry, WhatsAppGroup],
-    'subjects': [TeacherScheduleEntry],
-}
-
-
-@login_required
-def reset_data(request):
-    if request.user.profile.role != 'admin':
-        messages.error(request, 'ليس لديك صلاحية للوصول إلى هذه الصفحة')
-        return redirect('dashboard')
-    if request.method == 'POST':
-        clearable_tables = get_clearable_tables()
-        action = request.POST.get('action', '')
-        confirm = request.POST.get('confirm', '')
-        if confirm != 'YES':
-            messages.error(request, 'يرجى كتابة YES للتأكيد')
-            return redirect('reset_data')
-        if action == 'flush_one':
-            key = request.POST.get('key', '')
-            for k, label, model, deps in clearable_tables:
-                if k == key:
-                    if key == 'social_committee':
-                        with transaction.atomic():
-                            payment_count = SocialCommitteePayment.objects.count()
-                            expense_count = SocialCommitteeExpense.objects.count()
-                            SocialCommitteePayment.objects.all().delete()
-                            SocialCommitteeExpense.objects.all().delete()
-                            log_action(request.user, 'تفريغ بيانات', f'اللجنة الاجتماعية: {payment_count} مدفوعات، {expense_count} مشتريات')
-                        messages.success(request, 'تم تفريغ مدفوعات ومشتريات اللجنة الاجتماعية')
-                        return redirect('reset_data')
-                    if key == 'exam_writer':
-                        with transaction.atomic():
-                            paper_count = ExamPaper.objects.count()
-                            ExamPaper.objects.all().delete()
-                            log_action(request.user, 'حذف عام للاختبارات المكتوبة', f'حذف {paper_count} اختبارًا محفوظًا')
-                        messages.success(request, f'تم حذف جميع الاختبارات المكتوبة ({paper_count} اختبار).')
-                        return redirect('reset_data')
-                    if key == 'school_radio':
-                        from open_learning.radio_maintenance import (
-                            SchoolRadioMaintenanceError,
-                            clear_school_radio_records,
-                        )
-                        try:
-                            result = clear_school_radio_records()
-                        except SchoolRadioMaintenanceError as exc:
-                            messages.error(request, str(exc))
-                            return redirect('reset_data')
-                        details = (
-                            f"{label}: {result['entry_count']} إذاعة، "
-                            f"{result['file_count']} ملف"
-                        )
-                        log_action(request.user, 'تفريغ بيانات', details)
-                        messages.success(
-                            request,
-                            f"تم تفريغ ملف الإذاعة المدرسية: {result['entry_count']} إذاعة "
-                            f"و{result['file_count']} ملف.",
-                        )
-                        return redirect('reset_data')
-                    log_action(request.user, 'تفريغ بيانات', label)
-                    model.objects.all().delete()
-                    messages.success(request, f'تم تفريغ: {label}')
-                    return redirect('reset_data')
-            messages.error(request, 'قسم غير معروف')
-            return redirect('reset_data')
-        if action == 'flush_related':
-            key = request.POST.get('key', '')
-            if key == 'students':
-                log_action(request.user, 'تفريغ الطلاب', 'حذف جميع الطلاب وجميع بياناتهم المرتبطة')
-                for m in DEPENDENT_MODELS['students']:
-                    m.objects.all().delete()
-                Student.objects.all().delete()
-                User.objects.filter(profile__role='student').delete()
-                messages.success(request, 'تم تفريغ الطلاب وجميع بياناتهم المرتبطة')
-            elif key == 'teachers':
-                log_action(request.user, 'تفريغ المعلمين', 'حذف جميع المعلمين وجميع بياناتهم المرتبطة')
-                for m in DEPENDENT_MODELS['teachers']:
-                    m.objects.all().delete()
-                Teacher.objects.all().delete()
-                User.objects.filter(profile__role='teacher').delete()
-                messages.success(request, 'تم تفريغ المعلمين وجميع بياناتهم المرتبطة')
-            elif key == 'classes':
-                log_action(request.user, 'تفريغ الصفوف', 'حذف جميع الصفوف وجميع بياناتهم المرتبطة')
-                for m in DEPENDENT_MODELS['classes']:
-                    m.objects.all().delete()
-                Class.objects.all().delete()
-                messages.success(request, 'تم تفريغ الصفوف وجميع بياناتهم المرتبطة')
-            elif key == 'subjects':
-                log_action(request.user, 'تفريغ المواد', 'حذف جميع المواد وجميع بياناتهم المرتبطة')
-                for m in DEPENDENT_MODELS['subjects']:
-                    m.objects.all().delete()
-                Subject.objects.all().delete()
-                messages.success(request, 'تم تفريغ المواد وجميع بياناتهم المرتبطة')
-            return redirect('reset_data')
-    counts = [
-        {'key': k, 'label': label, 'count': model.objects.count()}
-        for k, label, model, deps in get_clearable_tables()
-    ]
-    from open_learning.models import SchoolRadioFile
-    for item in counts:
-        if item['key'] == 'school_radio':
-            item['detail'] = f"{SchoolRadioFile.objects.count()} صورة/ملف محفوظ في Google Drive"
-            break
-    for item in counts:
-        if item['key'] == 'social_committee':
-            expense_count = SocialCommitteeExpense.objects.count()
-            item['count'] += expense_count
-            item['detail'] = f"{SocialCommitteePayment.objects.count()} مدفوعات، {expense_count} مشتريات"
-            break
-    return render(request, 'school/reset_data.html', {
-        'counts': counts,
-        'full_groups': [('students', 'الطلاب'), ('teachers', 'المعلمون'), ('classes', 'الصفوف'), ('subjects', 'المواد')],
-    })
+from .data_maintenance import get_clearable_tables, reset_data  # noqa: E402,F401
 
 
 # ─── WhatsApp Group Links (روابط واتساب الصفوف) ──────────────────────────────

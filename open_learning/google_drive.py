@@ -1,5 +1,6 @@
 import os
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from django.utils import timezone
@@ -313,6 +314,23 @@ class GoogleDriveService:
         if resp.status_code not in (204, 200, 404):
             resp.raise_for_status()
         return True
+
+    def trash_files(self, file_ids):
+        """Move files to the Drive trash (recoverable for 30 days); return how many failed."""
+        headers = self._auth_headers()
+
+        def trash(file_id):
+            try:
+                resp = requests.patch(
+                    f'https://www.googleapis.com/drive/v3/files/{file_id}',
+                    headers=headers, json={'trashed': True}, timeout=20,
+                )
+            except requests.RequestException:
+                return False
+            return resp.status_code in (200, 404)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return sum(not ok for ok in pool.map(trash, file_ids))
 
     def delete_named_folder(self, name, parent_id=None):
         """Delete a dedicated feature folder and all its contents when it exists."""
