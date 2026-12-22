@@ -1,21 +1,12 @@
-import re
-
-from .reset_data_teacher_records import handle_teacher_record_reset, reset_rows_html
 from .models import SupervisorVisit
 
 
 class TeacherRecordsNavigationMiddleware:
-    """Expose teacher registers, reset rows, and selected administration alerts safely."""
+    """Expose teacher registers and selected administration alerts safely."""
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        user = getattr(request, 'user', None)
-        if user and user.is_authenticated and request.path.rstrip('/') == '/reset-data':
-            handled = handle_teacher_record_reset(request)
-            if handled is not None:
-                return handled
-
         response = self.get_response(request)
         user = getattr(request, 'user', None)
         if not user or not user.is_authenticated or 'text/html' not in response.get('Content-Type', ''):
@@ -39,14 +30,6 @@ class TeacherRecordsNavigationMiddleware:
                 links.append('<a data-school-records-nav="1" href="/administration/teacher-records/training/" class="nav-link"><i class="bi bi-mortarboard"></i> سجل الدورات</a>')
             if links:
                 html = html.replace(marker, marker + ''.join(links), 1)
-
-        if role == 'admin' and request.path.rstrip('/') == '/reset-data' and 'data-teacher-record-reset="1"' not in html:
-            token_match = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', html)
-            if token_match:
-                rows = reset_rows_html(token_match.group(1))
-                tbody_end = '</tbody>'
-                if tbody_end in html:
-                    html = html.replace(tbody_end, rows + tbody_end, 1)
 
         if role in ('admin', 'vice_principal') and request.path.rstrip('/') == '/dashboard' and 'data-supervisor-followup-alert="1"' not in html:
             pending = SupervisorVisit.objects.filter(management_followup__isnull=True, admin_followup='').count()

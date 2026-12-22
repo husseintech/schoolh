@@ -396,7 +396,7 @@
                     {% if user.profile.role == 'admin' or 'library_register_view' in user_perms or 'science_lab_register_view' in user_perms or 'computer_lab_register_view' in user_perms %}<a class="module-tile" href="{% url 'registers_home' %}"><i class="bi bi-journals"></i><span>السجلات المدرسية</span></a>{% endif %}
                 </div>
                 {% if user.profile.role == 'admin' %}
-                <div class="text-center mt-3"><a class="maintenance-link" href="{% url 'reset_data' %}"><i class="bi bi-gear"></i> صيانة النظام وبداية العام</a></div>
+                <div class="text-center mt-3"><a class="maintenance-link" href="{% url 'reset_data' %}"><i class="bi bi-gear"></i> إدارة المنصة (تفريغ البيانات)</a></div>
                 {% endif %}
             </div>
         </div>
