@@ -18,7 +18,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from .eschool_sync import admin_only, class_key, name_key, normalize, parse_payload, squeeze
-from .models import Class, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
+from .models import Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
 
 SEMESTERS = {1: 'الفصل الأول', 2: 'الفصل الثاني'}
 FINAL_TYPE = 'الاختبار النهائي'
@@ -38,6 +38,25 @@ def parse_mark(value):
     if number < 0 or number > 1000:
         return None
     return number.quantize(Decimal('0.01'))
+
+
+def mark_text(mark, grade_text=''):
+    """القيمة كما تُعرض وتُكتب: التقدير النصي، أو الرقم بلا أصفار زائدة."""
+    if grade_text:
+        return grade_text
+    return '' if mark is None else f'{Decimal(mark).normalize():f}'
+
+
+def recalc_average(student_id, year, semester, subject):
+    """معدل الفصل في الإيسكول = مجموع علامات امتحانات المبحث. يُعاد حسابه للمبحث المعدّل على المنصة."""
+    rows = StudentMark.objects.filter(student_id=student_id, school_year=year, semester=semester, subject=subject)
+    values = [r.mark for r in rows if r.exam_type != AVG_TYPE and r.mark is not None and not r.grade_text]
+    total, average = sum(values, Decimal(0)), rows.filter(exam_type=AVG_TYPE)
+    if average.exists():
+        average.update(mark=total)
+    elif values:
+        StudentMark.objects.create(student_id=student_id, school_year=year, semester=semester, subject=subject,
+                                   exam_type=AVG_TYPE, exam_name='', mark=total)
 
 
 def type_key(value):
@@ -132,6 +151,12 @@ def compare_marks(data):
         existing[(m.student_id, m.semester, m.subject, m.exam_type, m.exam_name)] = (m.mark, m.grade_text)
         names_of_type.setdefault((m.student_id, m.semester, m.subject, m.exam_type), []).append(m.exam_name)
 
+    # ما عدّله المدير على المنصة: لا تكتب المزامنة فوقه
+    edits = {(e.student_id, e.semester, e.subject, e.exam_type, e.exam_name): e
+             for e in MarkEdit.objects.filter(school_year=year)}
+    edited_subjects = {k[:3] for k in edits}
+    text_edits = {k[:3]: k for k in edits if k[0] and edits[k].value and parse_mark(edits[k].value) is None}
+
     subjects, rows, problems, unmatched, per_class = [], [], [], [], []
     seen_students = set()
     for entry in data['classes']:
@@ -154,7 +179,7 @@ def compare_marks(data):
                 'subject': squeeze(item.get('subject')),
                 'exam_types': [squeeze(t) for t in item.get('exam_types') or [] if squeeze(t)],
             })
-        stat = {'class': school_class, 'students': 0, 'matched': 0, 'new': 0, 'changed': 0, 'same': 0}
+        stat = {'class': school_class, 'students': 0, 'matched': 0, 'new': 0, 'changed': 0, 'same': 0, 'kept': 0}
         class_names = by_class.get(school_class.id, {})
         for pupil in marks.get('students') or []:
             stat['students'] += 1
@@ -177,6 +202,18 @@ def compare_marks(data):
                     continue
                 key = (student.pk, int(item.get('semester') or 1), subject,
                        squeeze(item.get('exam_type')), squeeze(item.get('exam_name')))
+                # الامتحان نفسه قد يصل باسم أو بلا اسم، والتقدير قد يصل بنوع آخر؛ التعديل يبقى محمياً
+                edit_key = next((k for k in (key, key[:4] + ('',), text_edits.get(key[:3]) if grade_text else None)
+                                 if k in edits), None)
+                if not edit_key and not key[4]:
+                    named = [k for k in edits if k[:4] == key[:4]]
+                    edit_key = named[0] if len(named) == 1 else None
+                if edit_key:
+                    stat['kept'] += 1
+                    rows.append({'student': student, 'key': edit_key, 'mark': mark, 'grade_text': grade_text,
+                                 'kind': 'kept', 'edit': edits[edit_key], 'old': edits[edit_key].value,
+                                 'shown': mark_text(mark, grade_text)})
+                    continue
                 if not key[4] and key not in existing:
                     # من دفتر العلامات (القراءة السريعة): نوع الامتحان بلا اسمه، فنطابق السجل الموجود بالنوع
                     # حتى لا تتكرر العلامة باسمين. إن كان للنوع امتحانان عندنا لا نخمّن.
@@ -204,6 +241,8 @@ def compare_marks(data):
                 continue
             student = candidates[0]
             key = (student.pk, semester, subject, AVG_TYPE, '')
+            if key[:3] in edited_subjects:
+                continue                     # معدله يُحسب عندنا من العلامات المعدّلة
             if key in existing and existing[key][0] == value:
                 continue
             rows.append({'student': student, 'key': key, 'mark': value, 'grade_text': '',
@@ -215,6 +254,8 @@ def compare_marks(data):
         'new': sum(1 for r in rows if r['kind'] == 'new'),
         'changed': [r for r in rows if r['kind'] == 'changed'],
         'same': sum(1 for r in rows if r['kind'] == 'same'),
+        'kept': [r for r in rows if r['kind'] == 'kept' and r['shown'] != r['old']],
+        'edited_subjects': edited_subjects,
         'averages': sum(1 for r in rows if r['kind'] == 'avg'),
         'matched': len(seen_students),
     }
@@ -232,6 +273,14 @@ def apply_marks(comparison):
     for row in comparison['rows']:
         if row['kind'] == 'same':
             continue
+        if row['kind'] == 'kept':
+            edit = row['edit']
+            if row['shown'] == edit.value:           # الإيسكول صار مثل المنصة: لم يعد تعديلاً خاصاً
+                edit.delete()
+            elif edit.eschool_value != row['shown']:
+                edit.eschool_value = row['shown']
+                edit.save(update_fields=['eschool_value'])
+            continue
         if row['kind'] == 'avg':
             student_id, semester, subject, exam_type, exam_name = row['key']
             StudentMark.objects.update_or_create(
@@ -248,6 +297,10 @@ def apply_marks(comparison):
             added += 1
         else:
             changed += 1
+    for student_id, semester, subject in comparison['edited_subjects'] & {r['key'][:3] for r in comparison['rows']}:
+        if StudentMark.objects.filter(student_id=student_id, school_year=year, semester=semester, subject=subject,
+                                      mark__isnull=False).exists():
+            recalc_average(student_id, year, semester, subject)
     return added, changed
 
 

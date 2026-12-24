@@ -2129,3 +2129,26 @@ class StudentMark(models.Model):
 
     def __str__(self):
         return f'{self.student} - {self.subject} - {self.exam_type}: {self.mark}'
+
+
+class MarkEdit(models.Model):
+    """علامة عدّلها المدير على المنصة فقط: تبقى كما عدّلها ولا تكتب المزامنة فوقها، ومعها قيمة الإيسكول للرجوع إليها."""
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='mark_edits', verbose_name='الطالب')
+    school_year = models.CharField('السنة الدراسية', max_length=9)
+    semester = models.PositiveSmallIntegerField('الفصل')
+    subject = models.CharField('المبحث', max_length=120)
+    exam_type = models.CharField('نوع الامتحان', max_length=120, blank=True)
+    exam_name = models.CharField('اسم الامتحان', max_length=160, blank=True)
+    eschool_value = models.CharField('القيمة في الإيسكول', max_length=40, blank=True)
+    value = models.CharField('القيمة على المنصة', max_length=40, blank=True)
+    edited_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    edited_at = models.DateTimeField('وقت التعديل', default=timezone.now)
+
+    class Meta:
+        verbose_name = 'علامة معدّلة على المنصة'
+        verbose_name_plural = 'علامات معدّلة على المنصة'
+        constraints = [models.UniqueConstraint(
+            fields=['student', 'school_year', 'semester', 'subject', 'exam_type', 'exam_name'], name='unique_mark_edit')]
+
+    def __str__(self):
+        return f'{self.student} - {self.subject} - {self.exam_type}: {self.value}'
