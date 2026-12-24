@@ -28,7 +28,7 @@ from .marks import current_year
 from .marks_reports import class_level
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence
 from .results_sheet import (ORDINAL, annual, can_edit, ensure_defaults, guardian_class_id, is_admin,
-                            new_sheet_data, parse_semester_days, school_days, section_letter, semester_days, stage,
+                            new_sheet_data, parse_semester_days, refresh_attendance, school_days, section_letter, semester_days, stage,
                             update_all_sheets, year_days, year_range)
 
 SEMESTER_NAMES = {1: 'الفصل الأول', 2: 'نهاية العام الدراسي'}
@@ -226,6 +226,12 @@ def sem1_absences(school_class, school_year, settings):
     return counts
 
 
+def result_text(row):
+    """النتيجة السنوية كما في الجدول، ومعها ملاحظتها: «يرفع لعدم الاستفادة من رسوبه.»"""
+    result, notes = (' '.join(str(row.get(k) or '').split()) for k in ('result', 'notes'))
+    return result if not notes or notes in result else f'{result} {notes}'.strip()
+
+
 def build_cert(row, data, semester, extra, settings, sem1_lost):
     sheet_stage = data.get('stage')
     upper = sheet_stage == 'upper'
@@ -273,7 +279,7 @@ def build_cert(row, data, semester, extra, settings, sem1_lost):
         'birth': f'{row.get("year", "")}/{row.get("month", "")}/{row.get("day", "")}' if row.get('year') else '',
         'lines': lines, 'official_days': official, 'present': present, 'absent': absent,
         'respect': row.get('respect', ''), 'clean': (extra or {}).get('clean', CLEAN_DEFAULT),
-        'result': row.get('result', ''),
+        'result': result_text(row),
         'guardian_note': mine.get('guardian', ''), 'principal_note': mine.get('principal', ''),
     }
     cert['level'], cert['average'] = level_of(cert)
@@ -303,8 +309,10 @@ def sheet_for(school_class, user):
     if sheet is None and year:
         sheet = ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=user,
                                             data=new_sheet_data(school_class, year, year_days(year)))
-    elif sheet is not None and ensure_defaults(sheet.data):
-        sheet.save(update_fields=['data'])
+    elif sheet is not None:
+        changed = ensure_defaults(sheet.data)
+        if refresh_attendance(sheet.data, school_class, year) or changed:
+            sheet.save(update_fields=['data'])
     return sheet
 
 
