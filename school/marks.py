@@ -263,7 +263,10 @@ def compare_marks(data):
 
 @transaction.atomic
 def apply_marks(comparison):
+    from .results_sheet import reflect_marks, sheet_snapshot
     year = comparison['year']
+    synced = {c['class'].pk: c['class'] for c in comparison['per_class']}.values()
+    snapshots = [(cls, sheet_snapshot(cls, year)) for cls in synced]
     for item in comparison['subjects']:
         MarksSubject.objects.update_or_create(
             school_year=year, semester=item['semester'], student_class=item['class'], subject=item['subject'],
@@ -301,6 +304,8 @@ def apply_marks(comparison):
         if StudentMark.objects.filter(student_id=student_id, school_year=year, semester=semester, subject=subject,
                                       mark__isnull=False).exists():
             recalc_average(student_id, year, semester, subject)
+    for cls, snapshot in snapshots:              # الجدول المدرسي والشهادات تتبع العلامات
+        reflect_marks(snapshot, cls, year)
     return added, changed
 
 

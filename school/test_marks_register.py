@@ -5,14 +5,14 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
-from . import marks
-from .models import AuditLog, Class, MarkEdit, MarksSubject, Profile, Student, StudentMark, Teacher
+from . import marks, results_sheet
+from .models import AuditLog, Class, MarkEdit, MarksSubject, Profile, ResultsSheet, Student, StudentMark, Teacher
 from .test_marks import make_student
 
 ENG, EXAM, HALF = 'اللغة الإنجليزية', 'يومي أول', 'نصف الفصل الأول'
 
 
-class MarksRegisterTests(TestCase):
+class RegisterBase:
     def setUp(self):
         self.admin = User.objects.create_user('boss', password='x')
         Profile.objects.update_or_create(user=self.admin, defaults={'role': 'admin'})
@@ -49,6 +49,8 @@ class MarksRegisterTests(TestCase):
     def value(self, kind):
         return StudentMark.objects.get(student=self.a, exam_type=kind).mark
 
+
+class MarksRegisterTests(RegisterBase, TestCase):
     def test_pages(self):
         url = reverse('marks_register')
         self.assertContains(self.client.get(url), 'اختر صفاً')
@@ -122,3 +124,86 @@ class MarksRegisterTests(TestCase):
         self.assertEqual(self.save((self.a.pk, ENG, EXAM, 'قصير ١', '7', '9')).status_code, 403)
         self.client.force_login(self.a.user)
         self.assertEqual(self.client.get(url).status_code, 302)
+
+
+class ReflectOnSheetTests(RegisterBase, TestCase):
+    """تعديل العلامة يصل إلى الجدول المدرسي المحفوظ ومنه إلى الشهادة."""
+    FINAL = marks.FINAL_TYPE
+
+    def setUp(self):
+        super().setUp()
+        ms = MarksSubject.objects.get(student_class=self.cls)
+        ms.exam_types += f'\n{self.FINAL}'
+        ms.save()
+
+    def make_sheet(self, cls=None, partial=False):
+        cls = cls or self.cls
+        data = results_sheet.new_sheet_data(cls, '2026-2027')
+        if partial:
+            results_sheet.apply_partial(data, cls, '2026-2027')
+        return ResultsSheet.objects.create(student_class=cls, school_year='2026-2027', data=data)
+
+    def cell(self, sheet):
+        sheet.refresh_from_db()
+        return sheet.data['rows'][0]['marks'][ENG]
+
+    def finals(self):
+        self.add(self.FINAL, 50)
+        StudentMark.objects.filter(exam_type=marks.AVG_TYPE).update(mark=57)
+        for kind, value in ((self.FINAL, 60), (marks.AVG_TYPE, 60)):
+            StudentMark.objects.create(student=self.a, school_year='2026-2027', semester=2, subject=ENG, exam_type=kind, mark=value)
+
+    def test_final_mark_updates_sheet_annual_and_certificate(self):
+        self.finals()
+        sheet = self.make_sheet()
+        self.assertEqual(self.cell(sheet), ['57', '60', '59'])
+        self.assertEqual(self.save((self.a.pk, ENG, self.FINAL, '', '50', '30')).json()['reflected'], 1)
+        self.assertEqual(self.cell(sheet), ['37', '60', '49'])
+        self.assertEqual(sheet.data['rows'][0]['completion'][0], [ENG, ''])
+        page = self.client.get(reverse('certificates_print', args=[self.cls.id, 1]))
+        self.assertContains(page, '37')
+        self.assertNotContains(page, '57')
+
+    def test_partial_total_follows_and_incomplete_stays_hidden(self):
+        sheet = self.make_sheet(partial=True)
+        self.save((self.a.pk, ENG, EXAM, 'قصير ١', '7', '9'))
+        self.assertEqual(self.cell(sheet)[0], '9')
+        self.assertEqual(sheet.data['rows'][0]['partial'], {ENG: {'0': '9'}})
+        sheet.delete()
+        sheet = self.make_sheet()
+        self.save((self.a.pk, ENG, EXAM, 'قصير ١', '9', '8'))
+        self.assertEqual(self.cell(sheet)[0], '')
+
+    def test_first_final_mark_fills_sheet_and_clearing_removes_it(self):
+        sheet = self.make_sheet()
+        self.save((self.a.pk, ENG, self.FINAL, '', '', '50'))
+        self.assertEqual(self.cell(sheet)[0], '57')
+        self.save((self.a.pk, ENG, self.FINAL, '', '50', ''))
+        self.assertEqual(self.cell(sheet)[0], '')
+
+    def test_hand_written_cell_survives_sync_but_not_new_register_edit(self):
+        self.finals()
+        sheet = self.make_sheet()
+        sheet.data['rows'][0]['marks'][ENG][0] = '80'
+        sheet.save()
+        self.sync([(self.FINAL, '', '40')], averages=['47'])
+        self.assertEqual(self.cell(sheet)[0], '80')
+        self.save((self.a.pk, ENG, self.FINAL, '', '40', '45'))
+        self.assertEqual(self.cell(sheet)[0], '52')
+
+    def test_sync_updates_untouched_sheet(self):
+        self.finals()
+        sheet = self.make_sheet()
+        self.sync([(self.FINAL, '', '40')], averages=['47'])
+        self.assertEqual(self.cell(sheet), ['47', '60', '54'])
+
+    def test_lower_grade_text_reaches_sheet(self):
+        sheet = self.make_sheet(self.low)
+        self.save((self.b.pk, ENG, '', '', '', 'ممتاز'), cls=self.low)
+        self.assertEqual(self.cell(sheet)[0], 'ممتاز')
+
+    def test_failed_save_leaves_sheet(self):
+        self.finals()
+        sheet = self.make_sheet()
+        self.save((self.a.pk, ENG, self.FINAL, '', '50', '30'), (self.a.pk, ENG, EXAM, 'قصير ١', '7', '11'))
+        self.assertEqual(self.cell(sheet)[0], '57')

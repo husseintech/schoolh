@@ -3,6 +3,7 @@
 - «كل المباحث»: مجموع كل مبحث حتى الآن (الصف 5 فما فوق)، أو تقدير كل مبحث (الصفوف 1-4).
 - مبحث واحد: كل امتحاناته، وهنا يكون التعديل للصف 5 فما فوق.
 - المدير يعدّل، والمعلم يشاهد صفوفه فقط. لا شيء يُرسل إلى الإيسكول.
+- التعديل ينعكس فوراً على الجدول المدرسي المحفوظ، ومنه على الشهادات.
 - كل تعديل يُسجّل في MarkEdit فلا تكتب المزامنة فوقه، وفي سجل التعديلات.
 """
 import json
@@ -22,6 +23,7 @@ from .marks import (AVG_TYPE, SEMESTERS, current_year, expected_types, grade_key
                     recalc_average, students_have_numbers, teacher_classes, type_key)
 from .marks_teachers import default_semester
 from .models import Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark
+from .results_sheet import reflect_marks, sheet_snapshot
 
 GRADES = ['ممتاز', 'جيد جدا', 'جيد', 'متوسط', 'مقبول', 'غير مرض']
 MAX_CHANGES = 1000
@@ -175,10 +177,11 @@ def marks_register_save(request, class_id):
     except (ValueError, KeyError, TypeError, AssertionError):
         return JsonResponse({'ok': False, 'error': 'بيانات غير مفهومة'}, status=400)
     numbers = students_have_numbers(school_class)
-    log, errors = [], []
+    log, errors, reflected = [], [], 0
     with transaction.atomic():
         # قفل طلاب الصف: حفظان في الوقت نفسه لا يتداخلان
         list(Student.objects.select_for_update().filter(student_class=school_class).values_list('pk', flat=True))
+        snapshot = sheet_snapshot(school_class, year)
         data = load_class(school_class, semester, year)
         students = {s.pk: s for s in data['students']}
         columns, touched = {}, set()
@@ -239,15 +242,20 @@ def marks_register_save(request, class_id):
                        f'{current or "غير مدخلة"} ← {value or "غير مدخلة"}')
         if errors:
             transaction.set_rollback(True)
-        elif numbers:
-            for sid, subject in touched:
+        elif touched:
+            for sid, subject in touched if numbers else ():
                 recalc_average(sid, year, semester, subject)
                 StudentMark.objects.filter(student_id=sid, school_year=year, semester=semester, subject=subject,
                                            exam_type=AVG_TYPE, synced_at__gt=last_sync or timezone.now()
                                            ).update(synced_at=last_sync or timezone.now())
+            reflected = reflect_marks(snapshot, school_class, year, {(sid, subject, semester) for sid, subject in touched})
     if errors:
         return JsonResponse({'ok': False, 'error': errors[0]['error'], 'errors': errors}, status=400)
     if log:
         from .views import log_action
         log_action(request.user, f'تعديل علامات على المنصة ({school_class.name})', '\n'.join(log))
-    return JsonResponse({'ok': True, 'saved': len(log)})
+        text = f'حُفظت {len(log)} علامة على المنصة.'
+        if reflected:
+            text += f' وتحدّثت {reflected} خانة في الجدول المدرسي، ومنه في الشهادات.'
+        messages.success(request, text)
+    return JsonResponse({'ok': True, 'saved': len(log), 'reflected': reflected})

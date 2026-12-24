@@ -291,6 +291,95 @@ def carry_partial(old_rows, new_rows):
             row['partial'] = kept
 
 
+# ─── انعكاس تعديل العلامات على الجدول المحفوظ (ومنه الشهادات) ─────────────────
+
+def _same_completion(row, proposed):
+    return [list(p) for p in row.get('completion') or []] == [list(p) for p in proposed]
+
+
+def reflect_changes(data, before, after, override=()):
+    """ينقل إلى الجدول ما تغيّر بين قراءتين من partial_sources، ويعيد عدد خانات الفصول المتغيّرة.
+
+    الخانة التي كتبها المستخدم في الجدول بيده لا تُمس، إلا إذا كانت في override
+    {(الطالب، المبحث، رقم الفصل)}: علامة عدّلها المدير الآن في سجل العلامات، فهي الأحدث.
+    المعدل السنوي والنتيجة ومباحث الإكمال تتبع العلامات ما لم تُكتب باليد.
+    """
+    show_partial = bool(data.get('header', {}).get('partial'))
+    subjects, upper = data.get('subjects', []), data.get('stage') == 'upper'
+    empty = [('', False), ('', False)]
+    changed = 0
+    for row in data.get('rows', []):
+        sid = row.get('student')
+        if sid is None:
+            continue
+        marks, record = row.setdefault('marks', {}), row.get('partial') or {}
+        old_marks = {s: list(marks.get(s) or ['', '', '']) for s in subjects}
+        row_changed = False
+        for subject in subjects:
+            old_pair = before.get(sid, {}).get(subject, empty)
+            new_pair = after.get(sid, {}).get(subject, empty)
+            triple = marks.setdefault(subject, ['', '', ''])
+            kept = record.get(subject) or {}
+            for i in (0, 1):
+                (old, _), (new, complete), key = old_pair[i], new_pair[i], str(i)
+                if old_pair[i] == new_pair[i]:
+                    continue
+                current = str(triple[i]).strip()
+                automatic = current in ('', old) or kept.get(key) == current
+                if not automatic and not (complete and (sid, subject, i + 1) in override):
+                    continue
+                kept.pop(key, None)
+                value = new if complete or show_partial else ''
+                if value and not complete:
+                    kept[key] = value
+                if value != current:
+                    triple[i] = value
+                    changed += 1
+                    row_changed = True
+            if kept:
+                record[subject] = kept
+            else:
+                record.pop(subject, None)
+            previous = old_marks[subject]
+            if triple[:2] != previous[:2] and str(previous[2]).strip() in ('', annual(previous[0], previous[1])):
+                triple[2] = annual(triple[0], triple[1])
+        if record:
+            row['partial'] = record
+        else:
+            row.pop('partial', None)
+        if row_changed:
+            if str(row.get('result', '')).strip() == suggested_result(old_marks):
+                row['result'] = suggested_result({s: marks[s] for s in subjects})
+            if upper and (completion_empty(row) or _same_completion(row, completion_for(old_marks, subjects))):
+                row['completion'] = completion_for(marks, subjects)
+    return changed
+
+
+def sheet_snapshot(school_class, school_year):
+    """يقفل جدول الصف المحفوظ ويقرأ مصادره قبل تغيير العلامات. None إن لم يُنشأ (سيُعبّأ كاملاً عند فتحه)."""
+    sheet = ResultsSheet.objects.select_for_update().filter(student_class=school_class, school_year=school_year).first()
+    if not sheet or not sheet.data.get('subjects'):
+        return None
+    return sheet, partial_sources(school_class, school_year, sheet.data['subjects'])
+
+
+def reflect_marks(snapshot, school_class, school_year, touched=()):
+    """بعد تغيير العلامات: يحدّث الجدول المحفوظ. touched = {(الطالب، المبحث كما في الإيسكول، الفصل)}."""
+    if not snapshot:
+        return 0
+    sheet, before = snapshot
+    data = sheet.data
+    names = {}
+    for sid, subject, semester in touched:
+        names.setdefault((sid, semester), []).append(subject)
+    override = {(sid, s, semester) for (sid, semester), synced in names.items()
+                for s in data['subjects'] if _match(s, synced)}
+    changed = reflect_changes(data, before, partial_sources(school_class, school_year, data['subjects']), override)
+    if changed:
+        sheet.save(update_fields=['data', 'updated_at'])
+    return changed
+
+
 def _match(subject, synced):
     """اسم المبحث في الجدول ← اسمه في علامات الإيسكول المزامنة (بالاسم نفسه، ثم بنوع المبحث)."""
     key = plain(subject)
