@@ -7,7 +7,7 @@ from . import curriculum_assistant_views
 from . import curriculum_lessons_views
 from . import social_committee_views
 from . import attendance_followup
-from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates, marks_reminder, preschool_certificates
+from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates, marks_reminder, marks_register, preschool_certificates
 from . import registers_views
 from . import exam_writer_views
 from . import level_analytics_views
@@ -167,6 +167,8 @@ urlpatterns = [
     path('students/report/', student_report.student_report, name='student_report'),
     path('students/<int:student_id>/marks/', marks.student_marks_report, name='student_marks_report'),
     path('marks/', marks_reports.marks_hub, name='marks_hub'),
+    path('marks/register/', marks_register.marks_register, name='marks_register'),
+    path('marks/register/<int:class_id>/save/', marks_register.marks_register_save, name='marks_register_save'),
     path('marks/teachers/', marks_teachers.marks_teachers, name='marks_teachers'),
     path('marks/remind/', marks_reminder.marks_remind, name='marks_remind'),
     path('marks/results-sheet/', results_sheet.results_sheets, name='results_sheets'),

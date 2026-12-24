@@ -66,9 +66,9 @@ GROUPS = (
         Section('guardian_links', 'روابط أولياء الأمور بالطلاب', (ol_extra.GuardianStudentLink,)),
     )),
     Group('العلامات والامتحانات والشهادات', 'bi-award-fill', (
-        Section('student_marks', 'علامات الطلاب المسحوبة من الإيسكول', (m.StudentMark, m.MarksSubject),
-                parts=((m.StudentMark, 'علامة'), (m.MarksSubject, 'مبحث')),
-                note='يمكن سحبها من الإيسكول مرة أخرى.'),
+        Section('student_marks', 'علامات الطلاب المسحوبة من الإيسكول', (m.MarkEdit, m.StudentMark, m.MarksSubject),
+                parts=((m.StudentMark, 'علامة'), (m.MarksSubject, 'مبحث'), (m.MarkEdit, 'تعديل على المنصة')),
+                note='يمكن سحبها من الإيسكول مرة أخرى، أما التعديلات التي أُجريت على المنصة فلا تعود.'),
         Section('results_sheets', 'الجدول المدرسي وشهادات الطلاب', (m.ResultsSheet,),
                 note='يحذف التعديلات اليدوية وأيام الدوام وتواريخ التوقيع والملحوظات المحفوظة.'),
         Section('levels', 'مستويات الطلاب', (m.StudentLevel,)),

@@ -59,12 +59,19 @@
         <tbody>{% for r in data.changed|slice:":60" %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.key.2 }}</td><td>{{ r.key.3 }}</td><td>{{ r.old|default_if_none:"" }}</td><td>{{ r.shown }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
+    {% if data.kept %}
+    <h6>علامات عدّلتها على المنصة وتختلف عن الإيسكول ({{ data.kept|length }}) — تبقى كما عدّلتها</h6>
+    <div class="table-responsive"><table class="table table-sm table-bordered">
+        <thead><tr><th>الطالب</th><th>المبحث</th><th>الامتحان</th><th>على المنصة (تبقى)</th><th>في الإيسكول</th></tr></thead>
+        <tbody>{% for r in data.kept|slice:":60" %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.key.2 }}</td><td>{{ r.key.3 }}</td><td>{{ r.old|default:"مفرغة" }}</td><td>{{ r.shown }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
     {% if data.new or data.changed or data.averages or data.subjects %}
     <form method="post">{% csrf_token %}
         <input type="hidden" name="payload" value="{{ payload }}">
         <input type="hidden" name="action" value="apply">
         <button class="btn btn-success"><i class="bi bi-check2-circle"></i> دمج العلامات في المنصة</button>
-        <span class="text-muted small">يضيف الجديد ويعدّل المتغيّر ولا يحذف شيئاً.</span>
+        <span class="text-muted small">يضيف الجديد ويعدّل المتغيّر ولا يحذف شيئاً، ولا يغيّر ما عدّلته بيدك في «سجل علامات الصفوف».</span>
     </form>
     {% else %}
     <div class="alert alert-success mb-0">كل شيء محدّث، لا جديد لدمجه.</div>

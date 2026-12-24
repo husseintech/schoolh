@@ -1,0 +1,128 @@
+{% extends 'school/base.html' %}
+{% load school_tags %}
+{% block title %}سجل علامات الصفوف{% endblock %}
+{% block page_heading %}سجل علامات الصفوف{% endblock %}
+{% block content %}
+<style>
+.mr-wrap{overflow:auto;max-height:72vh;border:1px solid #dbe3ec;border-radius:12px;background:#fff}
+.mr{border-collapse:separate;border-spacing:0;width:100%;margin:0}
+.mr th,.mr td{border-bottom:1px solid #e5eaf1;border-left:1px solid #e5eaf1;padding:6px 8px;text-align:center;vertical-align:middle}
+.mr thead th{position:sticky;top:0;background:#eef3fa;z-index:2;font-weight:800;font-size:.88rem;min-width:84px}
+.mr thead th a{color:#1d4ed8;text-decoration:none}.mr thead small{display:block;color:#64748b;font-weight:500}
+.mr .nm{position:sticky;right:0;background:#fff;z-index:1;text-align:right;min-width:170px;font-weight:700}
+.mr thead .nm{z-index:3;background:#eef3fa}
+.mr tbody tr:hover td{background:#f8fafd}
+.mr .tot{font-weight:900;background:#f6f8fc}
+.mr .empty{color:#94a3b8}.mr td.was-edited{background:#fff7df}
+.mr-in{width:72px;text-align:center;border:1px solid #cbd5e1;border-radius:8px;padding:5px;background:#fff;font-weight:700}
+select.mr-in{width:104px}
+.mr-in:focus{outline:2px solid #2563eb;outline-offset:1px}
+.mr-in.dirty{background:#fff3c4;border-color:#d97706}.mr-in.bad{background:#fee2e2;border-color:#dc2626}
+.mr-edit{font-size:.72rem;color:#92400e;white-space:nowrap}.mr-back{border:0;background:none;color:#1d4ed8;font-weight:900;padding:2px 6px}
+.mr-print{display:none}
+.mr-bar{position:sticky;bottom:0;z-index:5;background:#fff;border:1px solid #dbe3ec;border-radius:12px;padding:10px 14px;margin-top:10px}
+@media(max-width:991px){.mr-bar{bottom:76px}}
+@media(max-width:576px){.mr .nm{min-width:120px;font-size:.82rem}}
+@media print{.d-print-none,.sidebar,header{display:none!important}.mr-wrap{max-height:none;overflow:visible;border:0}.mr-in{display:none}.mr-print{display:inline}
+ .mr th,.mr td{border:1px solid #333!important;padding:3px;font-size:11px;background:#fff!important}.mr thead th,.mr .nm{position:static!important}.mr tr{break-inside:avoid}}
+</style>
+<div class="card d-print-none"><div class="card-body">
+  <form method="get" class="row g-2 align-items-end" id="mr-filter">
+    <div class="col-sm-4 col-lg-3"><label class="form-label fw-bold" for="mr-class">الصف</label>
+      <select id="mr-class" name="class" class="form-select"><option value="">اختر الصف</option>{% for c in classes %}<option value="{{ c.id }}" {% if school_class.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-sm-4 col-lg-3"><label class="form-label fw-bold" for="mr-sem">الفصل</label>
+      <select id="mr-sem" name="semester" class="form-select">{% for n, label in semesters.items %}<option value="{{ n }}" {% if semester == n %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    {% if numbers and subjects %}<div class="col-sm-4 col-lg-3"><label class="form-label fw-bold" for="mr-sub">المبحث</label>
+      <select id="mr-sub" name="subject" class="form-select"><option value="">كل المباحث (المجموع)</option>{% for s in subjects %}<option {% if s == subject %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="col-auto"><button class="btn btn-primary">عرض</button>
+      {% if school_class %}<button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button>{% endif %}</div>
+  </form>
+  <div class="small text-muted mt-2">العام الدراسي: {{ year|default:'—' }} · آخر مزامنة من الإيسكول: {{ last_sync|date:'Y/m/d H:i'|default:'لم تتم بعد' }}{% if edits_count %} · خانات معدّلة على المنصة في هذا الصف: {{ edits_count }}{% endif %}</div>
+</div></div>
+
+{% if not school_class %}
+<div class="alert alert-info mt-3">اختر صفاً لعرض علاماته.</div>
+{% elif not subjects or not has_students %}
+<div class="alert alert-secondary mt-3">لا علامات مخزّنة لصف {{ school_class.name }} في {{ semesters|get_item:semester }}. تظهر هنا بعد مزامنتها من الإيسكول.</div>
+{% else %}
+<h5 class="mt-3 fw-bold">{{ school_class.name }} — {{ subject|default:'كل المباحث' }} — {{ semesters|get_item:semester }}</h5>
+<p class="text-muted small d-print-none">
+  {% if numbers and not subject %}الرقم هو مجموع ما أُدخل حتى الآن في المبحث. اضغط اسم المبحث لترى امتحاناته{% if can_edit %} وتعدّلها{% endif %}.
+  {% elif editable %}عدّل الخانة ثم اضغط «حفظ». إفراغ الخانة يجعلها «غير مدخلة». التعديل على المنصة فقط ولا يصل إلى الإيسكول، ولا تغيّره المزامنة التالية.{% endif %}
+  الخانة الصفراء معدّلة على المنصة.</p>
+<div class="mr-wrap"><table class="mr">
+{% if subject %}
+  <thead><tr><th class="nm">الطالب</th>{% for c in grid.columns %}<th>{{ c.name }}{% if c.max < 100 %}<small>من {{ c.max }}</small>{% endif %}</th>{% endfor %}<th>المجموع</th></tr></thead>
+  <tbody>{% for row in grid.rows %}<tr><td class="nm">{{ forloop.counter }}. {{ row.student.full_name }}</td>
+    {% for cell in row.cells %}<td class="{% for f in cell.fields %}{% if f.edit %}was-edited {% endif %}{% endfor %}">{% for f in cell.fields %}{% include 'school/_marks_register_field.html' with max=cell.max %}{% endfor %}</td>{% endfor %}
+    <td class="tot">{{ row.total|default:'—' }}</td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th class="nm">الطالب</th>{% for s in subjects %}<th>{% if numbers %}<a href="?class={{ school_class.id }}&semester={{ semester }}&subject={{ s|urlencode }}">{{ s }}</a>{% else %}{{ s }}{% endif %}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in overview %}<tr><td class="nm">{{ forloop.counter }}. {{ row.student.full_name }}</td>
+    {% for cell in row.cells %}{% if numbers %}<td class="{% if cell.edited %}was-edited{% endif %} {% if not cell.total %}empty{% endif %}">{{ cell.total|default:'—' }}</td>
+    {% else %}<td class="{% if cell.fields.0.edit %}was-edited{% endif %}">{% for f in cell.fields %}{% include 'school/_marks_register_field.html' %}{% endfor %}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% if editable %}
+<div class="mr-bar d-print-none d-flex flex-wrap gap-2 align-items-center">
+  {% csrf_token %}<button type="button" class="btn btn-success" id="mr-save" disabled><i class="bi bi-check2-circle"></i> حفظ</button>
+  <button type="button" class="btn btn-outline-secondary" id="mr-undo" disabled>تراجع</button>
+  <span id="mr-status" role="status" class="small">لا تعديلات غير محفوظة.</span>
+</div>
+<p class="small text-muted mt-2 d-print-none">التعديل ينعكس فوراً على «الجدول المدرسي» والشهادات: العلامة النهائية بعد إدخال الاختبار النهائي، والمجموع الجزئي إن كان إظهار العلامات الجزئية مفعّلاً في الجدول. إن كان الجدول مفتوحاً في نافذة أخرى فحدّثها قبل أن تحفظ منها.</p>
+{% endif %}
+{% endif %}
+<script>
+(function () {
+  var inputs = Array.prototype.slice.call(document.querySelectorAll('.mr-in')), leaving = false;
+  var save = document.getElementById('mr-save'), undo = document.getElementById('mr-undo'), status = document.getElementById('mr-status');
+  function norm(v) { return v.trim().replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[٫,]/g, '.'); }
+  function dirty() { return inputs.filter(function (i) { return norm(i.value) !== i.dataset.old; }); }
+  function check(i) {
+    var v = norm(i.value), max = i.dataset.max;
+    i.classList.toggle('dirty', v !== i.dataset.old);
+    i.classList.toggle('bad', !!max && v !== '' && v !== i.dataset.old && (!/^\d+(\.\d+)?$/.test(v) || Number(v) > Number(max)));
+  }
+  function refresh() {
+    var n = dirty().length, bad = inputs.filter(function (i) { return i.classList.contains('bad'); }).length;
+    save.disabled = !n || !!bad; undo.disabled = !n;
+    status.textContent = bad ? 'صحّح الخانات الحمراء (' + bad + ') قبل الحفظ.' : n ? 'خانات غير محفوظة: ' + n : 'لا تعديلات غير محفوظة.';
+  }
+  if (save) {
+    inputs.forEach(function (i, index) {
+      i.addEventListener('input', function () { check(i); refresh(); });
+      if (i.tagName !== 'INPUT') return;
+      i.addEventListener('focus', function () { i.select(); });
+      i.addEventListener('keydown', function (e) {       // Enter والأسهم: الطالب التالي في العمود نفسه
+        var step = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        var cell = i.closest('td'), row = cell.parentNode, target = step > 0 ? row.nextElementSibling : row.previousElementSibling;
+        var next = target && target.children[cell.cellIndex].querySelector('.mr-in');
+        if (next) next.focus();
+      });
+    });
+    document.querySelectorAll('.mr-back').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = b.parentNode; do { i = i.previousElementSibling; } while (i && !i.classList.contains('mr-in'));
+        if (i) { i.value = b.dataset.value; check(i); refresh(); }
+      });
+    });
+    undo.addEventListener('click', function () { inputs.forEach(function (i) { i.value = i.dataset.old; check(i); }); refresh(); });
+    save.addEventListener('click', function () {
+      var list = dirty(); save.disabled = true; status.textContent = 'جارٍ الحفظ...';
+      fetch('{% if school_class %}{% url "marks_register_save" school_class.id %}{% endif %}', {method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('.mr-bar [name=csrfmiddlewaretoken]').value},
+        body: JSON.stringify({semester: {{ semester }}, changes: list.map(function (i) {
+          return {student: i.dataset.student, subject: i.dataset.subject, type: i.dataset.type, name: i.dataset.name, old: i.dataset.old, new: norm(i.value)}; })})
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { (j.errors || []).forEach(function (e) { list[e.index].classList.add('bad'); }); throw new Error(j.error); }
+        leaving = true; location.reload();
+      }).catch(function (e) { save.disabled = false; status.textContent = 'لم يُحفظ شيء: ' + (e.message || 'تعذر الاتصال'); });
+    });
+    window.addEventListener('beforeunload', function (e) { if (!leaving && dirty().length) { e.preventDefault(); e.returnValue = ''; } });
+  }
+  document.querySelectorAll('#mr-filter select').forEach(function (s) { s.addEventListener('change', function () { s.form.submit(); }); });
+})();
+</script>
+{% endblock %}
