@@ -49,7 +49,7 @@ class MarksTeachersTests(TestCase):
         for st in self.students5:                       # العربية: يومي أول أصفار كلها = غير مُدخل
             mark(st, 'اللغة العربية', 'يومي أول', 0)
         StudentMark.objects.create(student=self.s3, school_year='2026-2027', semester=1, subject='اللغة العربية',
-                                   exam_type='تقدير', grade_text='ممتاز')
+                                   exam_type='نهائي فصل أول', mark=95)
 
     def test_report_attributes_gaps_to_teachers(self):
         data = marks_teachers.build(1, '2026-2027')
@@ -57,7 +57,7 @@ class MarksTeachersTests(TestCase):
         self.assertIn(('معلم الرياضيات', '5أ', 'الرياضيات', 'نصف الفصل الأول', 'partial', 1), lines)
         self.assertIn(('معلم العربي', '5أ', 'اللغة العربية', 'يومي أول', 'none', 3), lines)
         self.assertIn(('معلم العربي', '5أ', 'اللغة العربية', 'نصف الفصل الأول', 'none', 3), lines)
-        self.assertIn((marks_teachers.UNASSIGNED, '3أ', 'الرياضيات', 'التقدير', 'none', 1), lines)  # لا معلم في الجدول
+        self.assertIn((marks_teachers.UNASSIGNED, '3أ', 'الرياضيات', 'العلامة', 'none', 1), lines)  # لا معلم في الجدول
         self.assertNotIn('يومي أول', [ln['exam'] for ln in data['lines'] if ln['subject'] == 'الرياضيات'])
         self.assertFalse([ln for ln in data['lines'] if ln['class'] == '3أ' and ln['subject'] == 'اللغة العربية'])
         self.assertIn('الاختبار النهائي', data['notyet'])            # لم يبدأ في أي صف: لا يُحسب على أحد

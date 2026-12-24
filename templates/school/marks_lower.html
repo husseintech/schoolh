@@ -21,18 +21,18 @@
   <div class="rule-box mt-3 small">
     <b>القاعدة 1:</b> من حصل على «ممتاز» في الرياضيات واللغة العربية واللغة الإنجليزية يجب أن يكون «ممتاز» في كل المواد.<br>
     <b>القاعدة 2:</b> من حصل على «ممتاز» في اللغة العربية يجب أن يكون «ممتاز» في التنشئة الوطنية والحياتية.<br>
-    التقديرات تُقرأ من الإيسكول كما أدخلها المعلم، والمبحث الذي لم يُرصد تقديره بعد لا يُحتسب مخالفة.
+    التقدير يُحسب من العلامة (ممتاز من 90 فأعلى)، والمبحث الذي لم تُرصد علامته بعد لا يُحتسب مخالفة.
   </div>
 </div></div>
 
 {% for r in reports %}
 <div class="card mt-3 low-class"><div class="card-header fw-bold">{{ info.name_ar }} — الصف {{ r.class.name }} — {{ semesters|get_item:semester }} {{ year }}
-  <span class="fw-normal small text-muted">(اكتملت تقديرات {{ r.graded }} من {{ r.students }})</span></div><div class="card-body">
+  <span class="fw-normal small text-muted">(اكتملت علامات {{ r.graded }} من {{ r.students }})</span></div><div class="card-body">
   {% if not r.subjects %}<div class="alert alert-secondary mb-0">لم تُزامن مباحث هذا الصف من الإيسكول بعد.</div>{% else %}
 
   <h6 class="mt-1">القاعدة 1: ممتاز في الرياضيات والعربية والإنجليزية وليس ممتازاً في غيرها ({{ r.rule_all|length }})</h6>
   {% if not r.core_found %}<p class="text-muted">لم أجد المباحث الثلاثة كلها ضمن مباحث الصف.</p>
-  {% elif r.rule_all %}<table class="table table-sm table-bordered align-middle"><thead class="table-light"><tr><th>#</th><th>الطالب</th><th>المواد المخالفة والتقدير الحالي</th></tr></thead>
+  {% elif r.rule_all %}<table class="table table-sm table-bordered align-middle"><thead class="table-light"><tr><th>#</th><th>الطالب</th><th>المواد المخالفة والعلامة الحالية</th></tr></thead>
     <tbody>{% for row in r.rule_all %}<tr><td>{{ forloop.counter }}</td><td class="fw-bold">{{ row.student.full_name }}</td><td>{% for x in row.lacking %}<span class="badge text-bg-warning me-1">{{ x.subject }}: {{ x.grade }}</span>{% endfor %}</td></tr>{% endfor %}</tbody></table>
   {% else %}<p class="text-success"><i class="bi bi-check-circle"></i> لا مخالفات.</p>{% endif %}
 
@@ -49,5 +49,5 @@
 </div></div>
 {% empty %}<div class="alert alert-info mt-3">لا صفوف من الأول إلى الرابع.</div>{% endfor %}
 
-{% include 'school/_marks_memo.html' with title='مذكرة للمعلمين: التقديرات المطلوب مراجعتها' %}
+{% include 'school/_marks_memo.html' with title='مذكرة للمعلمين: العلامات المطلوب مراجعتها' %}
 {% endblock %}

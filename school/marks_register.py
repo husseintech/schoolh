@@ -1,7 +1,8 @@
 """سجل علامات الصفوف: العلامات المخزّنة لكل صف في جدول واحد، مع تعديلها على المنصة فقط.
 
-- «كل المباحث»: مجموع كل مبحث حتى الآن (الصف 5 فما فوق)، أو تقدير كل مبحث (الصفوف 1-4).
-- مبحث واحد: كل امتحاناته، وهنا يكون التعديل للصف 5 فما فوق.
+- مبحث واحد: كل امتحاناته، وفيه التعديل (الصف 5 فما فوق).
+- «كل المباحث»: مجموع كل مبحث حتى الآن. وإن كان لكل مبحث امتحان واحد (الصفوف 1-4: نهائي الفصل)
+  فهو جدول التعديل نفسه: عمود لكل مبحث.
 - المدير يعدّل، والمعلم يشاهد صفوفه فقط. لا شيء يُرسل إلى الإيسكول.
 - التعديل ينعكس فوراً على الجدول المدرسي المحفوظ، ومنه على الشهادات.
 - كل تعديل يُسجّل في MarkEdit فلا تكتب المزامنة فوقه، وفي سجل التعديلات.
@@ -19,13 +20,12 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from .marks import (AVG_TYPE, SEMESTERS, current_year, expected_types, grade_key, mark_text, parse_mark,
-                    recalc_average, students_have_numbers, teacher_classes, type_key)
+from .marks import (AVG_TYPE, SEMESTERS, current_year, expected_types, mark_text, parse_mark,
+                    recalc_average, teacher_classes, type_key)
 from .marks_teachers import default_semester
 from .models import Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark
 from .results_sheet import reflect_marks, sheet_snapshot
 
-GRADES = ['ممتاز', 'جيد جدا', 'جيد', 'متوسط', 'مقبول', 'غير مرض']
 MAX_CHANGES = 1000
 
 
@@ -90,23 +90,27 @@ def subject_grid(school_class, semester, data, subject):
     return {'columns': [{'name': c, 'max': max_mark(c)} for c in columns], 'rows': rows}
 
 
-def overview_grid(data, numbers):
+def single_exams(school_class, semester, data):
+    """لكل مبحث امتحان واحد فقط: يكفي جدول واحد لكل المباحث، ويكون التعديل فيه."""
+    return bool(data['subjects']) and all(
+        len(exam_columns(school_class, semester, data, s)) == 1 for s in data['subjects'])
+
+
+def single_grid(school_class, semester, data):
+    grids = [subject_grid(school_class, semester, data, s)['rows'] for s in data['subjects']]
+    return [{'student': student, 'cells': [rows[i]['cells'][0] for rows in grids]}
+            for i, student in enumerate(data['students'])]
+
+
+def overview_grid(data):
     rows = []
     for student in data['students']:
         cells = []
         for subject in data['subjects']:
-            records = [r for r in data['marks'].get((student.pk, subject), []) if r.exam_type != AVG_TYPE]
-            edited = any(k[:2] == (student.pk, subject) for k in data['edits'])
-            if numbers:
-                values = [r.mark for r in records if r.mark is not None and not r.grade_text]
-                cells.append({'total': mark_text(sum(values, Decimal(0))) if values else '', 'edited': edited})
-            else:
-                fields = [_field(data, student, subject, r.exam_type, r.exam_name, mark_text(None, r.grade_text))
-                          for r in records if r.grade_text]
-                if not fields:
-                    cleared = next((k for k in data['edits'] if k[:2] == (student.pk, subject)), None)
-                    fields = [_field(data, student, subject, *(cleared[2:] if cleared else ('', '')), '')]
-                cells.append({'fields': fields[:1]})
+            values = [r.mark for r in data['marks'].get((student.pk, subject), [])
+                      if r.exam_type != AVG_TYPE and r.mark is not None and not r.grade_text]
+            cells.append({'total': mark_text(sum(values, Decimal(0))) if values else '',
+                          'edited': any(k[:2] == (student.pk, subject) for k in data['edits'])})
         rows.append({'student': student, 'cells': cells})
     return rows
 
@@ -125,39 +129,36 @@ def marks_register(request):
     class_id = request.GET.get('class', '')
     school_class = classes.filter(pk=class_id).first() if class_id.isdigit() else None
     context = {'classes': classes, 'year': year, 'semester': semester, 'semesters': SEMESTERS,
-               'school_class': school_class, 'can_edit': role == 'admin', 'grades': GRADES,
+               'school_class': school_class, 'can_edit': role == 'admin',
                'info': SchoolInfo.objects.first(), 'today': timezone.localdate(),
                'last_sync': StudentMark.objects.filter(school_year=year).aggregate(at=Max('synced_at'))['at']}
     if school_class and year:
         data = load_class(school_class, semester, year)
-        numbers = students_have_numbers(school_class)
+        single = single_exams(school_class, semester, data)
         subject = request.GET.get('subject', '')
-        if not numbers or subject not in data['subjects']:
+        if single or subject not in data['subjects']:
             subject = ''
-        context.update({'numbers': numbers, 'subjects': data['subjects'], 'subject': subject,
+        context.update({'single': single, 'subjects': data['subjects'], 'subject': subject,
                         'edits_count': len(data['edits']), 'has_students': bool(data['students'])})
         if subject:
             context['grid'] = subject_grid(school_class, semester, data, subject)
         else:
-            context['overview'] = overview_grid(data, numbers)
-        context['editable'] = role == 'admin' and bool(data['subjects']) and (bool(subject) or not numbers)
+            context['overview'] = single_grid(school_class, semester, data) if single else overview_grid(data)
+        context['editable'] = role == 'admin' and bool(data['subjects']) and (bool(subject) or single)
     return render(request, 'school/marks_register.html', context)
 
 
-def clean_value(text, exam_type, numbers):
-    """يعيد (علامة، تقدير، خطأ). الفارغ يعني «غير مدخلة»."""
+def clean_value(text, exam_type):
+    """يعيد (علامة، خطأ). الفارغ يعني «غير مدخلة»."""
     text = ' '.join(str(text or '').split())
     if not text:
-        return None, '', ''
-    if numbers:
-        mark = parse_mark(text)
-        if mark is None:
-            return None, '', f'«{text[:20]}» ليست علامة'
-        if mark > max_mark(exam_type):
-            return None, '', f'العلامة {mark_text(mark)} أكبر من النهاية العظمى {max_mark(exam_type)}'
-        return mark, '', ''
-    grade = next((g for g in GRADES if grade_key(g) == grade_key(text)), None)
-    return (None, grade, '') if grade else (None, '', f'«{text[:20]}» ليس تقديراً معروفاً')
+        return None, ''
+    mark = parse_mark(text)
+    if mark is None:
+        return None, f'«{text[:20]}» ليست علامة'
+    if mark > max_mark(exam_type):
+        return None, f'العلامة {mark_text(mark)} أكبر من النهاية العظمى {max_mark(exam_type)}'
+    return mark, ''
 
 
 @login_required
@@ -176,7 +177,6 @@ def marks_register_save(request, class_id):
                  for c in changes]
     except (ValueError, KeyError, TypeError, AssertionError):
         return JsonResponse({'ok': False, 'error': 'بيانات غير مفهومة'}, status=400)
-    numbers = students_have_numbers(school_class)
     log, errors, reflected = [], [], 0
     with transaction.atomic():
         # قفل طلاب الصف: حفظان في الوقت نفسه لا يتداخلان
@@ -194,27 +194,28 @@ def marks_register_save(request, class_id):
             records = data['marks'].get((sid, subject), [])
             record = next((r for r in records if (r.exam_type, r.exam_name) == (exam_type, exam_name)), None)
             edit = data['edits'].get((sid, subject, exam_type, exam_name))
-            if numbers and not record and not edit:
+            if not record and not edit:
                 if subject not in columns:
                     columns[subject] = {type_key(c) for c in exam_columns(school_class, semester, data, subject)}
                 known = type_key(exam_type) in columns[subject] and not exam_name
             else:
-                known = bool(record or edit) or (exam_type, exam_name) == ('', '')
+                known = True
             if not known or exam_type == AVG_TYPE:
                 errors.append({'index': index, 'error': 'امتحان غير معروف في هذا المبحث'})
                 continue
             current = mark_text(record.mark, record.grade_text) if record else ''
             same_type = [r for r in records if r is not record and r.exam_type != AVG_TYPE
-                         and (not numbers or type_key(r.exam_type) == type_key(exam_type))]
+                         and type_key(r.exam_type) == type_key(exam_type)]
             if current != old or (not record and same_type):
                 errors.append({'index': index, 'error': f'تغيّرت علامة {student.full_name} منذ فتح الصفحة، حدّثها ثم عدّل'})
                 continue
             # الرجوع إلى قيمة الإيسكول نفسها مقبول دائماً، حتى لو كانت تقديراً لا نعرفه
             if edit and edit.eschool_value and str(new).strip() == edit.eschool_value:
-                mark = parse_mark(new) if numbers else None
+                mark = parse_mark(new)
                 grade, error = ('' if mark is not None else edit.eschool_value), ''
             else:
-                mark, grade, error = clean_value(new, exam_type, numbers)
+                grade = ''
+                mark, error = clean_value(new, exam_type)
             if error:
                 errors.append({'index': index, 'error': f'{student.full_name}: {error}'})
                 continue
@@ -238,12 +239,12 @@ def marks_register_save(request, class_id):
                 MarkEdit.objects.update_or_create(**key, defaults={
                     'eschool_value': origin, 'value': value, 'edited_by': request.user, 'edited_at': timezone.now()})
             touched.add((sid, subject))
-            log.append(f'{student.full_name} - {subject} - {exam_type or "التقدير"}: '
+            log.append(f'{student.full_name} - {subject} - {exam_type}: '
                        f'{current or "غير مدخلة"} ← {value or "غير مدخلة"}')
         if errors:
             transaction.set_rollback(True)
         elif touched:
-            for sid, subject in touched if numbers else ():
+            for sid, subject in touched:
                 recalc_average(sid, year, semester, subject)
                 StudentMark.objects.filter(student_id=sid, school_year=year, semester=semester, subject=subject,
                                            exam_type=AVG_TYPE, synced_at__gt=last_sync or timezone.now()

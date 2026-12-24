@@ -60,7 +60,7 @@ class MarksRegisterTests(RegisterBase, TestCase):
         page = self.client.get(url, {'class': self.cls.id, 'semester': 1, 'subject': ENG})
         self.assertContains(page, 'data-old="7"')
         self.assertContains(page, 'id="mr-save"')
-        self.assertContains(self.client.get(url, {'class': self.low.id, 'semester': 1}), '<select class="mr-in"')
+        self.assertContains(self.client.get(url, {'class': self.low.id, 'semester': 1}), 'class="mr-in"')
         self.assertContains(self.client.get(url, {'class': self.low.id, 'semester': 2}), 'لا علامات مخزّنة')
 
     def test_edit_updates_total_log_and_keeps_last_sync(self):
@@ -105,11 +105,43 @@ class MarksRegisterTests(RegisterBase, TestCase):
         self.assertEqual(self.value(EXAM), 7)
         self.assertEqual((StudentMark.objects.count(), MarkEdit.objects.count()), (2, 0))
 
-    def test_grades_for_lower_classes(self):
-        self.assertTrue(self.save((self.b.pk, ENG, '', '', '', 'جيد جدا'), cls=self.low).json()['ok'])
-        self.assertEqual(self.save((self.b.pk, ENG, '', '', 'جيد جدا', '90'), cls=self.low).status_code, 400)
-        self.sync([('الفصل الأول', 'تقدير', 'ممتاز')], averages=['0'], cls='الثاني الأساسي أ', name='سامر خالد')
-        self.assertEqual(StudentMark.objects.get(student=self.b).grade_text, 'جيد جدا')
+    def low_mark(self, kind='نهائي فصل أول'):
+        return StudentMark.objects.get(student=self.b, exam_type=kind).mark
+
+    def test_lower_classes_enter_numbers_in_one_table(self):
+        MarksSubject.objects.filter(student_class=self.low).update(exam_types='نهائي فصل أول')
+        final = 'نهائي فصل أول'
+        self.assertTrue(self.save((self.b.pk, ENG, final, '', '', '85'), cls=self.low).json()['ok'])
+        self.assertEqual(self.save((self.b.pk, ENG, final, '', '85', 'ممتاز'), cls=self.low).status_code, 400)
+        self.assertEqual(self.save((self.b.pk, ENG, final, '', '85', '101'), cls=self.low).status_code, 400)
+        page = self.client.get(reverse('marks_register'), {'class': self.low.id, 'semester': 1})
+        self.assertContains(page, 'data-old="85"')
+        self.sync([(final, '', '70')], cls='الثاني الأساسي أ', name='سامر خالد')
+        self.assertEqual(self.low_mark(), 85)
+
+    def test_lower_average_follows_later_sync(self):
+        """الإيسكول لا يرسل معدلاً للصفوف 1-4، فلا يبقى معدل قديم بعد تغيّر العلامة."""
+        final = 'نهائي فصل أول'
+        low = {'cls': 'الثاني الأساسي أ', 'name': 'سامر خالد'}
+        self.save((self.b.pk, ENG, marks.FINAL_TYPE, '', '', '85'), cls=self.low)
+        self.sync([(final, '', '85')], **low)                      # تطابقا: لم يعد تعديلاً خاصاً
+        self.assertFalse(MarkEdit.objects.exists())
+        self.sync([(final, '', '70')], **low)
+        self.assertEqual((self.low_mark(marks.FINAL_TYPE), self.low_mark(marks.AVG_TYPE)), (70, 70))
+        self.assertEqual(StudentMark.objects.filter(student=self.b).count(), 2)
+
+    def test_final_named_differently_by_eschool_completes_the_semester(self):
+        self.save((self.a.pk, ENG, marks.FINAL_TYPE, '', '', '50'))
+        self.sync([('نهائي فصل أول', '', '40')])
+        self.assertEqual(self.value(marks.FINAL_TYPE), 50)
+        self.assertFalse(StudentMark.objects.filter(exam_type='نهائي فصل أول').exists())
+        rows = list(StudentMark.objects.filter(student=self.a))
+        self.assertEqual(marks.subject_summary(rows)['average'], 57)
+
+    def test_full_read_after_fast_read_does_not_duplicate(self):
+        self.sync([(HALF, '', '12')])
+        self.sync([(HALF, 'امتحان النصف', '14')])
+        self.assertEqual(self.value(HALF), 14)
 
     def test_teacher_views_own_class_only_and_cannot_save(self):
         user = User.objects.create_user('t', password='x')
@@ -197,10 +229,13 @@ class ReflectOnSheetTests(RegisterBase, TestCase):
         self.sync([(self.FINAL, '', '40')], averages=['47'])
         self.assertEqual(self.cell(sheet), ['47', '60', '54'])
 
-    def test_lower_grade_text_reaches_sheet(self):
+    def test_lower_number_reaches_sheet_and_certificate_prints_grade(self):
         sheet = self.make_sheet(self.low)
-        self.save((self.b.pk, ENG, '', '', '', 'ممتاز'), cls=self.low)
-        self.assertEqual(self.cell(sheet)[0], 'ممتاز')
+        self.save((self.b.pk, ENG, marks.FINAL_TYPE, '', '', '92'), cls=self.low)
+        self.assertEqual(self.cell(sheet)[0], '92')
+        line = next(l for l in self.client.get(reverse('certificates_print', args=[self.low.id, 1])).context['certs'][0]['lines']
+                    if l['subject'] == ENG)
+        self.assertEqual(line['grade'], 'ممتاز')
 
     def test_failed_save_leaves_sheet(self):
         self.finals()

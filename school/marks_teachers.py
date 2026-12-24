@@ -2,7 +2,7 @@
 
 - معلم كل مبحث في كل صف يُؤخذ من جدول الحصص في المنصة (بنوع المبحث، لأن الأسماء تختلف:
   «عربي» في الجدول و«اللغة العربية» في الإيسكول).
-- الصفوف 1-4: لكل مبحث تقدير واحد؛ الحالة: مُدخل لكل الطلاب / لبعضهم / غير مُدخل.
+- الصفوف 1-4: لكل مبحث علامة واحدة من 100؛ الحالة: مُدخلة لكل الطلاب / لبعضهم / غير مُدخلة.
 - الصف الخامس فما فوق: لكل امتحان (يومي أول، نصف الفصل، يومي ثاني، التقويم النوعي، النهائي) حالته.
   الامتحان الذي لم يُرصد بعد في أي صف من المرحلة يظهر «لم يبدأ» ولا يُحسب على المعلم.
 - علامة الصفر تُعدّ مُدخلة، إلا إذا كانت كل علامات الامتحان في الصف أصفاراً (فهي غالباً غير مرصودة).
@@ -55,7 +55,8 @@ def build(semester, year):
         elif m['mark'] == 0:
             zeros.setdefault(key, set()).add(m['student_id'])
     # الامتحانات التي بدأ رصدها في المرحلة (الخامس فما فوق)
-    started = {k[2] for k, v in entered.items() if v}
+    upper_ids = {c.pk for c in classes if class_level(c) >= 5}
+    started = {k[2] for k, v in entered.items() if v and k[0] in upper_ids}
 
     columns, col_keys = [], []
     junior, senior = {}, {}
@@ -82,9 +83,10 @@ def build(semester, year):
                 row = {'class': school_class, 'subject': ms.subject, 'cells': cells, 'gaps': gaps, 'total': total}
                 target = senior
             else:
-                got = set().union(*[v for k, v in entered.items() if k[0] == school_class.pk and k[1] == ms.subject] or [set()])
-                cell = cell_state(len(got), 0, total)
-                gaps = [{'exam': 'التقدير', **cell}] if cell['state'] in ('none', 'partial') else []
+                got, zero = (set().union(*[v for k, v in source.items() if k[0] == school_class.pk and k[1] == ms.subject])
+                             for source in (entered, zeros))
+                cell = cell_state(len(got), len(zero - got), total)
+                gaps = [{'exam': 'العلامة', **cell}] if cell['state'] in ('none', 'partial') else []
                 row = {'class': school_class, 'subject': ms.subject, 'cell': cell, 'gaps': gaps, 'total': total}
                 target = junior
             for teacher in teachers:

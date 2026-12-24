@@ -17,7 +17,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from .eschool_sync import admin_only, class_key, normalize
-from .marks import SEMESTERS, SchoolInfo, current_year, grade_for, grade_key, is_excellent, subject_summary
+from .marks import SEMESTERS, SchoolInfo, current_year, grade_for, grade_key, is_excellent, mark_text, subject_summary
 from .models import Class, MarksSubject, Nomination, Student, StudentMark, TeacherScheduleEntry, current_academic_year
 
 NOMINATION_THRESHOLD = Decimal('90')
@@ -113,7 +113,11 @@ def lower_grades(school_class, semester, year, teacher_of=None):
     core = [s for s in (math, arabic, english) if s]
     rule_all, rule_up, nominees, graded = [], [], [], 0
     for student in students:
-        grades = {sub: subject_summary(grouped.get((student.pk, sub), []))['grade'] for sub in subjects}
+        summaries = {sub: subject_summary(grouped.get((student.pk, sub), [])) for sub in subjects}
+        grades = {sub: s['grade'] for sub, s in summaries.items()}
+        # «85 (جيد جداً)»: المعلم يُدخل رقماً، والقاعدة على التقدير
+        label = {sub: f'{mark_text(s["average"])} ({s["grade"]})' if s['average'] is not None else s['grade']
+                 for sub, s in summaries.items()}
         if subjects and all(grades.values()):
             graded += 1
         if junior_nominee(grades):
@@ -122,13 +126,13 @@ def lower_grades(school_class, semester, year, teacher_of=None):
                              else 'جيد جداً في مادة واحدة والباقي ممتاز'})
         # القاعدة الأولى: ممتاز في الرياضيات والعربية والإنجليزية ← ممتاز في كل المواد
         if len(core) == 3 and all(is_excellent(grades[s]) for s in core):
-            lacking = [(sub, g) for sub, g in grades.items() if g and not is_excellent(g)]
+            lacking = [(sub, label[sub]) for sub, g in grades.items() if g and not is_excellent(g)]
             if lacking:
                 rule_all.append({'student': student, 'lacking': [
                     {'subject': sub, 'grade': g, 'teacher': teacher_of(school_class, sub)} for sub, g in lacking]})
         # القاعدة الثانية: ممتاز في العربية ← ممتاز في التنشئة
         if arabic and upbringing and is_excellent(grades[arabic]) and grades[upbringing] and not is_excellent(grades[upbringing]):
-            rule_up.append({'student': student, 'grade': grades[upbringing],
+            rule_up.append({'student': student, 'grade': label[upbringing],
                             'teacher': teacher_of(school_class, upbringing)})
     return {'class': school_class, 'subjects': subjects, 'students': len(students), 'graded': graded,
             'rule_all': rule_all, 'rule_up': rule_up, 'nominees': nominees, 'core_found': len(core) == 3,
@@ -165,12 +169,12 @@ def marks_lower(request):
         for row in r['rule_all']:
             for x in row['lacking']:
                 fixes.append({'teacher': x['teacher'], 'student': row['student'], 'class': r['class'],
-                              'subject': x['subject'], 'current': x['grade'], 'required': 'ممتاز',
+                              'subject': x['subject'], 'current': x['grade'], 'required': '90 فأعلى (ممتاز)',
                               'why': 'ممتاز في الرياضيات والعربية والإنجليزية'})
         for row in r['rule_up']:
             if not any(f['student'] == row['student'] and f['subject'] == r['upbringing'] for f in fixes):
                 fixes.append({'teacher': row['teacher'], 'student': row['student'], 'class': r['class'],
-                              'subject': r['upbringing'], 'current': row['grade'], 'required': 'ممتاز',
+                              'subject': r['upbringing'], 'current': row['grade'], 'required': '90 فأعلى (ممتاز)',
                               'why': 'ممتاز في اللغة العربية'})
     return render(request, 'school/marks_lower.html', {
         'reports': reports, 'classes': classes, 'selected_class': chosen, 'semester': semester, 'semesters': SEMESTERS,
@@ -328,8 +332,10 @@ def marks_hub(request):
     marks = StudentMark.objects.filter(school_year=year)
     stats = marks.aggregate(last=Max('synced_at'), students=Count('student', distinct=True))
     stats['classes'] = MarksSubject.objects.filter(school_year=year).values('student_class').distinct().count()
-    stats['finals'] = marks.filter(exam_type='الاختبار النهائي').exists()
-    stats['junior_graded'] = marks.exclude(grade_text='').exists()
+    junior = [c.pk for c in Class.objects.all() if 0 < class_level(c) < 5]
+    finals = marks.filter(exam_type__contains='نهائي')
+    stats['finals'] = finals.exclude(student__student_class__in=junior).exists()
+    stats['junior_graded'] = finals.filter(student__student_class__in=junior).exists()
     stats['pending'] = Nomination.objects.filter(status='pending', academic_year=current_academic_year()).count()
     from .results_sheet import guardian_class_id
     return render(request, 'school/marks_hub.html', {'year': year, 'stats': stats, 'is_admin': role == 'admin',
