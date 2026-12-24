@@ -57,8 +57,9 @@ class CertificatesTests(TestCase):
             mark(self.a, subject, 2, v2)
         for subject in ('التربية الدينية', 'اللغة العربية', 'الرياضيات'):
             mark(self.b, subject, 1, 96)
-        mark(self.k, 'اللغة العربية', 1, text='متوسط')
-        mark(self.k, 'اللغة العربية', 2, text='جيد جدا')
+        for semester, value in ((1, 65), (2, 86)):                 # كما يرسلها الإيسكول للصفوف 1-4: نهائي بلا معدل
+            StudentMark.objects.create(student=self.k, school_year='2026-2027', semester=semester, subject='اللغة العربية',
+                                       exam_type='نهائي فصل أول' if semester == 1 else 'نهائي فصل ثاني', mark=value)
         for d in (10, 11, 12):
             StudentAbsence.objects.create(student=self.a, absence_date=date(2026, 9, d))
         StudentAbsence.objects.create(student=self.a, absence_date=date(2027, 3, 1))     # الفصل الثاني
@@ -90,12 +91,20 @@ class CertificatesTests(TestCase):
         self.assertContains(page, 'size: A4 portrait')
         self.assertContains(page, 'تاريخ إصدار الشهادات')
 
-    def test_lower_grades_text_and_annual(self):
+    def test_lower_grades_numbers_in_sheet_and_grades_on_certificate(self):
         page = self.client.get(reverse('certificates_print', args=[self.c2.pk, 2]))
         line = page.context['certs'][0]['lines'][1]
         self.assertEqual((line['subject'], line['first'], line['second'], line['grade']),
                          ('اللغة العربية', 'متوسط', 'جيد جدا', 'جيد'))
         self.assertContains(page, 'التقديرات')
+        sheet = ResultsSheet.objects.get(student_class=self.c2)
+        self.assertEqual(sheet.data['rows'][0]['marks']['اللغة العربية'], ['65', '86', '76'])
+        self.assertNotContains(page, '>65<')
+        self.assertNotContains(page, '>86<')
+        sheet.data['rows'][0]['marks']['اللغة العربية'] = ['متوسط', 'جيد جدا', '']       # نص كُتب قديماً في الجدول
+        sheet.save()
+        page = self.client.get(reverse('certificates_print', args=[self.c2.pk, 2]))
+        self.assertEqual(page.context['certs'][0]['lines'][1]['grade'], 'جيد')
         page1 = self.client.get(reverse('certificates_print', args=[self.c2.pk, 1]))
         self.assertEqual(len(page1.context['certs'][0]['lines']), 6)                 # 1-2: ست مباحث
 

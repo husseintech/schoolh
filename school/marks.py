@@ -8,6 +8,7 @@
 كالصفر الحقيقي، أما كشف الطالب فلا يسرد إلا الامتحانات التي لها علامة. لذلك
 يُعدّ المبحث/الامتحان «غير مدخل» إذا لم يكن له سجل، و«صفراً» إذا سُجّلت له 0.
 """
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -25,7 +26,6 @@ FINAL_TYPE = 'الاختبار النهائي'
 AVG_TYPE = 'معدل الفصل'          # معدل المبحث كما يحسبه الإيسكول، يُخزَّن كعلامة خاصة
 ARTS = 'الفنون والحرف'
 PE = 'التربية البدنية'
-GRADE_ORDER = ['ممتاز', 'جيد جدا', 'جيد', 'مقبول', 'ضعيف']
 _DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫', '01234567890123456789.')
 
 
@@ -60,7 +60,26 @@ def recalc_average(student_id, year, semester, subject):
 
 
 def type_key(value):
-    return name_key(value)
+    """مفتاح نوع الامتحان. الإيسكول يسمي النهائي «نهائي فصل أول»، وهو نفسه «الاختبار النهائي» عندنا."""
+    return name_key(FINAL_TYPE) if 'نهائي' in str(value or '') else name_key(value)
+
+
+def is_final(exam_type):
+    return type_key(exam_type) == type_key(FINAL_TYPE)
+
+
+def _exam_key(key):
+    return key[:3] + (type_key(key[3]),)
+
+
+def _same_exam(key, records, by_exam, alone):
+    """سجل الامتحان نفسه: بالمفتاح، أو الوحيد من نوعه إن اختلف الاسم لأن أحدهما بلا اسم أو تغيّرت تسمية النوع."""
+    if key in records:
+        return key
+    found = by_exam.get(_exam_key(key), [])
+    if len(found) == 1 and alone and (not key[4] or not found[0][4] or found[0][3] != key[3]):
+        return found[0]
+    return None
 
 
 def standard_types(semester):
@@ -71,19 +90,21 @@ def standard_types(semester):
 def expected_types(school_class, semester, listed):
     """أنواع الامتحانات المتوقعة: ما عرّفه الإيسكول، ومعها الأعمدة المعتمدة من الصف الخامس فما فوق.
 
-    التقويم النوعي والاختبار النهائي لم يُعرَّفا بعد في دفاتر الإيسكول، فنعرضهما
-    «غير مدخلة» حتى تصل علامتاهما. الصفوف الأولى (1-4) لها تقدير لا علامات.
+    التقويم النوعي والاختبار النهائي لم يُعرَّفا بعد في دفاتر الإيسكول للصف 5 فما فوق، فنعرضهما
+    «غير مدخلة» حتى تصل علامتاهما. الصفوف 1-4 لها علامة واحدة من 100 هي نهائي الفصل.
     """
     types = list(listed)
     key = class_key(school_class.name) if school_class else None
     if key and key[0] != 'تمهيدي' and key[0] >= 5:
         have = {type_key(t) for t in types}
         types += [t for t in standard_types(semester) if type_key(t) not in have]
+    elif key and key[0] != 'تمهيدي' and not types:
+        types = [FINAL_TYPE]
     return types
 
 
 def grade_for(value):
-    """تقدير من معدل مئوي: ممتاز 90+، جيد جداً 80-89، جيد 70-79، مقبول 60-69، وغير ذلك ضعيف."""
+    """تقدير من معدل مئوي بسلّم الشهادات: ممتاز 90+، جيد جداً 80، جيد 70، متوسط 60، مقبول 50، وغير ذلك غير مرضٍ."""
     if value is None:
         return ''
     value = Decimal(value)
@@ -94,8 +115,10 @@ def grade_for(value):
     if value >= 70:
         return 'جيد'
     if value >= 60:
+        return 'متوسط'
+    if value >= 50:
         return 'مقبول'
-    return 'ضعيف'
+    return 'غير مرضٍ'
 
 
 def grade_key(text):
@@ -109,15 +132,19 @@ def is_excellent(text):
 def subject_summary(rows):
     """يفصل صفوف المبحث: امتحانات فعلية، ومعدل الفصل. ويحسب التقدير فقط إن أُدخلت علامات.
 
-    تقدير نصي (الصفوف 1-4) يؤخذ كما هو. وفي الصفوف الأعلى من معدل الفصل، ولا يُحسب إلا
-    إذا وُجدت علامة امتحان واحدة على الأقل، لأن الإيسكول يعرض غير المدخل صفراً.
+    التقدير من معدل الفصل بعد وصول علامة النهائي. إن لم يرسل الإيسكول معدلاً (الصفوف 1-4)
+    فالمعدل مجموع علامات المبحث. وإن وصل تقدير نصي يؤخذ كما هو.
     """
     exams = [r for r in rows if r.exam_type != AVG_TYPE]
     average = next((r.mark for r in rows if r.exam_type == AVG_TYPE and r.mark is not None), None)
     text = next((r.grade_text for r in exams if r.grade_text), '')
+    numbers = [r.mark for r in exams if r.mark is not None and not r.grade_text]
+    final = any(is_final(r.exam_type) and r.mark is not None for r in exams)
+    if average is None and final:
+        average = sum(numbers, Decimal(0))
     if text:
         grade = text
-    elif average is not None and any(type_key(r.exam_type) == type_key(FINAL_TYPE) for r in exams):
+    elif average is not None and final:
         grade = grade_for(average)      # لا تقدير قبل الاختبار النهائي، فالمعدل قبله جزئي
     else:
         grade = ''
@@ -146,16 +173,20 @@ def compare_marks(data):
     for s in students:
         by_class.setdefault(s.student_class_id, {}).setdefault(name_key(s.full_name), []).append(s)
 
-    existing, names_of_type = {}, {}
+    existing, existing_by_exam = {}, {}
     for m in StudentMark.objects.filter(school_year=year):
         existing[(m.student_id, m.semester, m.subject, m.exam_type, m.exam_name)] = (m.mark, m.grade_text)
-        names_of_type.setdefault((m.student_id, m.semester, m.subject, m.exam_type), []).append(m.exam_name)
+    for k in existing:
+        existing_by_exam.setdefault(_exam_key(k), []).append(k)
 
     # ما عدّله المدير على المنصة: لا تكتب المزامنة فوقه
     edits = {(e.student_id, e.semester, e.subject, e.exam_type, e.exam_name): e
              for e in MarkEdit.objects.filter(school_year=year)}
     edited_subjects = {k[:3] for k in edits}
-    text_edits = {k[:3]: k for k in edits if k[0] and edits[k].value and parse_mark(edits[k].value) is None}
+    edits_by_exam = {}
+    for k in edits:
+        edits_by_exam.setdefault(_exam_key(k), []).append(k)
+    averaged = set()                          # مباحث وصل معدلها من الإيسكول
 
     subjects, rows, problems, unmatched, per_class = [], [], [], [], []
     seen_students = set()
@@ -190,6 +221,8 @@ def compare_marks(data):
             student = candidates[0]
             seen_students.add(student.pk)
             stat['matched'] += 1
+            arrived = Counter(_exam_key((student.pk, int(i.get('semester') or 1), squeeze(i.get('subject')),
+                                         squeeze(i.get('exam_type')))) for i in pupil.get('rows') or [])
             for item in pupil.get('rows') or []:
                 raw_mark = squeeze(item.get('mark'))
                 mark = parse_mark(raw_mark)
@@ -202,25 +235,21 @@ def compare_marks(data):
                     continue
                 key = (student.pk, int(item.get('semester') or 1), subject,
                        squeeze(item.get('exam_type')), squeeze(item.get('exam_name')))
-                # الامتحان نفسه قد يصل باسم أو بلا اسم، والتقدير قد يصل بنوع آخر؛ التعديل يبقى محمياً
-                edit_key = next((k for k in (key, key[:4] + ('',), text_edits.get(key[:3]) if grade_text else None)
-                                 if k in edits), None)
-                if not edit_key and not key[4]:
-                    named = [k for k in edits if k[:4] == key[:4]]
-                    edit_key = named[0] if len(named) == 1 else None
+                # الامتحان نفسه قد يصل باسم أو بلا اسم، والنهائي قد يتغير اسم نوعه: نطابقه بالسجل الموجود
+                # حتى لا تتكرر العلامة، ويبقى ما عدّله المدير محمياً
+                alone = arrived[_exam_key(key)] == 1
+                edit_key = _same_exam(key, edits, edits_by_exam, alone)
                 if edit_key:
                     stat['kept'] += 1
                     rows.append({'student': student, 'key': edit_key, 'mark': mark, 'grade_text': grade_text,
                                  'kind': 'kept', 'edit': edits[edit_key], 'old': edits[edit_key].value,
                                  'shown': mark_text(mark, grade_text)})
                     continue
-                if not key[4] and key not in existing:
-                    # من دفتر العلامات (القراءة السريعة): نوع الامتحان بلا اسمه، فنطابق السجل الموجود بالنوع
-                    # حتى لا تتكرر العلامة باسمين. إن كان للنوع امتحانان عندنا لا نخمّن.
-                    same_type = names_of_type.get(key[:4], [])
-                    if len(same_type) == 1:
-                        key = key[:4] + (same_type[0],)
-                    elif len(same_type) > 1:
+                if key not in existing:
+                    same = _same_exam(key, existing, existing_by_exam, alone)
+                    if same:
+                        key = same
+                    elif not key[4] and len(existing_by_exam.get(_exam_key(key), [])) > 1:
                         problems.append(f'{student.full_name}: {subject} — أكثر من امتحان «{key[3]}»؛ استخدم القراءة الكاملة')
                         continue
                 if key not in existing:
@@ -241,6 +270,7 @@ def compare_marks(data):
                 continue
             student = candidates[0]
             key = (student.pk, semester, subject, AVG_TYPE, '')
+            averaged.add(key[:3])
             if key[:3] in edited_subjects:
                 continue                     # معدله يُحسب عندنا من العلامات المعدّلة
             if key in existing and existing[key][0] == value:
@@ -255,7 +285,10 @@ def compare_marks(data):
         'changed': [r for r in rows if r['kind'] == 'changed'],
         'same': sum(1 for r in rows if r['kind'] == 'same'),
         'kept': [r for r in rows if r['kind'] == 'kept' and r['shown'] != r['old']],
-        'edited_subjects': edited_subjects,
+        # مباحث يُحسب معدلها عندنا: المعدّلة على المنصة، وما تغيّرت علامته ولم يصل معدله
+        'recalc': {r['key'][:3] for r in rows if r['key'][:3] in edited_subjects or (
+            r['kind'] in ('new', 'changed') and r['key'][:3] not in averaged
+            and r['key'][:3] + (AVG_TYPE, '') in existing)},
         'averages': sum(1 for r in rows if r['kind'] == 'avg'),
         'matched': len(seen_students),
     }
@@ -300,7 +333,7 @@ def apply_marks(comparison):
             added += 1
         else:
             changed += 1
-    for student_id, semester, subject in comparison['edited_subjects'] & {r['key'][:3] for r in comparison['rows']}:
+    for student_id, semester, subject in comparison['recalc']:
         if StudentMark.objects.filter(student_id=student_id, school_year=year, semester=semester, subject=subject,
                                       mark__isnull=False).exists():
             recalc_average(student_id, year, semester, subject)
@@ -429,18 +462,20 @@ def student_marks_tables(student, year=None):
     return {'year': year, 'semesters': semesters, 'has_marks': any(m.exam_type != AVG_TYPE for m in marks)}
 
 
-def shows_numbers(student):
-    """الصفوف 5 فما فوق: علامات بأرقام. الصفوف 1-4: تقدير فقط."""
+def shows_numbers(student, user):
+    """الإدارة والمعلمون يرون الأرقام لكل الصفوف. الطالب وأهله: أرقام من الصف 5 فما فوق، وتقدير للصفوف 1-4."""
+    if user.profile.role != 'student':
+        return True
     cls = student.student_class
     key = class_key(cls.name) if cls else None
     return not (key and key[0] != 'تمهيدي' and key[0] < 5)
 
 
-def _render_student_marks(request, student, template, show_numbers=None):
+def _render_student_marks(request, student, template):
     tables = student_marks_tables(student)
     return render(request, template, {
         'student': student, 'tables': tables, 'info': SchoolInfo.objects.first(),
-        'today': timezone.localdate(), 'show_numbers': shows_numbers(student),
+        'today': timezone.localdate(), 'show_numbers': shows_numbers(student, request.user),
     })
 
 
@@ -464,11 +499,6 @@ def my_marks(request):
 
 # ─── تقرير العلامات غير المدخلة ──────────────────────────────────────────────
 
-def students_have_numbers(school_class):
-    key = class_key(school_class.name)
-    return not (key and key[0] != 'تمهيدي' and key[0] < 5)
-
-
 def missing_for_class(school_class, semester, year):
     """لكل مبحث معرّف الامتحانات في الصف: من لم تُدخل له علامة، ومن علامته صفر."""
     subjects = MarksSubject.objects.filter(school_year=year, semester=semester, student_class=school_class)
@@ -479,7 +509,7 @@ def missing_for_class(school_class, semester, year):
     undefined, report = [], []
     for subject in subjects:
         expected = expected_types(school_class, semester, subject.exam_type_list())
-        if not expected or not students_have_numbers(school_class):
+        if not expected:
             undefined.append(subject.subject)
             continue
         none, zero, partial = [], [], []

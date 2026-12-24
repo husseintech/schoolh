@@ -746,7 +746,7 @@ def dashboard(request):
             return render(request, 'school/student_dashboard.html', {
                 'student': student,
                 'marks_tables': marks_tables,
-                'show_numbers': shows_numbers(student),
+                'show_numbers': shows_numbers(student, request.user),
                 'notes': notes,
                 'unread_messages': unread_messages,
                 'absence_count': absence_count,
@@ -981,7 +981,7 @@ def student_detail(request, student_id):
     return render(request, 'school/student_detail.html', {
         'student': student,
         'marks_tables': student_marks_tables(student),
-        'show_numbers': shows_numbers(student),
+        'show_numbers': shows_numbers(student, request.user),
         'notes': notes,
         'levels': levels,
         'warnings': student.warnings.all(),
@@ -1145,7 +1145,7 @@ def student_report(request, student_id):
     return render(request, 'school/student_full_report.html', {
         'student': student,
         'marks_tables': student_marks_tables(student),
-        'show_numbers': shows_numbers(student),
+        'show_numbers': shows_numbers(student, request.user),
         'leaves': leaves,
         'notes': notes,
         'warnings': warnings,

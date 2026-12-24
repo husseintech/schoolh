@@ -53,7 +53,7 @@
   <table class="mt-table"><tbody>
   {% for teacher, items in summary %}<tr>
     <td class="sub" style="width:190px;vertical-align:top">{{ teacher }} <span class="badge text-bg-danger">{{ items|length }}</span></td>
-    <td class="text-end">{% for ln in items %}<span class="chip {% if ln.state == 'none' %}chip-none{% else %}chip-partial{% endif %}">{{ ln.class }} · {{ ln.subject }}{% if ln.exam != 'التقدير' %} · {{ ln.exam }}{% endif %} — {% if ln.state == 'none' %}غير مُدخل{% else %}ناقص {{ ln.missing }}/{{ ln.total }}{% endif %}</span>{% endfor %}</td>
+    <td class="text-end">{% for ln in items %}<span class="chip {% if ln.state == 'none' %}chip-none{% else %}chip-partial{% endif %}">{{ ln.class }} · {{ ln.subject }}{% if ln.exam != 'العلامة' %} · {{ ln.exam }}{% endif %} — {% if ln.state == 'none' %}غير مُدخل{% else %}ناقص {{ ln.missing }}/{{ ln.total }}{% endif %}</span>{% endfor %}</td>
   </tr>{% endfor %}
   </tbody></table>
 </div></div>
@@ -62,12 +62,12 @@
 {% endif %}
 
 <div class="stage first mt-4">
-<h4 class="mb-3"><i class="bi bi-stars"></i> الصفوف 1-4 (التقدير)</h4>
+<h4 class="mb-3"><i class="bi bi-stars"></i> الصفوف 1-4</h4>
 {% for t in junior %}{% if show_all or t.missing_rows %}
 <div class="mt-teacher {% if t.missing_rows %}bad{% else %}ok{% endif %}">
   <div class="hd"><span><i class="bi bi-person-badge"></i> {{ t.teacher }}</span>
     {% if t.missing_rows %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
-  <table class="mt-table"><thead><tr><th style="width:90px">الصف</th><th class="text-end">المبحث</th><th>التقدير</th></tr></thead><tbody>
+  <table class="mt-table"><thead><tr><th style="width:90px">الصف</th><th class="text-end">المبحث</th><th>العلامة</th></tr></thead><tbody>
   {% for r in t.rows %}{% if show_all or r.gaps %}<tr><td class="fw-bold">{{ r.class.name }}</td><td class="sub">{{ r.subject }}</td>
     <td>{% include 'school/_marks_teacher_cell.html' with c=r.cell %}</td></tr>{% endif %}{% endfor %}
   </tbody></table>

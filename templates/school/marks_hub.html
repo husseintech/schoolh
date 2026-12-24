@@ -25,7 +25,7 @@
 {% if not stats.finals or not stats.junior_graded %}
 <div class="alert alert-info mt-3 mb-0 small"><i class="bi bi-info-circle"></i>
   {% if not stats.finals %}لم يُرصد الاختبار النهائي للصفوف 5 فما فوق بعد، فالمعدلات والأوائل والترشيحات تظهر بعد رصده ومزامنته.{% endif %}
-  {% if not stats.junior_graded %}{% if not stats.finals %}<br>{% endif %}لم تُزامن تقديرات الصفوف 1-4 بعد.{% endif %}
+  {% if not stats.junior_graded %}{% if not stats.finals %}<br>{% endif %}لم تُدخل علامات الصفوف 1-4 في الإيسكول وتُزامن بعد.{% endif %}
 </div>
 {% endif %}
 

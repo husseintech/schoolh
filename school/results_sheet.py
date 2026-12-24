@@ -138,16 +138,14 @@ def completion_for(marks, subjects):
 
 
 def marks_complete(marks, subjects, sheet_stage):
-    """اكتملت علامات السنة: معدل سنوي رقمي لكل مبحث (5+)، أو تقدير الفصلين لكل مبحث (1-4)."""
+    """اكتملت علامات السنة: معدل سنوي رقمي لكل مبحث (أو تقدير الفصلين إن كُتب نصاً في الصفوف 1-4)."""
     for subject in subjects:
         triple = (marks or {}).get(subject) or ['', '', '']
-        if sheet_stage == 'upper':
-            try:
-                Decimal(str(triple[2]).strip())
-            except Exception:
+        try:
+            Decimal(str(triple[2]).strip())
+        except Exception:
+            if sheet_stage == 'upper' or not (str(triple[0]).strip() and str(triple[1]).strip()):
                 return False
-        elif not (str(triple[0]).strip() and str(triple[1]).strip()):
-            return False
     return bool(subjects)
 
 

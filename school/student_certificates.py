@@ -10,7 +10,7 @@
 
 الأشكال الأربعة (من ملفات الإيسكول):
 - الفصل الأول، A4 عرضي من نصفين: النصف الأيمن الترويسة والبيانات والجدول، والأيسر الملاحظات والتوقيعات.
-  الصفوف 1-4: المبحث | الفصل الأول (تقدير). الصفوف 5+: المبحث | النهاية العظمى | الصغرى | العلامة | التقدير.
+  الصفوف 1-4: المبحث | الفصل الأول (تقدير محسوب من علامة الجدول). الصفوف 5+: المبحث | النهاية العظمى | الصغرى | العلامة | التقدير.
 - نهاية العام، A4 طولي: الصفوف 1-4 تقديرات الفصلين والتقدير السنوي، والصفوف 5+ العلامات والمعدل السنوي
   والتقدير السنوي، ثم النتيجة السنوية والحضور واحترام النظام والنظافة، وملحوظات المربي والمدير.
 """
@@ -27,7 +27,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .marks import current_year
 from .marks_reports import class_level
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence
-from .results_sheet import (ORDINAL, can_edit, ensure_defaults, guardian_class_id, is_admin,
+from .results_sheet import (ORDINAL, annual, can_edit, ensure_defaults, guardian_class_id, is_admin,
                             new_sheet_data, school_days, section_letter, stage, year_days, year_range)
 
 SEMESTER_NAMES = {1: 'الفصل الأول', 2: 'نهاية العام الدراسي'}
@@ -249,14 +249,17 @@ def build_cert(row, data, semester, extra, settings, sem1_lost):
                 level_value = number(year)
                 line = {'subject': subject, 'first': first, 'second': second, 'year': year, 'grade': grade_of(year)}
         else:
+            # الجدول أرقام، والشهادة تقديرات فقط. ما كُتب في الجدول تقديراً يبقى كما هو
             if semester == 1:
-                rank = text_rank(first)
-                line = {'subject': subject, 'grade': first}
+                value, year_grade = number(first), grade_of(first) or first
+                line = {'subject': subject, 'grade': year_grade}
             else:
-                year_grade = annual_text(first, second) or ''
-                rank = text_rank(year_grade)
-                line = {'subject': subject, 'first': first, 'second': second, 'grade': year_grade}
-            level_value = Decimal(TEXT_PERCENT[rank]) if rank is not None else None
+                mean = year or annual(first, second)
+                value, year_grade = number(mean), grade_of(mean) or annual_text(first, second)
+                line = {'subject': subject, 'first': grade_of(first) or first, 'second': grade_of(second) or second,
+                        'grade': year_grade}
+            rank = text_rank(year_grade)
+            level_value = value if value is not None else Decimal(TEXT_PERCENT[rank]) if rank is not None else None
         line['level_value'] = level_value
         lines.append(line)
     sid = row.get('student')
