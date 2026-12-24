@@ -295,6 +295,20 @@ def _same_completion(row, proposed):
     return [list(p) for p in row.get('completion') or []] == [list(p) for p in proposed]
 
 
+def follow_marks(row, old_marks, subjects, upper):
+    """بعد تغيّر العلامات: النتيجة ومباحث الإكمال تتبعها ما لم تُكتب باليد. يعيد True إن تغيّر شيء.
+
+    من رسب في 1-3 معدلات سنوية تُكتب أسماء مباحثه في «فحص الإكمال»، وتبقى النتيجة السنوية فارغة.
+    """
+    before = (row.get('result', ''), json.dumps(row.get('completion') or []))
+    marks = {s: (row.get('marks') or {}).get(s) or ['', '', ''] for s in subjects}
+    if str(row.get('result', '')).strip() == suggested_result(old_marks):
+        row['result'] = suggested_result(marks)
+    if upper and (completion_empty(row) or _same_completion(row, completion_for(old_marks, subjects))):
+        row['completion'] = completion_for(marks, subjects)
+    return before != (row['result'] if 'result' in row else '', json.dumps(row.get('completion') or []))
+
+
 def reflect_changes(data, before, after, override=()):
     """ينقل إلى الجدول ما تغيّر بين قراءتين من partial_sources، ويعيد عدد خانات الفصول المتغيّرة.
 
@@ -340,16 +354,14 @@ def reflect_changes(data, before, after, override=()):
                 record.pop(subject, None)
             previous = old_marks[subject]
             if triple[:2] != previous[:2] and str(previous[2]).strip() in ('', annual(previous[0], previous[1])):
-                triple[2] = annual(triple[0], triple[1])
+                # المجموع الجزئي ليس علامة فصل: لا معدل سنوي قبل اكتمال الفصلين
+                triple[2] = '' if kept else annual(triple[0], triple[1])
         if record:
             row['partial'] = record
         else:
             row.pop('partial', None)
         if row_changed:
-            if str(row.get('result', '')).strip() == suggested_result(old_marks):
-                row['result'] = suggested_result({s: marks[s] for s in subjects})
-            if upper and (completion_empty(row) or _same_completion(row, completion_for(old_marks, subjects))):
-                row['completion'] = completion_for(marks, subjects)
+            follow_marks(row, old_marks, subjects, upper)
     return changed
 
 
@@ -406,6 +418,7 @@ def student_row(student, subjects, marks_by_subject, absences, days=SCHOOL_DAYS)
         'day': f'{birth.day:02d}' if birth else '', 'month': f'{birth.month:02d}' if birth else '',
         'year': str(birth.year) if birth else '',
         'marks': marks, 'respect': RESPECT_DEFAULT, 'attendance': str(max(days - absences, 0)),
+        'auto_attendance': str(max(days - absences, 0)),
         'repeated': '', 'completion': completion_for(marks, subjects), 'result': suggested_result(marks), 'notes': '',
     }
 
@@ -447,7 +460,7 @@ def new_sheet_data(school_class, school_year, days=SCHOOL_DAYS):
         },
         'footer': {k: '' for k in FOOTER_KEYS},
         'rows': _lower_no_completion(platform_rows(school_class, school_year, subjects, days), stage(level)),
-        'defaults_v1': True,
+        'defaults_v1': True, 'attendance_v1': True,
     }
 
 
@@ -457,6 +470,25 @@ def _lower_no_completion(rows, sheet_stage):
         for row in rows:
             row['completion'] = [['', ''], ['', ''], ['', '']]
     return rows
+
+
+def refresh_attendance(data, school_class, school_year, fill_blank=False):
+    """حضور كل طالب = أيام الدوام ناقص غيابه المسجل الآن، إلا ما كُتب باليد. يعيد True إن تغيّر شيء.
+
+    auto_attendance آخر رقم كتبته المنصة: ما دام الحضور يساويه فهو محسوب ويتبع الغياب والأيام.
+    الجداول المحفوظة قبل هذا الحقل لم يكن فيها حضور مكتوب باليد، فتُحسب كلها مرة واحدة.
+    """
+    first_time = not data.get('attendance_v1')
+    days, absences, changed = school_days(data), absences_by_student(school_class, school_year), first_time
+    data['attendance_v1'] = True
+    for row in data.get('rows', []):
+        if row.get('student') is None:
+            continue
+        current, value = str(row.get('attendance', '')).strip(), str(max(days - absences.get(row['student'], 0), 0))
+        if first_time or (current and current == row.get('auto_attendance')) or (fill_blank and not current):
+            changed = changed or (current, row.get('auto_attendance')) != (value, value)
+            row['attendance'] = row['auto_attendance'] = value
+    return changed
 
 
 def fill_empty(data, school_class, school_year):
@@ -509,6 +541,7 @@ def clean_data(raw, subjects):
         row = {k: text(item.get(k), 120 if k in ('name', 'result', 'notes') else 40) for k in ROW_TEXT_KEYS}
         sid = item.get('student')
         row['student'] = sid if isinstance(sid, int) else None
+        row['auto_attendance'] = text(item.get('auto_attendance'), 4)      # كما رآها المستخدم: يُعرف به ما عدّله بيده
         marks = item.get('marks') or {}
         row['marks'] = {s: [text(v, 12) for v in (list(marks.get(s) or []) + ['', '', ''])[:3]] for s in subjects}
         completion = list(item.get('completion') or [])
@@ -604,15 +637,8 @@ def update_all_sheets(year, user, days=None, dates=None, cert_settings=None):
         for sheet in sheets:
             data = sheet.data
             if days:
-                old_days = school_days(data)
-                absences = absences_by_student(sheet.student_class, year)
-                for row in data.get('rows', []):
-                    if row.get('student') is None:
-                        continue
-                    lost = absences.get(row['student'], 0)
-                    if str(row.get('attendance', '')).strip() in ('', str(max(old_days - lost, 0))):
-                        row['attendance'] = str(max(total - lost, 0))
                 data.setdefault('header', {})['days'] = str(total)
+                refresh_attendance(data, sheet.student_class, year, fill_blank=True)
             if settings:
                 data.setdefault('certs', {})['settings'] = settings
             data.setdefault('footer', {}).update(dates or {})
@@ -667,6 +693,7 @@ def results_sheet(request, class_id):
                                             data=new_sheet_data(school_class, year, year_days(year)))
     else:
         changed = ensure_defaults(sheet.data)
+        changed = refresh_attendance(sheet.data, school_class, year) or changed
         # العلامات الجزئية مفعّلة: تُحدَّث بما أُدخل منذ آخر فتح (وتحل محلها العلامة الكاملة حين تكتمل)
         if sheet.data.get('header', {}).get('partial'):
             changed = apply_partial(sheet.data, school_class, year) or changed
@@ -686,7 +713,7 @@ def results_sheet_save(request, class_id):
     if not can_edit(request.user, sheet.student_class):
         return JsonResponse({'ok': False, 'error': 'ليس لديك صلاحية على هذا الجدول'}, status=403)
     action = request.POST.get('action', 'save')
-    data = sheet.data
+    data, refresh = sheet.data, False
     if action == 'save':
         try:
             raw = json.loads(request.POST.get('data', '{}'))
@@ -699,10 +726,17 @@ def results_sheet_save(request, class_id):
         data['header']['days'] = days                     # من إعدادات الإدارة لكل الصفوف فقط
         data['footer'] = cleaned['footer']
         carry_partial(data.get('rows', []), cleaned['rows'])
+        old_rows = {r.get('student'): r for r in data.get('rows', []) if r.get('student') is not None}
+        for row in cleaned['rows']:
+            old = {s: ((old_rows.get(row['student']) or {}).get('marks') or {}).get(s) or ['', '', ''] for s in data['subjects']}
+            if row['student'] in old_rows and old != row['marks']:
+                refresh = follow_marks(row, old, data['subjects'], data.get('stage') == 'upper') or refresh
         data['rows'] = cleaned['rows']
+        refresh_attendance(data, sheet.student_class, sheet.school_year)
         message = 'تم حفظ الجدول.'
     elif action == 'fill':
         added, filled = fill_empty(data, sheet.student_class, sheet.school_year)
+        refresh_attendance(data, sheet.student_class, sheet.school_year, fill_blank=True)
         if data.get('header', {}).get('partial'):
             filled += apply_partial(data, sheet.student_class, sheet.school_year)
         message = f'عُبّئت {filled} خانة فارغة من المنصة، وأضيف {added} طالباً جديداً.'
@@ -728,7 +762,7 @@ def results_sheet_save(request, class_id):
         sheet.updated_by = request.user
         sheet.save()
     if request.headers.get('x-requested-with') == 'fetch':
-        return JsonResponse({'ok': True, 'message': message, 'saved': sheet.updated_at.strftime('%Y/%m/%d %H:%M')})
+        return JsonResponse({'ok': True, 'message': message, 'refresh': refresh, 'saved': sheet.updated_at.strftime('%Y/%m/%d %H:%M')})
     messages.success(request, message)
     return redirect('results_sheet', class_id=class_id)
 

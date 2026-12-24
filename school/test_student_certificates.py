@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from django.contrib.auth.models import User
@@ -156,6 +157,46 @@ class CertificatesTests(TestCase):
         self.assertEqual((final['official_days'], final['present'], final['absent']), (178, 174, 4))
         self.assertEqual(sc.year_settings('2026-2027')['issue_1'], '2027-01-20')
         self.assertContains(self.client.get(reverse('certificates_hub')), 'value="90"')
+
+    def test_annual_result_with_its_note_on_certificate(self):
+        self.client.get(reverse('results_sheet', args=[self.c6.pk]))
+        self.client.post(reverse('results_decisions', args=[self.c6.pk]), {
+            'choice_0': 'يرفع', 'notes_0': 'لعدم الاستفادة من رسوبه.', 'respect_0': 'جيد', 'repeated_0': '',
+            'choice_1': 'انتقل بتاريخ', 'notes_1': '15/3/2027', 'respect_1': 'جيد', 'repeated_1': ''})
+        certs = self.client.get(reverse('certificates_print', args=[self.c6.pk, 2])).context['certs']
+        self.assertEqual([c['result'] for c in certs], ['يرفع لعدم الاستفادة من رسوبه.', 'انتقل بتاريخ 15/3/2027'])
+        self.assertEqual(sc.result_text({'result': '', 'notes': 'بانتظار اللجنة'}), 'بانتظار اللجنة')
+
+    def test_attendance_follows_new_absences_and_days_but_not_hand_edits(self):
+        def cert(pupil):
+            certs = self.client.get(reverse('certificates_print', args=[self.c6.pk, 2])).context['certs']
+            c = next(c for c in certs if c['student'] == pupil.pk)
+            return c['present'], c['absent']
+        self.assertEqual(cert(self.a), (180, 4))
+        StudentAbsence.objects.create(student=self.a, absence_date=date(2027, 3, 2))       # غياب بعد إنشاء الجدول
+        self.client.post(reverse('results_sheets_bulk'), {'sem1_days': '95', 'sem2_days': '96'})
+        self.assertEqual(cert(self.a), (186, 5))
+        page = self.client.get(reverse('results_sheet', args=[self.c6.pk]))
+        data = page.context['data']
+        next(r for r in data['rows'] if r['student'] == self.b.pk)['attendance'] = '150'
+        StudentAbsence.objects.create(student=self.a, absence_date=date(2027, 3, 3))       # غياب والجدول مفتوح
+        self.assertEqual(cert(self.a), (185, 6))
+        self.client.post(reverse('results_sheet_save', args=[self.c6.pk]), {'action': 'save', 'data': json.dumps(data)},
+                         HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual((cert(self.a), cert(self.b)), ((185, 6), (150, 41)))
+        self.client.post(reverse('results_sheets_bulk'), {'sem1_days': '90', 'sem2_days': '90'})
+        self.assertEqual((cert(self.a), cert(self.b)), ((174, 6), (150, 30)))
+
+    def test_old_saved_sheet_is_repaired_once(self):
+        self.client.get(reverse('results_sheet', args=[self.c6.pk]))
+        sheet = ResultsSheet.objects.get(student_class=self.c6)
+        del sheet.data['attendance_v1']
+        for row in sheet.data['rows']:
+            del row['auto_attendance']
+            row['attendance'] = '108'                                  # بقي على عدد أيام قديم
+        sheet.save()
+        certs = self.client.get(reverse('certificates_print', args=[self.c6.pk, 2])).context['certs']
+        self.assertEqual([c['absent'] for c in certs], [4, 0])
 
     def test_guardian_dashboard_card_opens_own_class_only(self):
         from unittest.mock import patch
