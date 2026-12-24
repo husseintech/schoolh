@@ -695,9 +695,16 @@ def dashboard(request):
                     my_missing_marks = teacher_missing(teacher)
             except DatabaseError:
                 my_missing_marks = None
+            try:
+                from .student_certificates import guardian_card
+                with transaction.atomic():
+                    my_class_card = guardian_card(teacher)
+            except DatabaseError:
+                my_class_card = None
             return render(request, 'school/teacher_dashboard.html', {
                 'teacher': teacher,
                 'my_missing_marks': my_missing_marks,
+                'my_class_card': my_class_card,
                 'classes': classes,
                 'schedule_entries': schedule_entries,
                 'schedule_days': SCHEDULE_DAYS,

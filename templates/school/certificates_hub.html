@@ -30,15 +30,15 @@
     <div class="card"><div class="card-header fw-bold"><i class="bi bi-gear"></i> إعدادات الشهادات (لكل الصفوف)</div>
     <div class="card-body">
     <form method="post">{% csrf_token %}
+        <h6 class="fw-bold">عدد أيام الدوام الكامل</h6>
+        <div class="mb-3">{% include 'school/_semester_days.html' with first=settings.sem1_days second=settings.sem2_days %}</div>
         <h6 class="fw-bold">شهادة الفصل الأول</h6>
-        <label class="form-label small">عدد أيام الدوام الرسمي الكامل في الفصل الأول</label>
-        <input name="sem1_days" class="form-control form-control-sm mb-2" value="{{ settings.sem1_days }}" inputmode="numeric">
         <label class="form-label small">آخر يوم في الفصل الأول (يُحسب الغياب حتى هذا اليوم)</label>
         <input type="date" name="sem1_end" class="form-control form-control-sm mb-2" value="{{ settings.sem1_end }}">
         <label class="form-label small">تاريخ إصدار شهادات الفصل الأول (فارغ = يوم الطباعة)</label>
         <input type="date" name="issue_1" class="form-control form-control-sm mb-3" value="{{ settings.issue_1 }}">
         <h6 class="fw-bold">شهادة نهاية العام</h6>
-        <div class="small text-muted mb-1">أيام الدوام الرسمي والحضور والنتيجة من الجدول المدرسي.</div>
+        <div class="small text-muted mb-1">أيام الدوام مجموع الفصلين، والحضور والنتيجة من الجدول المدرسي.</div>
         <label class="form-label small">تاريخ إصدار الشهادات (فارغ = يوم الطباعة)</label>
         <input type="date" name="issue_2" class="form-control form-control-sm mb-2" value="{{ settings.issue_2 }}">
         <label class="form-label small">بداية العام القادم: اليوم والتاريخ</label>

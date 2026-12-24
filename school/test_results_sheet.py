@@ -111,7 +111,7 @@ class ResultsSheetTests(TestCase):
         self.assertEqual(self.client.get(reverse('eschool_marks')).status_code, 302)    # الإيسكول للإدارة فقط
         self.assertContains(self.client.get(reverse('marks_hub')), reverse('results_sheets'))
 
-    def test_school_days_editable(self):
+    def test_school_days_come_from_admin_settings_only(self):
         self.client.get(reverse('results_sheet', args=[self.c5.pk]))
         sheet = ResultsSheet.objects.get(student_class=self.c5)
         data = sheet.data
@@ -122,8 +122,8 @@ class ResultsSheetTests(TestCase):
                          HTTP_X_REQUESTED_WITH='fetch')
         self.client.post(reverse('results_sheet_save', args=[self.c5.pk]), {'action': 'fill'})
         data = ResultsSheet.objects.get(student_class=self.c5).data
-        self.assertEqual(data['header']['days'], '178')
-        self.assertEqual(data['rows'][0]['attendance'], '176')     # 178 - يوما غياب
+        self.assertEqual(data['header']['days'], '184')            # لا يتغير من داخل الجدول
+        self.assertEqual(data['rows'][0]['attendance'], '182')     # 184 - يوما غياب
 
     def test_list_page(self):
         page = self.client.get(reverse('results_sheets'))
@@ -137,7 +137,7 @@ class ResultsSheetTests(TestCase):
         data['rows'][1]['attendance'] = '150'            # عدّله المربي يدوياً
         self.client.post(reverse('results_sheet_save', args=[self.c5.pk]), {'action': 'save', 'data': json.dumps(data)},
                          HTTP_X_REQUESTED_WITH='fetch')
-        r = self.client.post(reverse('results_sheets_bulk'), {'days': '176', 'principal_2_d': '15', 'principal_2_m': '6',
+        r = self.client.post(reverse('results_sheets_bulk'), {'sem1_days': '٩٠', 'sem2_days': '86', 'principal_2_d': '15', 'principal_2_m': '6',
                                                              'principal_2_y': '2027'})
         self.assertEqual(r.status_code, 302)
         sheets = ResultsSheet.objects.filter(school_year='2026-2027')
@@ -148,10 +148,14 @@ class ResultsSheetTests(TestCase):
         data = ResultsSheet.objects.get(student_class=self.c5).data
         self.assertEqual(data['rows'][0]['attendance'], '174')         # 176 - يوما غياب
         self.assertEqual(data['rows'][1]['attendance'], '150')         # التعديل اليدوي باقٍ
+        self.assertEqual(results_sheet.semester_days('2026-2027'), (90, 86))
+        for bad in ({'sem1_days': '90'}, {'sem1_days': '90', 'sem2_days': 'x'}, {'sem1_days': '0', 'sem2_days': '90'}):
+            self.client.post(reverse('results_sheets_bulk'), bad)
+        self.assertEqual(results_sheet.semester_days('2026-2027'), (90, 86))
         # المربي لا يستطيع التطبيق على الكل
         Profile.objects.update_or_create(user=self.guardian.user, defaults={'role': 'teacher'})
         self.client.force_login(self.guardian.user)
-        self.client.post(reverse('results_sheets_bulk'), {'days': '100'})
+        self.client.post(reverse('results_sheets_bulk'), {'sem1_days': '50', 'sem2_days': '50'})
         self.assertEqual(ResultsSheet.objects.get(student_class=self.c5).data['header']['days'], '176')
 
 

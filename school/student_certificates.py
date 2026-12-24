@@ -4,7 +4,7 @@
 الإيسكول، فلا تختلف الشهادة عن الجدول أبداً. ما يخص الشهادات يُحفظ داخل بيانات الجدول نفسه:
 
     data['certs'] = {
-        'settings': {إعدادات العام: أيام الفصل الأول، نهايته، تاريخ الإصدار، بداية العام القادم},
+        'settings': {إعدادات العام: أيام الفصل الأول (والثاني = أيام الجدول ناقصها)، نهايته، تاريخ الإصدار، بداية العام القادم},
         'students': {'<student_id>': {'1': {'guardian', 'principal'}, '2': {...}, 'clean': 'جيد'}},
     }
 
@@ -28,7 +28,8 @@ from .marks import current_year
 from .marks_reports import class_level
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence
 from .results_sheet import (ORDINAL, annual, can_edit, ensure_defaults, guardian_class_id, is_admin,
-                            new_sheet_data, school_days, section_letter, stage, year_days, year_range)
+                            new_sheet_data, parse_semester_days, school_days, section_letter, semester_days, stage,
+                            update_all_sheets, year_days, year_range)
 
 SEMESTER_NAMES = {1: 'الفصل الأول', 2: 'نهاية العام الدراسي'}
 CLEAN_DEFAULT = 'جيد'
@@ -90,16 +91,14 @@ def number(value):
 
 def default_settings(school_year):
     start, _ = year_range(school_year)
-    days = year_days(school_year)
     return {
-        'sem1_days': str(days // 2 or 92),
         'sem1_end': date(start.year + 1, 1, 15).isoformat(),
         'issue_1': '', 'issue_2': '',
         'next_day': '', 'next_d': '', 'next_m': '', 'next_y': str(start.year + 1),
     }
 
 
-SETTING_KEYS = ['sem1_days', 'sem1_end', 'issue_1', 'issue_2', 'next_day', 'next_d', 'next_m', 'next_y']
+SETTING_KEYS = ['sem1_end', 'issue_1', 'issue_2', 'next_day', 'next_d', 'next_m', 'next_y']
 
 
 def year_settings(school_year):
@@ -109,6 +108,7 @@ def year_settings(school_year):
         if saved:
             settings.update({k: v for k, v in saved.items() if k in SETTING_KEYS})
             break
+    settings['sem1_days'], settings['sem2_days'] = semester_days(school_year)
     return settings
 
 
@@ -117,14 +117,6 @@ def sem1_end(settings):
         return date.fromisoformat(settings.get('sem1_end', ''))
     except ValueError:
         return None
-
-
-def sem1_days(settings):
-    try:
-        days = int(settings.get('sem1_days') or 0)
-    except ValueError:
-        days = 0
-    return days if 1 <= days <= 200 else 92
 
 
 def issue_text(value):
@@ -264,7 +256,7 @@ def build_cert(row, data, semester, extra, settings, sem1_lost):
         lines.append(line)
     sid = row.get('student')
     if semester == 1:
-        official = sem1_days(settings)
+        official = settings['sem1_days']
         absent = sem1_lost.get(sid, 0)
         present = max(official - absent, 0)
     else:
@@ -335,6 +327,22 @@ def header_info(sheet):
     }
 
 
+def guardian_card(teacher):
+    """بطاقة مربي الصف في لوحة المعلم: شهادات صفه وجدوله، وكم طالباً كُتبت ملحوظته. None لغير المربي وللتمهيدي."""
+    from .marks_teachers import default_semester
+    school_class = getattr(teacher, 'guardian_class', None)
+    year = current_year()
+    if not school_class or class_level(school_class) < 1 or not year:
+        return None
+    semester = default_semester()
+    ids = set(Student.objects.filter(student_class=school_class).values_list('pk', flat=True))
+    data = ResultsSheet.objects.filter(student_class=school_class, school_year=year).values_list('data', flat=True).first()
+    store = (data or {}).get('certs', {}).get('students', {})
+    written = sum(1 for sid in ids if (store.get(str(sid), {}).get(str(semester)) or {}).get('guardian'))
+    return {'class': school_class, 'semester': semester, 'semester_name': SEMESTER_NAMES[semester],
+            'students': len(ids), 'written': written, 'left': len(ids) - written}
+
+
 # ─── الصفحات ──────────────────────────────────────────────────────────────────
 
 @login_required
@@ -355,15 +363,11 @@ def certificates_hub(request):
                     date.fromisoformat(values[key])
             except ValueError:
                 values[key] = ''
-        if not values['sem1_days'].isdigit():
-            values['sem1_days'] = ''
-        for school_class in Class.objects.all():
-            if class_level(school_class) >= 1:
-                sheet_for(school_class, request.user)
-        with transaction.atomic():
-            for sheet in ResultsSheet.objects.select_for_update().filter(school_year=year):
-                sheet.data.setdefault('certs', {})['settings'] = values
-                sheet.save(update_fields=['data'])
+        days, error = parse_semester_days(request.POST)
+        if error:
+            messages.error(request, error)
+            return redirect('certificates_hub')
+        update_all_sheets(year, request.user, days, cert_settings=values)
         messages.success(request, 'حُفظت إعدادات الشهادات لكل الصفوف.')
         return redirect('certificates_hub')
     classes = [c for c in Class.objects.select_related('guardian').order_by('name') if class_level(c) >= 1]
@@ -454,6 +458,6 @@ def certificates_print(request, class_id, semester):
         'issue': issue_text(settings.get(f'issue_{semester}')), 'settings': settings, 'scale': SCALE_NOTE,
         'next_year': f'{int(str(sheet.school_year)[:4]) + 2}/{int(str(sheet.school_year)[:4]) + 1}'
         if str(sheet.school_year)[:4].isdigit() else '',
-        'logo': '/static/images/palestine_logo.png', 'sem1_days': sem1_days(settings),
+        'logo': '/static/images/palestine_logo.png', 'sem1_days': settings['sem1_days'],
     })
 

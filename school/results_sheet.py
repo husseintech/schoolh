@@ -548,48 +548,62 @@ def results_sheets(request):
     items = [{'class': c, 'sheet': saved.get(c.pk), 'stage': stage(class_level(c)),
               'students': c.students.count()} for c in classes]
     return render(request, 'school/results_sheets.html', {
-        'items': items, 'year': year, 'days': year_days(year),
+        'items': items, 'year': year, 'sem_days': semester_days(year),
         'signers': [('guardian', 'مربي/ـة الصف'), ('principal', 'مدير/ـة المدرسة'), ('director', 'مدير عام التربية والتعليم')],
         'slots': [('1', 'الفصل الأول'), ('2', 'الفصل الثاني'), ('c', 'فحص الإكمال')],
     })
 
 
-@login_required
-@require_POST
-def results_sheets_bulk(request):
-    """للإدارة: عدد أيام الدوام وتواريخ التوقيع لكل جداول العام دفعة واحدة.
+def semester_days(school_year):
+    """(أيام الفصل الأول، أيام الفصل الثاني) المعتمدة للجداول والشهادات معاً.
 
-    أيام الحضور تُعاد حسابها على العدد الجديد إلا ما عدّله المدير أو المربي يدوياً.
-    التواريخ الفارغة في النموذج لا تغيّر شيئاً.
+    مجموعهما هو العدد في رأس الجدول، وأيام الفصل الأول في إعدادات الشهادات؛ وقبل إدخالها يُقسم المجموع نصفين.
     """
-    if not is_admin(request.user):
-        messages.error(request, 'هذا الإجراء للإدارة فقط')
-        return redirect('dashboard')
-    year = current_year() or ''
-    raw_days = request.POST.get('days', '').strip()
-    new_days = None
-    if raw_days:
-        try:
-            new_days = int(raw_days)
-        except ValueError:
-            new_days = None
-        if new_days is None or not 1 <= new_days <= 366:
-            messages.error(request, 'عدد أيام الدوام يجب أن يكون رقماً بين 1 و366')
-            return redirect('results_sheets')
-    dates = {k: request.POST.get(k, '').strip()[:4] for k in FOOTER_KEYS if request.POST.get(k, '').strip()}
-    if new_days is None and not dates:
-        messages.error(request, 'لم تكتب عدد الأيام ولا أي تاريخ')
-        return redirect('results_sheets')
-    # الجداول التي لم تُنشأ بعد تُنشأ الآن حتى يشملها التعديل
-    for school_class in Class.objects.select_related('guardian'):
-        if class_level(school_class) >= 1 and not ResultsSheet.objects.filter(student_class=school_class, school_year=year).exists():
-            ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=request.user,
-                                        data=new_sheet_data(school_class, year, new_days or year_days(year)))
-    changed = 0
+    total, first = year_days(school_year), None
+    for data in ResultsSheet.objects.filter(school_year=school_year).values_list('data', flat=True):
+        saved = str(((data or {}).get('certs') or {}).get('settings', {}).get('sem1_days') or '')
+        if saved.isdigit():
+            first = int(saved)
+            break
+    if first is None or not 0 < first < total:
+        first = total // 2
+    return first, total - first
+
+
+def parse_semester_days(post):
+    """((الأول، الثاني) أو None إن تُركا فارغين، رسالة الخطأ)."""
+    raw = [str(post.get(k, '')).strip() for k in ('sem1_days', 'sem2_days')]
+    if not any(raw):
+        return None, ''
+    try:
+        days = tuple(int(v) for v in raw)          # يقبل الأرقام العربية أيضاً
+    except ValueError:
+        return None, 'اكتب عدد أيام الفصل الأول والفصل الثاني معاً بالأرقام'
+    if not all(1 <= d <= 200 for d in days):
+        return None, 'عدد أيام كل فصل يجب أن يكون بين 1 و200'
+    return days, ''
+
+
+def update_all_sheets(year, user, days=None, dates=None, cert_settings=None):
+    """أيام الفصلين وتواريخ التوقيع وإعدادات الشهادات لكل صفوف العام دفعة واحدة. يعيد عدد الجداول.
+
+    الجداول التي لم تُنشأ بعد تُنشأ الآن. وأيام حضور كل طالب تُحسب على العدد الجديد إلا ما عُدّل يدوياً.
+    """
+    total = sum(days) if days else None
     with transaction.atomic():
-        for sheet in ResultsSheet.objects.select_for_update().filter(school_year=year).select_related('student_class'):
+        existing = set(ResultsSheet.objects.filter(school_year=year).values_list('student_class_id', flat=True))
+        for school_class in Class.objects.select_related('guardian'):
+            if class_level(school_class) >= 1 and school_class.pk not in existing:
+                ResultsSheet.objects.create(student_class=school_class, school_year=year, updated_by=user,
+                                            data=new_sheet_data(school_class, year, total or year_days(year)))
+        sheets = list(ResultsSheet.objects.select_for_update().filter(school_year=year).select_related('student_class'))
+        settings = next((s.data['certs']['settings'] for s in sheets if (s.data.get('certs') or {}).get('settings')), {})
+        settings = {**settings, **(cert_settings or {})}
+        if days:
+            settings['sem1_days'] = str(days[0])
+        for sheet in sheets:
             data = sheet.data
-            if new_days is not None:
+            if days:
                 old_days = school_days(data)
                 absences = absences_by_student(sheet.student_class, year)
                 for row in data.get('rows', []):
@@ -597,19 +611,42 @@ def results_sheets_bulk(request):
                         continue
                     lost = absences.get(row['student'], 0)
                     if str(row.get('attendance', '')).strip() in ('', str(max(old_days - lost, 0))):
-                        row['attendance'] = str(max(new_days - lost, 0))
-                data.setdefault('header', {})['days'] = str(new_days)
-            data.setdefault('footer', {}).update(dates)
-            sheet.data = data
-            sheet.updated_by = request.user
+                        row['attendance'] = str(max(total - lost, 0))
+                data.setdefault('header', {})['days'] = str(total)
+            if settings:
+                data.setdefault('certs', {})['settings'] = settings
+            data.setdefault('footer', {}).update(dates or {})
+            sheet.updated_by = user
             sheet.save()
-            changed += 1
+    return len(sheets)
+
+
+@login_required
+@require_POST
+def results_sheets_bulk(request):
+    """للإدارة: أيام دوام الفصلين وتواريخ التوقيع لكل جداول العام وشهاداتها دفعة واحدة.
+
+    التواريخ الفارغة في النموذج لا تغيّر شيئاً.
+    """
+    if not is_admin(request.user):
+        messages.error(request, 'هذا الإجراء للإدارة فقط')
+        return redirect('dashboard')
+    year = current_year() or ''
+    days, error = parse_semester_days(request.POST)
+    if error:
+        messages.error(request, error)
+        return redirect('results_sheets')
+    dates = {k: request.POST.get(k, '').strip()[:4] for k in FOOTER_KEYS if request.POST.get(k, '').strip()}
+    if not days and not dates:
+        messages.error(request, 'لم تكتب عدد الأيام ولا أي تاريخ')
+        return redirect('results_sheets')
+    changed = update_all_sheets(year, request.user, days, dates)
     parts = []
-    if new_days is not None:
-        parts.append(f'عدد أيام الدوام {new_days}')
+    if days:
+        parts.append(f'أيام الدوام ({days[0]} للفصل الأول + {days[1]} للثاني = {sum(days)})')
     if dates:
         parts.append(f'{len(dates)} خانة من تواريخ التوقيع')
-    messages.success(request, f'تم تطبيق {" و".join(parts)} على {changed} جدولاً.')
+    messages.success(request, f'تم تطبيق {" و".join(parts)} على {changed} جدولاً وشهاداتها.')
     return redirect('results_sheets')
 
 
@@ -656,9 +693,10 @@ def results_sheet_save(request, class_id):
         except ValueError:
             return JsonResponse({'ok': False, 'error': 'بيانات غير مفهومة'}, status=400)
         cleaned = clean_data(raw, data['subjects'])
-        partial_flag = data['header'].get('partial', '')
+        partial_flag, days = data['header'].get('partial', ''), str(school_days(data))
         data['header'].update(cleaned['header'])
         data['header']['partial'] = partial_flag          # يتغير بزره فقط
+        data['header']['days'] = days                     # من إعدادات الإدارة لكل الصفوف فقط
         data['footer'] = cleaned['footer']
         carry_partial(data.get('rows', []), cleaned['rows'])
         data['rows'] = cleaned['rows']

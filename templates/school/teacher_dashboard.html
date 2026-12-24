@@ -9,6 +9,23 @@
     </h4>
 </div>
 
+{% if my_class_card %}{% with g=my_class_card %}
+<div class="card mb-4 border-primary" id="guardianCard">
+    <div class="card-header bg-primary-subtle fw-bold d-flex flex-wrap justify-content-between gap-2">
+        <span><i class="bi bi-award-fill"></i> صفّي الذي أربّيه: {{ g.class.name }} — شهادات {{ g.semester_name }}</span>
+        {% if g.left %}<span class="badge text-bg-warning">بقي {{ g.left }} من {{ g.students }} بلا ملحوظة</span>
+        {% elif g.students %}<span class="badge text-bg-success">كُتبت ملحوظات كل الطلاب ({{ g.students }})</span>{% endif %}
+    </div>
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-md-4"><a class="btn btn-primary w-100 py-3" href="{% url 'certificates_class' g.class.id g.semester %}"><i class="bi bi-pencil-square"></i> كتابة ملحوظات الشهادات</a></div>
+            <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" target="_blank" href="{% url 'certificates_print' g.class.id g.semester %}"><i class="bi bi-eye"></i> استعراض الشهادات وطباعتها</a></div>
+            <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'results_sheet' g.class.id %}"><i class="bi bi-table"></i> الجدول المدرسي لطلابي</a></div>
+        </div>
+    </div>
+</div>
+{% endwith %}{% endif %}
+
 {% if my_missing_marks %}
 <div class="card mb-4 border-{% if my_missing_marks.has_gaps %}warning{% else %}success{% endif %}" id="myMissingMarks">
     <div class="card-header {% if my_missing_marks.has_gaps %}bg-warning-subtle{% else %}bg-success-subtle{% endif %} fw-bold">
