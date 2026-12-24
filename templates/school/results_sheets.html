@@ -8,15 +8,14 @@
   يُنشأ الجدول أول مرة من بيانات المنصة (العلامات المزامنة وأيام الغياب)، ثم تعدّل أي خانة وتحفظه لتطبعه متى شئت.
   السنة الدراسية: <b>{{ year|default:'—' }}</b>
 </div></div>
-<div class="card mb-3 border-primary"><div class="card-header fw-bold"><i class="bi bi-sliders"></i> إعدادات لكل الجداول دفعة واحدة</div><div class="card-body">
+<div class="card mb-3 border-primary"><div class="card-header fw-bold"><i class="bi bi-sliders"></i> إعدادات لكل الجداول والشهادات دفعة واحدة</div><div class="card-body">
   <form method="post" action="{% url 'results_sheets_bulk' %}">{% csrf_token %}
     <div class="row g-3 align-items-end">
-      <div class="col-md-3">
-        <label class="form-label fw-bold">عدد أيام الدوام لهذا العام</label>
-        <input type="number" name="days" min="1" max="366" class="form-control" placeholder="{{ days }}" aria-describedby="days-help">
-        <div id="days-help" class="form-text">المعتمد الآن: {{ days }}. يظهر في عنوان «عدد أيام حضور الطالب/ـة من (…)»، وتُعاد حساب أيام الحضور عليه إلا ما عُدّل يدوياً.</div>
+      <div class="col-md-5 col-lg-4">
+        <div class="fw-bold mb-1">عدد أيام الدوام الكامل</div>
+        {% include 'school/_semester_days.html' with first=sem_days.0 second=sem_days.1 %}
       </div>
-      <div class="col-md-9">
+      <div class="col-md-7 col-lg-8">
         <details><summary class="fw-bold">تواريخ التوقيع في أسفل الجداول (اختياري)</summary>
           <p class="small text-muted mb-2">اكتب اليوم والشهر والسنة كلاً في خانته. الخانة الفارغة لا تغيّر ما في الجداول.</p>
           <table class="table table-sm align-middle mb-0"><thead><tr><th></th>{% for slot, label in slots %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
@@ -29,7 +28,7 @@
           </tbody></table>
         </details>
       </div>
-      <div class="col-12"><button class="btn btn-primary" onclick="return confirm('سيُطبَّق على جداول كل الصفوف لهذا العام. متابعة؟')"><i class="bi bi-check2-all"></i> تطبيق على كل الجداول</button></div>
+      <div class="col-12"><button class="btn btn-primary" onclick="return confirm('سيُطبَّق على جداول كل الصفوف وشهاداتها لهذا العام. متابعة؟')"><i class="bi bi-check2-all"></i> تطبيق على كل الجداول</button></div>
     </div>
   </form>
 </div></div>

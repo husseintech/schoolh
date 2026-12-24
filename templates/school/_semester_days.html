@@ -1,0 +1,18 @@
+{# أيام دوام الفصلين: مصدر واحد للجداول والشهادات. المتغيرات: first، second #}
+<div data-sem-days>
+  <div class="row g-2">
+    <div class="col-6"><label class="form-label small fw-bold" for="sem1_days">الفصل الأول</label>
+      <input type="number" id="sem1_days" name="sem1_days" min="1" max="200" required class="form-control" value="{{ first }}"></div>
+    <div class="col-6"><label class="form-label small fw-bold" for="sem2_days">الفصل الثاني</label>
+      <input type="number" id="sem2_days" name="sem2_days" min="1" max="200" required class="form-control" value="{{ second }}"></div>
+  </div>
+  <div class="mt-1 fw-bold">العام كاملاً: <span data-sem-total>{{ first|add:second }}</span> يوماً</div>
+  <div class="form-text">أيام الدوام الرسمي لكل الصفوف. تأخذها الجداول المدرسية وشهادات الفصل الأول ونهاية العام معاً، ويُعاد حساب حضور كل طالب عليها إلا ما عُدّل يدوياً.</div>
+</div>
+<script>
+document.querySelectorAll('[data-sem-days]').forEach(function (box) {
+  var inputs = box.querySelectorAll('input'), total = box.querySelector('[data-sem-total]');
+  inputs.forEach(function (i) { i.addEventListener('input', function () {
+    total.textContent = (Number(inputs[0].value) || 0) + (Number(inputs[1].value) || 0); }); });
+});
+</script>

@@ -136,7 +136,7 @@ class CertificatesTests(TestCase):
         self.assertEqual(self.client.get(reverse('certificates_hub')).status_code, 302)     # يُحوَّل إلى صفه
 
     def test_settings_apply_to_all_and_survive_sheet_reset(self):
-        self.client.post(reverse('certificates_hub'), {'sem1_days': '90', 'sem1_end': '2026-09-10', 'issue_1': '2027-01-20',
+        self.client.post(reverse('certificates_hub'), {'sem1_days': '90', 'sem2_days': '80', 'sem1_end': '2026-09-10', 'issue_1': '2027-01-20',
                                                        'issue_2': '', 'next_day': 'الأحد', 'next_d': '1', 'next_m': '9', 'next_y': '2027'})
         self.assertEqual(ResultsSheet.objects.filter(data__certs__settings__sem1_days='90').count(), 2)
         page = self.client.get(reverse('certificates_print', args=[self.c6.pk, 1]))
@@ -148,6 +148,14 @@ class CertificatesTests(TestCase):
         data = ResultsSheet.objects.get(student_class=self.c6).data
         self.assertEqual(data['certs']['settings']['sem1_days'], '90')
         self.assertTrue(data['certs']['students'])
+        self.assertEqual(data['header']['days'], '170')                                     # الجدول = مجموع الفصلين
+        # التغيير من صفحة الجداول يصل إلى الشهادتين ولا يمحو بقية الإعدادات
+        self.client.post(reverse('results_sheets_bulk'), {'sem1_days': '88', 'sem2_days': '90'})
+        first, final = (self.client.get(reverse('certificates_print', args=[self.c6.pk, s])).context['certs'][0] for s in (1, 2))
+        self.assertEqual((first['official_days'], first['present']), (88, 87))
+        self.assertEqual((final['official_days'], final['present'], final['absent']), (178, 174, 4))
+        self.assertEqual(sc.year_settings('2026-2027')['issue_1'], '2027-01-20')
+        self.assertContains(self.client.get(reverse('certificates_hub')), 'value="90"')
 
     def test_guardian_dashboard_card_opens_own_class_only(self):
         from unittest.mock import patch

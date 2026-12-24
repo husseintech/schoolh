@@ -173,12 +173,11 @@ body.printing .dt { border-bottom: 0; }
     r1.appendChild(el('th', {colspan: END, rowspan: 2, 'class': 'wrap'}, 'يتم تعبئة البيانات المطلوبة في هذه الحقول نهاية العام الدراسي'));
     ['اسم الطالب', 'رقم الهوية', 'الجنسية', 'مكان الولادة'].forEach(function (t) { r2.appendChild(el('th', {rowspan: 3}, t)); });
     r2.appendChild(el('th', {colspan: 3, rowspan: 2}, 'تاريخ الولادة'));
-    function daysHead() {   // «من (184)»: عدد أيام الدوام قابل للتعديل ويتكرر في كل الصفحات
+    function daysHead() {   // «من (184)»: مجموع أيام الفصلين من إعدادات الإدارة لكل الصفوف
       var th = el('th', {rowspan: 2}); th.className = 'rot wide';
       var span = el('span', {}, 'عدد أيام حضور الطالب/ـة من (');
-      var n = edit(span, DATA.header.days || '184', function (v, me) { DATA.header.days = v; mirror('[data-h="days"]', v, me); });
-      n.dataset.h = 'days';
-      span.appendChild(document.createTextNode(')'));
+      span.title = 'يُحدَّد لكل الصفوف من إعدادات الجداول أو الشهادات';
+      span.appendChild(document.createTextNode((DATA.header.days || '184') + ')'));
       th.appendChild(span);
       return th;
     }
