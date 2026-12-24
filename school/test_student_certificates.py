@@ -148,3 +148,24 @@ class CertificatesTests(TestCase):
         data = ResultsSheet.objects.get(student_class=self.c6).data
         self.assertEqual(data['certs']['settings']['sem1_days'], '90')
         self.assertTrue(data['certs']['students'])
+
+    def test_guardian_dashboard_card_opens_own_class_only(self):
+        from unittest.mock import patch
+        self.client.force_login(self.guardian.user)
+        with patch('school.marks_teachers.default_semester', return_value=1):
+            page = self.client.get(reverse('dashboard'))
+            self.assertContains(page, 'بقي 2 من 2 بلا ملحوظة')
+            for name, args in (('certificates_class', [self.c6.pk, 1]), ('certificates_print', [self.c6.pk, 1]),
+                               ('results_sheet', [self.c6.pk])):
+                self.assertContains(page, reverse(name, args=args))
+                self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200)
+            self.client.post(reverse('certificates_class', args=[self.c6.pk, 1]),
+                             {'action': 'save', f'guardian_{self.a.pk}': 'ملتزم', f'guardian_{self.b.pk}': 'مجتهد'})
+            self.assertContains(self.client.get(reverse('dashboard')), 'كُتبت ملحوظات كل الطلاب (2)')
+        for name, args in (('certificates_print', [self.c2.pk, 1]), ('results_sheet', [self.c2.pk])):
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 302)
+        other = User.objects.create_user('sc_other')
+        Profile.objects.update_or_create(user=other, defaults={'role': 'teacher'})
+        Teacher.objects.create(user=other, full_name='معلم بلا صف')
+        self.client.force_login(other)
+        self.assertNotContains(self.client.get(reverse('dashboard')), 'guardianCard')

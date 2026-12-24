@@ -335,6 +335,22 @@ def header_info(sheet):
     }
 
 
+def guardian_card(teacher):
+    """بطاقة مربي الصف في لوحة المعلم: شهادات صفه وجدوله، وكم طالباً كُتبت ملحوظته. None لغير المربي وللتمهيدي."""
+    from .marks_teachers import default_semester
+    school_class = getattr(teacher, 'guardian_class', None)
+    year = current_year()
+    if not school_class or class_level(school_class) < 1 or not year:
+        return None
+    semester = default_semester()
+    ids = set(Student.objects.filter(student_class=school_class).values_list('pk', flat=True))
+    data = ResultsSheet.objects.filter(student_class=school_class, school_year=year).values_list('data', flat=True).first()
+    store = (data or {}).get('certs', {}).get('students', {})
+    written = sum(1 for sid in ids if (store.get(str(sid), {}).get(str(semester)) or {}).get('guardian'))
+    return {'class': school_class, 'semester': semester, 'semester_name': SEMESTER_NAMES[semester],
+            'students': len(ids), 'written': written, 'left': len(ids) - written}
+
+
 # ─── الصفحات ──────────────────────────────────────────────────────────────────
 
 @login_required
