@@ -242,3 +242,60 @@ class ReflectOnSheetTests(RegisterBase, TestCase):
         sheet = self.make_sheet()
         self.save((self.a.pk, ENG, self.FINAL, '', '50', '30'), (self.a.pk, ENG, EXAM, 'قصير ١', '7', '11'))
         self.assertEqual(self.cell(sheet)[0], '57')
+
+
+class CompletionSubjectsTests(RegisterBase, TestCase):
+    """الراسب في 3 مباحث أو أقل: أسماؤها في فحص الإكمال والنتيجة السنوية فارغة."""
+
+    def setUp(self):
+        super().setUp()
+        self.six = Class.objects.create(name='6أ')
+        self.subjects = results_sheet.SUBJECTS['upper']
+        self.pupils = {n: make_student(f'p{n}', f'راسب {n}', self.six, f'77{n}') for n in (0, 1, 3, 4)}
+        for n, pupil in self.pupils.items():
+            for i, subject in enumerate(self.subjects):
+                StudentMark.objects.create(student=pupil, school_year='2026-2027', semester=1, subject=subject,
+                                           exam_type='نهائي فصل أول', mark=40 if i < n else 80)
+
+    def rows(self):
+        data = ResultsSheet.objects.get(student_class=self.six).data
+        return {n: next(r for r in data['rows'] if r['student'] == p.pk) for n, p in self.pupils.items()}
+
+    def second(self, kind, mark):
+        marks.apply_marks(marks.compare_marks({'school_year': '2026-2027', 'classes': [{'name': 'السادس الأساسي أ', 'marks': {
+            'subjects': [], 'students': [{'name': p.full_name, 'rows': [
+                {'semester': 2, 'subject': s, 'exam_type': kind, 'exam_name': '', 'mark': str(mark(n, i))}
+                for i, s in enumerate(self.subjects)]} for n, p in self.pupils.items()]}}]}))
+
+    def names(self, row):
+        return [c[0] for c in row['completion'] if c[0]]
+
+    def test_names_written_and_result_empty(self):
+        self.client.get(reverse('results_sheet', args=[self.six.pk]))
+        self.client.post(reverse('results_sheet_save', args=[self.six.pk]), {'action': 'partial_on'})
+        self.second('يومي أول', lambda n, i: 8)                      # الفصل الثاني لم يكتمل: لا معدل سنوي ولا إكمال
+        for row in self.rows().values():
+            self.assertEqual({m[2] for m in row['marks'].values()}, {''})
+            self.assertEqual(self.names(row), [])
+        self.second('نهائي فصل ثاني', lambda n, i: 30 if i < n else 70)
+        rows = self.rows()
+        self.assertEqual([(self.names(rows[n]), rows[n]['result']) for n in (0, 1, 3, 4)], [
+            ([], 'ناجح ويرفع'), (self.subjects[:1], ''), (self.subjects[:3], ''), ([], '')])
+        self.assertTrue(all(c[1] == '' for c in rows[3]['completion']))
+
+    def test_editing_inside_the_sheet_updates_names(self):
+        self.second('نهائي فصل ثاني', lambda n, i: 30 if i < n else 70)
+        self.client.get(reverse('results_sheet', args=[self.six.pk]))
+        url = reverse('results_sheet_save', args=[self.six.pk])
+        data = ResultsSheet.objects.get(student_class=self.six).data
+        row = next(r for r in data['rows'] if r['student'] == self.pupils[4].pk)
+        row['marks'][self.subjects[0]] = ['40', '70', '55']           # صار راسباً في 3 فقط
+        reply = self.client.post(url, {'action': 'save', 'data': json.dumps(data)}, HTTP_X_REQUESTED_WITH='fetch').json()
+        self.assertTrue(reply['refresh'])
+        self.assertEqual((self.names(self.rows()[4]), self.rows()[4]['result']), (self.subjects[1:4], ''))
+        data = ResultsSheet.objects.get(student_class=self.six).data
+        row = next(r for r in data['rows'] if r['student'] == self.pupils[4].pk)
+        row['completion'][0][1], row['result'] = '60', 'يرفع'          # كتبه المستخدم بيده: لا يُمس
+        row['marks'][self.subjects[1]] = ['40', '70', '55']
+        self.client.post(url, {'action': 'save', 'data': json.dumps(data)}, HTTP_X_REQUESTED_WITH='fetch')
+        self.assertEqual((self.names(self.rows()[4]), self.rows()[4]['result']), (self.subjects[1:4], 'يرفع'))

@@ -295,6 +295,20 @@ def _same_completion(row, proposed):
     return [list(p) for p in row.get('completion') or []] == [list(p) for p in proposed]
 
 
+def follow_marks(row, old_marks, subjects, upper):
+    """بعد تغيّر العلامات: النتيجة ومباحث الإكمال تتبعها ما لم تُكتب باليد. يعيد True إن تغيّر شيء.
+
+    من رسب في 1-3 معدلات سنوية تُكتب أسماء مباحثه في «فحص الإكمال»، وتبقى النتيجة السنوية فارغة.
+    """
+    before = (row.get('result', ''), json.dumps(row.get('completion') or []))
+    marks = {s: (row.get('marks') or {}).get(s) or ['', '', ''] for s in subjects}
+    if str(row.get('result', '')).strip() == suggested_result(old_marks):
+        row['result'] = suggested_result(marks)
+    if upper and (completion_empty(row) or _same_completion(row, completion_for(old_marks, subjects))):
+        row['completion'] = completion_for(marks, subjects)
+    return before != (row['result'] if 'result' in row else '', json.dumps(row.get('completion') or []))
+
+
 def reflect_changes(data, before, after, override=()):
     """ينقل إلى الجدول ما تغيّر بين قراءتين من partial_sources، ويعيد عدد خانات الفصول المتغيّرة.
 
@@ -340,16 +354,14 @@ def reflect_changes(data, before, after, override=()):
                 record.pop(subject, None)
             previous = old_marks[subject]
             if triple[:2] != previous[:2] and str(previous[2]).strip() in ('', annual(previous[0], previous[1])):
-                triple[2] = annual(triple[0], triple[1])
+                # المجموع الجزئي ليس علامة فصل: لا معدل سنوي قبل اكتمال الفصلين
+                triple[2] = '' if kept else annual(triple[0], triple[1])
         if record:
             row['partial'] = record
         else:
             row.pop('partial', None)
         if row_changed:
-            if str(row.get('result', '')).strip() == suggested_result(old_marks):
-                row['result'] = suggested_result({s: marks[s] for s in subjects})
-            if upper and (completion_empty(row) or _same_completion(row, completion_for(old_marks, subjects))):
-                row['completion'] = completion_for(marks, subjects)
+            follow_marks(row, old_marks, subjects, upper)
     return changed
 
 
@@ -686,7 +698,7 @@ def results_sheet_save(request, class_id):
     if not can_edit(request.user, sheet.student_class):
         return JsonResponse({'ok': False, 'error': 'ليس لديك صلاحية على هذا الجدول'}, status=403)
     action = request.POST.get('action', 'save')
-    data = sheet.data
+    data, refresh = sheet.data, False
     if action == 'save':
         try:
             raw = json.loads(request.POST.get('data', '{}'))
@@ -699,6 +711,11 @@ def results_sheet_save(request, class_id):
         data['header']['days'] = days                     # من إعدادات الإدارة لكل الصفوف فقط
         data['footer'] = cleaned['footer']
         carry_partial(data.get('rows', []), cleaned['rows'])
+        old_rows = {r.get('student'): r for r in data.get('rows', []) if r.get('student') is not None}
+        for row in cleaned['rows']:
+            old = {s: ((old_rows.get(row['student']) or {}).get('marks') or {}).get(s) or ['', '', ''] for s in data['subjects']}
+            if row['student'] in old_rows and old != row['marks']:
+                refresh = follow_marks(row, old, data['subjects'], data.get('stage') == 'upper') or refresh
         data['rows'] = cleaned['rows']
         message = 'تم حفظ الجدول.'
     elif action == 'fill':
@@ -728,7 +745,7 @@ def results_sheet_save(request, class_id):
         sheet.updated_by = request.user
         sheet.save()
     if request.headers.get('x-requested-with') == 'fetch':
-        return JsonResponse({'ok': True, 'message': message, 'saved': sheet.updated_at.strftime('%Y/%m/%d %H:%M')})
+        return JsonResponse({'ok': True, 'message': message, 'refresh': refresh, 'saved': sheet.updated_at.strftime('%Y/%m/%d %H:%M')})
     messages.success(request, message)
     return redirect('results_sheet', class_id=class_id)
 

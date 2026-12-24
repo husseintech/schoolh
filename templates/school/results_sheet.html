@@ -134,6 +134,7 @@ body.printing .dt { border-bottom: 0; }
   function markDirty() { dirty = true; status.textContent = 'تعديلات غير محفوظة'; status.className = 'status dirty'; }
   function num(v) { v = String(v || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); return /^\d+(\.\d+)?$/.test(v) ? parseFloat(v) : null; }
   function annual(a, b) { a = num(a); b = num(b); return a === null || b === null ? '' : String(Math.floor((a + b) / 2 + 0.5)); }
+  function isPartial(row, s, i, triple) { return !!(row.partial && row.partial[s] && row.partial[s][String(i)] === String(triple[i]).trim()); }
   function lowMark(span) { var v = num(span.textContent); span.classList.toggle('low', v !== null && v < 50); }
   function mirror(selector, value, except) {
     root.querySelectorAll(selector).forEach(function (n) { if (n !== except) n.textContent = value; });
@@ -221,11 +222,11 @@ body.printing .dt { border-bottom: 0; }
           var triple = row.marks[s] = row.marks[s] || ['', '', ''];
           spans[i] = edit(td, triple[i], function (v, me) {
             triple[i] = v; lowMark(me);
-            if (i < 2) { var a = annual(triple[0], triple[1]); if (a) { triple[2] = a; spans[2].textContent = a; lowMark(spans[2]); } }
+            if (i < 2) { var a = isPartial(row, s, 1 - i, triple) ? '' : annual(triple[0], triple[1]); if (a) { triple[2] = a; spans[2].textContent = a; lowMark(spans[2]); } }
           });
           if (i === 2) lowMark(spans[i]);
           // العلامة الجزئية تُعامل كعلامة عادية في الشكل، لكن بلا دائرة الرسوب (المجموع قبل اكتمال الفصل)
-          if (i < 2 && row.partial && row.partial[s] && row.partial[s][String(i)] === String(triple[i]).trim()) {
+          if (i < 2 && isPartial(row, s, i, triple)) {
             spans[i].classList.remove('low');
           }
         }
@@ -388,6 +389,7 @@ body.printing .dt { border-bottom: 0; }
       .then(function (j) {
         if (!j.ok) throw new Error(j.error || 'تعذر الحفظ');
         dirty = false; status.className = 'status'; status.textContent = 'تم الحفظ: ' + j.saved;
+        if (j.refresh) location.reload();      // تغيّرت النتيجة أو مباحث الإكمال تبعاً للعلامات
       })
       .catch(function (e) { status.className = 'status dirty'; status.textContent = 'تعذر الحفظ: ' + e.message; })
       .finally(function () { btn.disabled = false; });
