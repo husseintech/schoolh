@@ -46,6 +46,19 @@ class MarksSyncTests(TestCase):
         self.assertEqual(result['rows'][0]['mark'], Decimal('7.50'))
         self.assertEqual(len(result['unmatched']), 1)
 
+    def test_grade_text_never_replaces_a_stored_number_but_a_number_replaces_text(self):
+        row = {'semester': 1, 'subject': 'الرياضيات', 'exam_type': 'نهائي فصل أول', 'exam_name': 'رياضيات', 'mark': 'جيد'}
+        url = reverse('eschool_marks')
+        self.client.post(url, {'payload': json.dumps(payload([row])), 'action': 'apply'})
+        self.assertEqual(StudentMark.objects.get().grade_text, 'جيد')
+        number = dict(row, mark='77', exam_name='')          # من جدول العلامات المدرسية
+        self.client.post(url, {'payload': json.dumps(payload([number])), 'action': 'apply'})
+        saved = StudentMark.objects.get()
+        self.assertEqual((saved.mark, saved.grade_text), (Decimal('77.00'), ''))
+        self.client.post(url, {'payload': json.dumps(payload([row])), 'action': 'apply'})
+        saved = StudentMark.objects.get()
+        self.assertEqual((saved.mark, saved.grade_text), (Decimal('77.00'), ''))
+
     def test_extension_notes_about_a_broken_book_are_shown(self):
         data = payload([self.row])
         data['errors'] = ['الخامس الأساسي أ - الرياضيات: دفتر العلامات معطّل في الإيسكول']

@@ -253,6 +253,10 @@ def compare_marks(data):
                     elif not key[4] and len(existing_by_exam.get(_exam_key(key), [])) > 1:
                         problems.append(f'{student.full_name}: {subject} — أكثر من امتحان «{key[3]}»؛ استخدم القراءة الكاملة')
                         continue
+                if grade_text and key in existing and existing[key][0] is not None and not existing[key][1]:
+                    # الإيسكول يحوّل أرقام الصفوف 1-4 إلى تقديرات في كشف الطالب: الرقم المحفوظ أدق، فيبقى
+                    stat['same'] += 1
+                    continue
                 if key not in existing:
                     kind = 'new'
                 elif existing[key] != (mark, grade_text):
