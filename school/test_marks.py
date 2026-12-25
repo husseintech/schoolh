@@ -46,6 +46,20 @@ class MarksSyncTests(TestCase):
         self.assertEqual(result['rows'][0]['mark'], Decimal('7.50'))
         self.assertEqual(len(result['unmatched']), 1)
 
+    def test_failed_class_is_summarised_and_the_rest_is_merged(self):
+        data = payload([self.row])
+        data['failed'] = [
+            {'name': 'الثالث الأساسي أ', 'whole': True, 'what': 'الصف كاملاً', 'reason': 'خطأ من الإيسكول 500'},
+            {'name': 'الخامس الأساسي أ', 'whole': False, 'what': 'الرياضيات', 'reason': '<b>خطأ</b>'}]
+        response = self.client.post(reverse('eschool_marks'), {'payload': json.dumps(data)})
+        rows = response.context['failed']['rows']
+        self.assertEqual([(r['name'], r['whole']) for r in rows], [('الثالث الأساسي أ', True), ('الخامس الأساسي أ', False)])
+        self.assertIn('1 علامة', rows[1]['read'])
+        self.assertContains(response, 'صفوف لم تكتمل قراءتها')
+        self.assertNotContains(response, '<b>خطأ</b>')
+        self.client.post(reverse('eschool_marks'), {'payload': json.dumps(data), 'action': 'apply'})
+        self.assertEqual(StudentMark.objects.get().mark, Decimal('7.50'))
+
     def test_grade_text_never_replaces_a_stored_number_but_a_number_replaces_text(self):
         row = {'semester': 1, 'subject': 'الرياضيات', 'exam_type': 'نهائي فصل أول', 'exam_name': 'رياضيات', 'mark': 'جيد'}
         url = reverse('eschool_marks')

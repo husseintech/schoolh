@@ -1,0 +1,14 @@
+{% if failed.rows %}
+<div class="card mt-3 border-warning"><div class="card-body">
+    <h6><i class="bi bi-exclamation-triangle text-warning"></i> صفوف لم تكتمل قراءتها ({{ failed.rows|length }})</h6>
+    <p class="small text-muted mb-2">بقية الصفوف قُرئت وتظهر في التقرير أدناه، ويمكنك دمجها. ما تعطل لا يتغير شيء من بياناته على المنصة.</p>
+    <div class="table-responsive"><table class="table table-sm table-bordered mb-0">
+        <thead><tr><th>الصف</th><th>ما لم يُقرأ</th><th>السبب</th><th>ما قُرئ منه</th></tr></thead>
+        <tbody>{% for r in failed.rows %}{% for i in r.issues %}<tr{% if r.whole %} class="table-warning"{% endif %}>
+            {% if forloop.first %}<td rowspan="{{ r.issues|length }}"><strong>{{ r.name }}</strong></td>{% endif %}
+            <td>{{ i.what }}</td><td>{{ i.reason }}</td>
+            {% if forloop.first %}<td rowspan="{{ r.issues|length }}">{{ r.read|default:"بقية الصف" }}</td>{% endif %}
+        </tr>{% endfor %}{% endfor %}</tbody>
+    </table></div>
+</div></div>
+{% endif %}
