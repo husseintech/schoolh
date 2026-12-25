@@ -32,7 +32,14 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
     };
     channel.port2.postMessage(0);
   });
-  const request = async (url, options) => {
+  // ما الذي كنا نقرؤه عند الفشل: يظهر في رسالة الخطأ ليُعرف التقرير المعطّل في الإيسكول
+  const LABELS = {
+    generateReport: 'صفحة التقارير', studentInClass_PopUpReport: 'قائمة طلاب الصف',
+    absentReport_PopUp: 'ملخص الغياب', getAbsenceDetail: 'تفاصيل غياب طالب',
+    bookMarkReport_PopUp: 'دفتر العلامات', studentMarks_PopUp: 'كشف علامات طالب',
+    GetSubjectsBySchoolAndGrade: 'قائمة المباحث', getStudentsByGrade: 'قائمة الطلاب',
+  };
+  const request = async (url, options, what) => {
     const waits = [3, 6, 12, 20, 30, 45];          // ثوانٍ، نحو دقيقتين كحد أقصى
     for (let attempt = 0; ; attempt++) {
       // التوازي محدود (3 صفوف، وطلبات كل صف متتالية)، فلا حاجة لمهلة بين الطلبات
@@ -41,14 +48,18 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       if (response && response.ok) return response.text();
       const status = response ? response.status : 0;
       const busy = !response || status === 429 || status === 502 || status === 503 || status === 504;
-      if (!busy || attempt >= waits.length) throw new Error('خطأ من الإيسكول ' + (status || 'في الاتصال'));
+      // 500 خلل داخلي في الإيسكول: قد يكون عابراً فنعيد ثلاث مرات فقط (نحو 20 ثانية)
+      const retries = busy ? waits.length : (status === 500 ? 3 : 0);
+      if (attempt >= retries) {
+        throw new Error('خطأ من الإيسكول ' + (status || 'في الاتصال') + (LABELS[what] ? ' عند قراءة ' + LABELS[what] : ''));
+      }
       const asked = Number(response && response.headers.get('Retry-After'));
       await pause(1000 * (asked > 0 && asked <= 120 ? asked : waits[attempt]));
     }
   };
   const load = async (params) => {
     const url = '/index.php?' + new URLSearchParams(params);
-    const text = await request(url, {credentials: 'same-origin'});
+    const text = await request(url, {credentials: 'same-origin'}, params.page);
     return new DOMParser().parseFromString(text, 'text/html');
   };
   const clean = (node) => (node ? node.textContent : '').replace(/\s+/g, ' ').trim();
@@ -89,7 +100,7 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       const post = (params) => request('/index.php', {
         method: 'POST', credentials: 'same-origin',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams(params),
-      });
+      }, params.handlerType);
       const subjects = [];
       // القراءة السريعة: العلامات من دفتر كل مبحث مباشرة (سطر لكل طالب وعمود لكل امتحان)
       // بدل كشف كل طالب. الصفر في الدفتر يعني «غير مُدخل» أو صفراً حقيقياً، فلا نأخذه.
@@ -97,6 +108,7 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       const semesters = opts.semester === 'both' ? ['1', '2'] : [opts.semester === '2' ? '2' : '1'];
       const fromBooks = {};          // اسم الطالب ← علاماته من الدفاتر
       let needReports = !fast;
+      const brokenBooks = [];        // مباحث يتعطل دفترها في الإيسكول (خطأ 500)
       for (const semester of semesters) {
         let list = [];
         try {
@@ -106,10 +118,21 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
           }));
         } catch (e) { list = []; }
         for (const subject of Array.isArray(list) ? list : []) {
-          const book = await load({
-            module: 'reports', page: 'bookMarkReport_PopUp', year: info.markYear, semester,
-            grade: grade.id, subject: subject.subject_id, school: info.schoolId, subSubject: '0',
-          });
+          let book;
+          try {
+            book = await load({
+              module: 'reports', page: 'bookMarkReport_PopUp', year: info.markYear, semester,
+              grade: grade.id, subject: subject.subject_id, school: info.schoolId, subSubject: '0',
+            });
+          } catch (e) {
+            if (!/ 500 /.test(e.message + ' ')) throw new Error(`${e.message} (${subject.subject_name_ar})`);
+            // دفتر معطّل في الإيسكول نفسه: نأخذ علامات الصف من كشوف الطلاب، ولا نوقف قراءة المدرسة
+            needReports = true;
+            const broken = {semester: Number(semester), subject: subject.subject_name_ar, exam_types: [], averages: []};
+            subjects.push(broken);
+            brokenBooks.push(broken);
+            continue;
+          }
           const tables = [...book.querySelectorAll('table')];
           const header = tables.reverse().map((t) => [...t.rows].find((r) => clean(r.cells[0]) === 'الرقم')).find(Boolean);
           const types = header
@@ -185,7 +208,14 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
           students.push({name, rows: fromBooks[name] || []});
         }
       }
-      return {students: [], errors: [], roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
+      const notes = [];
+      for (const broken of brokenBooks) {
+        const same = (r) => r.semester === broken.semester && clean({textContent: r.subject}) === clean({textContent: broken.subject});
+        broken.exam_types = [...new Set(students.flatMap((st) => st.rows.filter(same).map((r) => r.exam_type)))].filter(Boolean);
+        const got = students.filter((st) => st.rows.some(same)).length;
+        notes.push(`${grade.name} - ${broken.subject}: دفتر العلامات معطّل في الإيسكول (خطأ 500)، فقرأت العلامات من كشوف الطلاب (${got} من ${students.length})`);
+      }
+      return {students: [], errors: notes, roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
                                                              semesters: semesters.map(Number)}};
     }
 
@@ -197,10 +227,17 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
 
     // قائمة طلاب الصف مع أرقام الهوية. تعذرها لا يوقف قراءة الغياب
     const roster = [];
-    const list = await load({
-      module: 'reports', page: 'studentInClass_PopUpReport',
-      school_id: info.schoolId, grade_id: grade.id, year: info.listYear,
-    });
+    let list;
+    try {
+      list = await load({
+        module: 'reports', page: 'studentInClass_PopUpReport',
+        school_id: info.schoolId, grade_id: grade.id, year: info.listYear,
+      });
+    } catch (e) {
+      if (namesOnly) throw e;
+      errors.push(`${grade.name}: ${e.message}`);
+      list = document.implementation.createHTMLDocument('');
+    }
     // أعمدة التقرير تُقرأ بأسمائها لا بمواضعها، وتخرج البيانات الإضافية مع كل طالب
     let columns = {};
     for (const table of list.querySelectorAll('table')) {
@@ -234,10 +271,17 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       const id = (link.match(/student_id=(\d+)/) || [])[1]
         || (link.match(/\d{6,}/g) || []).filter((n) => n !== info.schoolId).pop();
       if (!id) { errors.push(`${grade.name} - ${student}: تعذر فتح تفاصيل الغياب`); return null; }
-      const detail = await load({
-        ...base, start_date: '', end_date: '', page: 'getAbsenceDetail',
-        link: 'absentReport_PopUp', student_id: id, teacher_id: '',
-      });
+      let detail;
+      try {
+        detail = await load({
+          ...base, start_date: '', end_date: '', page: 'getAbsenceDetail',
+          link: 'absentReport_PopUp', student_id: id, teacher_id: '',
+        });
+      } catch (e) {
+        // تعطّل تفاصيل طالب واحد لا يضيّع غياب المدرسة كلها: نذكره باسمه ليُراجع يدوياً
+        errors.push(`${grade.name} - ${student}: لم يُقرأ غيابه (${e.message})، راجعه في الإيسكول`);
+        return null;
+      }
       const absences = (rowsUnder(detail, 'تاريخ الغياب') || []).map((r) => {
         const m = clean(r.cells[1]).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
         return {

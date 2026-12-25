@@ -46,6 +46,12 @@ class MarksSyncTests(TestCase):
         self.assertEqual(result['rows'][0]['mark'], Decimal('7.50'))
         self.assertEqual(len(result['unmatched']), 1)
 
+    def test_extension_notes_about_a_broken_book_are_shown(self):
+        data = payload([self.row])
+        data['errors'] = ['الخامس الأساسي أ - الرياضيات: دفتر العلامات معطّل في الإيسكول']
+        self.assertEqual(marks.compare_marks(data)['problems'], data['errors'])
+        self.assertContains(self.client.post(reverse('eschool_marks'), {'payload': json.dumps(data)}), data['errors'][0])
+
     def test_preview_writes_nothing_and_merge_adds_then_updates_without_deleting(self):
         raw = json.dumps(payload([self.row]))
         self.client.post(reverse('eschool_marks'), {'payload': raw})
