@@ -38,6 +38,7 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
     absentReport_PopUp: 'ملخص الغياب', getAbsenceDetail: 'تفاصيل غياب طالب',
     bookMarkReport_PopUp: 'دفتر العلامات', studentMarks_PopUp: 'كشف علامات طالب',
     GetSubjectsBySchoolAndGrade: 'قائمة المباحث', getStudentsByGrade: 'قائمة الطلاب',
+    annualSchoolMarksReport_PopUp: 'جدول العلامات المدرسية',
   };
   const request = async (url, options, what) => {
     const waits = [3, 6, 12, 20, 30, 45];          // ثوانٍ، نحو دقيقتين كحد أقصى
@@ -106,6 +107,9 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       // بدل كشف كل طالب. الصفر في الدفتر يعني «غير مُدخل» أو صفراً حقيقياً، فلا نأخذه.
       const fast = !opts.full;
       const semesters = opts.semester === 'both' ? ['1', '2'] : [opts.semester === '2' ? '2' : '1'];
+      // الصفوف 1-4: الإيسكول يعطّل دفترها (500) ويحوّل علاماتها إلى تقديرات في كشف الطالب.
+      // جدول العلامات المدرسية هو التقرير الوحيد في حساب المدرسة الذي يعرض أرقامها، فلا نقرأها من غيره.
+      const lower = /^(الأول|الاول|الثاني|الثالث|الرابع)(\s|$)/.test(grade.name);
       const fromBooks = {};          // اسم الطالب ← علاماته من الدفاتر
       let needReports = !fast;
       const brokenBooks = [];        // مباحث يتعطل دفترها في الإيسكول (خطأ 500)
@@ -117,6 +121,12 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
             year: info.markYear, school: info.schoolId, grade: grade.id, semester,
           }));
         } catch (e) { list = []; }
+        if (lower) {
+          for (const subject of Array.isArray(list) ? list : []) {
+            subjects.push({semester: Number(semester), subject: clean({textContent: subject.subject_name_ar}), exam_types: [], averages: []});
+          }
+          continue;
+        }
         for (const subject of Array.isArray(list) ? list : []) {
           let book;
           try {
@@ -179,6 +189,55 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       });
       let pupils = [];
       try { pupils = JSON.parse(listText); } catch (e) { return {error: grade.name + ': تعذرت قراءة قائمة الطلاب'}; }
+      if (lower) {
+        const notes = [], found = {};
+        for (const semester of semesters) {
+          const label = semester === '2' ? 'الفصل الثاني' : 'الفصل الأول';
+          const exam = semester === '2' ? 'نهائي فصل ثاني' : 'نهائي فصل أول';
+          let sheet;
+          try {
+            sheet = await load({
+              module: 'reports', page: 'annualSchoolMarksReport_PopUp', year: info.markYear,
+              grade: grade.id, school: info.schoolId, semester,
+            });
+          } catch (e) { notes.push(`${grade.name} - ${label}: ${e.message}، فلم أقرأ علاماته`); continue; }
+          const tables = [...sheet.querySelectorAll('table')]
+            .filter((t) => t.rows.length && clean(t.rows[0].cells[0]) === 'الرقم المتسلسل');
+          if (!tables.length) {
+            notes.push(`${grade.name} - ${label}: جدول العلامات المدرسية لم يُفتح بعد لهذا الصف في الإيسكول، فلم أقرأ علاماته ولم آخذ التقديرات بدل الأرقام`);
+            continue;
+          }
+          let read = 0;
+          for (const table of tables) {
+            // موضع كل مبحث من عرض خانات الرأس: ثلاثة أعمدة (الأول، الثاني، السنوي)
+            const columns = [];
+            let at = 0;
+            for (const cell of table.rows[0].cells) {
+              if (cell.colSpan === 3) columns.push([at + (semester === '2' ? 1 : 0), clean(cell)]);
+              at += cell.colSpan;
+            }
+            for (const row of table.rows) {
+              const name = clean(row.cells[1]);
+              if (!/^\d+$/.test(clean(row.cells[0])) || !/[\u0621-\u064a]/.test(name) || row.cells.length < at) continue;
+              for (const [column, subject] of columns) {
+                const mark = clean(row.cells[column]);
+                if (!/^\d+(\.\d+)?$/.test(mark) || Number(mark) === 0) continue;
+                (found[name] = found[name] || []).push({semester: Number(semester), subject, exam_type: exam, exam_name: '', mark});
+                const item = subjects.find((s) => s.semester === Number(semester) && s.subject === subject);
+                if (item) item.exam_types = [exam];
+                read++;
+              }
+            }
+          }
+          if (!read) notes.push(`${grade.name} - ${label}: جدول العلامات المدرسية مفتوح لكنه بلا علامات`);
+        }
+        const names = pupils.map((p) => clean({textContent: p.name_ar}));
+        const extra = Object.keys(found).filter((n) => !names.includes(n));
+        return {students: [], errors: notes, roster: [], marks: {
+          subjects, source: 'annual', semesters: semesters.map(Number),
+          students: [...names, ...extra].map((name) => ({name, rows: found[name] || []})),
+        }};
+      }
       const marksOf = async (pupil) => {
         const doc = await load({
           module: 'reports', page: 'studentMarks_PopUp', year: info.markYear,
