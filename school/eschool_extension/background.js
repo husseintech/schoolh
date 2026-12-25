@@ -108,6 +108,7 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       const semesters = opts.semester === 'both' ? ['1', '2'] : [opts.semester === '2' ? '2' : '1'];
       const fromBooks = {};          // اسم الطالب ← علاماته من الدفاتر
       let needReports = !fast;
+      const brokenBooks = [];        // مباحث يتعطل دفترها في الإيسكول (خطأ 500)
       for (const semester of semesters) {
         let list = [];
         try {
@@ -123,7 +124,15 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
               module: 'reports', page: 'bookMarkReport_PopUp', year: info.markYear, semester,
               grade: grade.id, subject: subject.subject_id, school: info.schoolId, subSubject: '0',
             });
-          } catch (e) { throw new Error(`${e.message} (${subject.subject_name_ar})`); }
+          } catch (e) {
+            if (!/ 500 /.test(e.message + ' ')) throw new Error(`${e.message} (${subject.subject_name_ar})`);
+            // دفتر معطّل في الإيسكول نفسه: نأخذ علامات الصف من كشوف الطلاب، ولا نوقف قراءة المدرسة
+            needReports = true;
+            const broken = {semester: Number(semester), subject: subject.subject_name_ar, exam_types: [], averages: []};
+            subjects.push(broken);
+            brokenBooks.push(broken);
+            continue;
+          }
           const tables = [...book.querySelectorAll('table')];
           const header = tables.reverse().map((t) => [...t.rows].find((r) => clean(r.cells[0]) === 'الرقم')).find(Boolean);
           const types = header
@@ -199,7 +208,14 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
           students.push({name, rows: fromBooks[name] || []});
         }
       }
-      return {students: [], errors: [], roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
+      const notes = [];
+      for (const broken of brokenBooks) {
+        const same = (r) => r.semester === broken.semester && clean({textContent: r.subject}) === clean({textContent: broken.subject});
+        broken.exam_types = [...new Set(students.flatMap((st) => st.rows.filter(same).map((r) => r.exam_type)))].filter(Boolean);
+        const got = students.filter((st) => st.rows.some(same)).length;
+        notes.push(`${grade.name} - ${broken.subject}: دفتر العلامات معطّل في الإيسكول (خطأ 500)، فقرأت العلامات من كشوف الطلاب (${got} من ${students.length})`);
+      }
+      return {students: [], errors: notes, roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
                                                              semesters: semesters.map(Number)}};
     }
 

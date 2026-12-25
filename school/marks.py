@@ -188,7 +188,8 @@ def compare_marks(data):
         edits_by_exam.setdefault(_exam_key(k), []).append(k)
     averaged = set()                          # مباحث وصل معدلها من الإيسكول
 
-    subjects, rows, problems, unmatched, per_class = [], [], [], [], []
+    subjects, rows, unmatched, per_class = [], [], [], []
+    problems = [squeeze(e) for e in data.get('errors') or []]   # ما تعذر على الإضافة قراءته
     seen_students = set()
     for entry in data['classes']:
         eschool_class = squeeze(entry.get('name'))
