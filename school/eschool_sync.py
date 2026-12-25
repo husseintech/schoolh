@@ -95,6 +95,30 @@ def squeeze(value):
     return ' '.join(str(value or '').split())
 
 
+def failed_summary(data):
+    """ملخص ما تعذرت قراءته: صف كامل، أو جزء من صف (مبحث أو فصل)، مع ما قُرئ منه."""
+    entries = {squeeze(e.get('name')): e for e in data['classes'] if isinstance(e, dict)}
+    rows = {}
+    for item in data.get('failed') or []:
+        if not isinstance(item, dict):
+            continue
+        name = squeeze(item.get('name'))
+        row = rows.setdefault(name, {'name': name, 'whole': False, 'issues': [], 'read': ''})
+        row['whole'] = row['whole'] or bool(item.get('whole'))
+        row['issues'].append({'what': squeeze(item.get('what'))[:100], 'reason': squeeze(item.get('reason'))[:300]})
+    for name, row in rows.items():
+        marks = (entries.get(name) or {}).get('marks')
+        if row['whole'] or not marks:
+            row['read'] = 'لا شيء' if row['whole'] else ''
+            continue
+        found = [r for s in marks.get('students') or [] for r in s.get('rows') or []]
+        subjects = len({squeeze(r.get('subject')) for r in found})
+        row['read'] = f'{len(found)} علامة في {subjects} مبحث' if found else 'لا علامات'
+    ordered = sorted(rows.values(), key=lambda r: not r['whole'])
+    return {'rows': ordered, 'whole': [r['name'] for r in ordered if r['whole']],
+            'read_classes': len(entries)}
+
+
 def compare_names(data):
     """مقارنة قوائم الإيسكول بقوائم المنصة. لا تغير شيئاً."""
     classes = {}
@@ -190,11 +214,14 @@ def compare_names(data):
             for rel in Student._meta.related_objects)
     uncovered = [c.name for c in Class.objects.all()
                  if c.id not in covered and c.students.exists()]
+    partial = bool(failed_summary(data)['whole'])
     if uncovered:
         problems.append('صفوف في المنصة لم تُقارن: ' + '، '.join(uncovered))
     return {
         **fixes,
         'platform_only': platform_only,
+        # صف لم يُقرأ قد يكون نُقل إليه طالب، فلا حذف ولا ترتيب من قراءة ناقصة
+        'partial': partial,
         'order': eschool_order(students, entries),
         'problems': problems,
         'eschool_total': len(entries),
@@ -433,6 +460,8 @@ def names_page(request, raw, data):
         if action == 'apply':
             title = 'مطابقة الأسماء مع الإيسكول'
             done = apply_fixes(comparison, set(request.POST.getlist('fix')), request.user)
+        elif action in ('delete', 'order') and comparison['partial']:
+            messages.error(request, 'لم يتغير شيء: القراءة ناقصة، والحذف والترتيب يحتاجان قراءة كل الصفوف')
         elif action == 'delete':
             title = 'حذف طلاب غير موجودين في الإيسكول'
             if request.POST.get('confirm_delete') != '1':
@@ -454,7 +483,7 @@ def names_page(request, raw, data):
         elif action == 'apply':
             messages.error(request, 'لم تختر أي تعديل')
     return render(request, 'school/eschool_sync.html', {
-        'names': comparison, 'payload': raw, 'today': timezone.localdate(), 'section': 'names',
+        'names': comparison, 'failed': failed_summary(data), 'payload': raw, 'today': timezone.localdate(), 'section': 'names',
     })
 
 
@@ -560,7 +589,7 @@ def eschool_students(request):
                 comparison = compare_student_data(data)
             else:
                 messages.error(request, 'لم تختر أي تعديل')
-        context.update({'data': comparison, 'payload': raw})
+        context.update({'data': comparison, 'failed': failed_summary(data), 'payload': raw})
     return render(request, 'school/eschool_student_data.html', context)
 
 
@@ -611,7 +640,7 @@ def eschool_sync(request, section='absence'):
             messages.success(request, f'تم إدخال {added} يوم غياب إلى المنصة')
             return redirect(request.path)
 
-        context = {'plan': plan, 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all, 'read_day': read_day, 'section': section}
+        context = {'plan': plan, 'failed': failed_summary(data), 'payload': raw, 'school_year': data.get('school_year', ''), 'only_day': only_day, 'show_all': show_all, 'read_day': read_day, 'section': section}
     context['today'] = timezone.localdate()
     return render(request, 'school/eschool_sync.html', context)
 

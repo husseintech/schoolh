@@ -99,6 +99,25 @@ class EschoolSyncTests(TestCase):
         self.assertEqual(status['entered'][0]['guardian'], 'المعلم مربي الصف')
         self.assertEqual(status['missing'][0]['guardian'], '')
 
+    def test_partial_read_blocks_delete_and_order_and_shows_unread_class(self):
+        extra = self.make_student('طالب منقول الى الثالث', '77')
+        data = {'mode': 'names', 'classes': [{'name': 'الأول الأساسي أ', 'roster': [
+            {'name': self.student.full_name, 'national_id': '1'}]}],
+            'failed': [{'name': 'الثالث الأساسي أ', 'whole': True, 'what': 'الصف كاملاً', 'reason': 'خطأ 500'}]}
+        post = {'payload': json.dumps(data), 'want': 'names'}
+        page = self.client.post(reverse('eschool_names'), post)
+        self.assertContains(page, 'الحذف والترتيب متوقفان')
+        self.assertNotContains(page, 'name="drop"')
+        for action in ({'action': 'delete', 'confirm_delete': '1', 'drop': str(extra.pk)}, {'action': 'order'}):
+            self.client.post(reverse('eschool_names'), {**post, **action})
+        self.assertTrue(Student.objects.filter(pk=extra.pk).exists())
+        full = json.loads(self.payload())
+        full['failed'] = data['failed']
+        day = full['classes'][0]['students'][0]['absences'][0]['date']
+        page = self.client.post(reverse('eschool_absence'), {'payload': json.dumps(full), 'day': day})
+        self.assertContains(page, 'تعطلت قراءته')
+        self.assertNotIn('الثالث الأساسي أ', [r['name'] for r in page.context['plan']['status']['missing']])
+
     def test_class_status_survives_after_merge(self):
         data = json.loads(self.payload())
         day = data['classes'][0]['students'][0]['absences'][0]['date']

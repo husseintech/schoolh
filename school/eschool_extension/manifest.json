@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "مزامنة schoolhh مع الإيسكول",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "تقرأ غياب الطلاب من الإيسكول وتعرضه في منصة المدرسة. قراءة فقط.",
   "permissions": ["scripting"],
   "host_permissions": ["https://eschool.edu.ps/*", "https://schoolhh.vercel.app/*"],

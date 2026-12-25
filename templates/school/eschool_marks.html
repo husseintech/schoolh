@@ -39,6 +39,8 @@
     </div>
 </div>
 
+{% include 'school/_eschool_failed.html' %}
+
 {% if data %}
 <div class="card mt-3"><div class="card-body">
     <div class="alert alert-info">السنة الدراسية: <strong>{{ data.year|default:'—' }}</strong> · طلاب طابقتهم بالصف والاسم: <strong>{{ data.matched }}</strong>
@@ -97,10 +99,10 @@
             button.disabled = false;
             version = msg.version || '';
             const parts = version.split('.').map(Number);
-            const current = parts[0] > 2 || (parts[0] === 2 && (parts[1] || 0) >= 1);
+            const current = parts[0] > 2 || (parts[0] === 2 && (parts[1] || 0) >= 2);
             status.textContent = current
                 ? 'الإضافة جاهزة (' + version + '). تأكد أنك مسجل الدخول إلى الإيسكول.'
-                : 'الإضافة تعمل لكنها نسخة قديمة' + (version ? ' (' + version + ')' : '') + ' وقد تأخذ تقديرات بدل الأرقام للصفوف 1-4. نزّل الإضافة الجديدة (2.1.0) من «مزامنة الإيسكول» وفكّها فوق المجلد القديم ثم اضغط ↻ عليها في chrome://extensions وحدّث هذه الصفحة.';
+                : 'الإضافة تعمل لكنها نسخة قديمة' + (version ? ' (' + version + ')' : '') + ' وتتوقف كلها إذا تعطل صف واحد. نزّل الإضافة الجديدة (2.2.0) من «مزامنة الإيسكول» وفكّها فوق المجلد القديم ثم اضغط ↻ عليها في chrome://extensions وحدّث هذه الصفحة.';
         } else if (msg.type === 'progress') {
             status.textContent = msg.text;
         } else if (msg.type === 'error') {

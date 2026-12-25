@@ -25,6 +25,8 @@
     </div>
 </div>
 
+{% include 'school/_eschool_failed.html' %}
+
 {% if plan %}
 <div class="card mt-3">
     <div class="card-body">
@@ -49,6 +51,7 @@
                 <tbody>
                 {% for r in plan.status.entered %}<tr class="table-success"><td>{{ r.name }}{% if r.guardian %}<div class="small text-muted">{{ r.guardian }}</div>{% endif %}</td><td>مسجل ({{ r.students|length }})</td><td>{{ r.students|join:'، ' }}</td></tr>{% endfor %}
                 {% for r in plan.status.missing %}<tr><td>{{ r.name }}{% if r.guardian %}<div class="small text-muted">{{ r.guardian }}</div>{% endif %}</td><td>غير مسجل</td><td>—</td></tr>{% endfor %}
+                {% for name in failed.whole %}<tr class="table-warning"><td>{{ name }}</td><td>لم يُقرأ</td><td>تعطلت قراءته، فلا نعرف حالته</td></tr>{% endfor %}
                 </tbody>
             </table>
             <p class="small text-muted mb-0">الصف «غير مسجل» لا غياب فيه في الإيسكول؛ قد يكون المعلم أدخله وكل طلابه حاضرون، أو لم يدخله. الإيسكول لا يفرّق بينهما، فتأكد من المعلم قبل أي إجراء.</p>
@@ -98,7 +101,7 @@
         {% if names.total %}
         <div class="alert alert-warning">عدد الاختلافات: <strong>{{ names.total }}</strong> (طلاب الإيسكول: {{ names.eschool_total }})</div>
         {% else %}
-        <div class="alert alert-success">لا يوجد أي اختلاف (طلاب الإيسكول: {{ names.eschool_total }}).</div>
+        <div class="alert alert-success">لا يوجد أي اختلاف{% if names.partial %} في الصفوف التي قُرئت{% endif %} (طلاب الإيسكول: {{ names.eschool_total }}).</div>
         {% endif %}
         {% for p in names.problems %}<div class="alert alert-secondary">{{ p }}</div>{% endfor %}
 
@@ -145,6 +148,9 @@
             {% endif %}
         </form>
 
+        {% if names.partial %}
+        <div class="alert alert-warning mt-4">الحذف والترتيب متوقفان لأن بعض الصفوف لم تُقرأ، فقد يكون الطالب منقولاً إلى صف منها. أعد القراءة عندما تعمل كل الصفوف.</div>
+        {% else %}
         {% if names.platform_only %}
         <h6 class="mt-4">عندنا وغير موجود في الإيسكول ({{ names.platform_only|length }})</h6>
         <p class="small text-danger">الحذف نهائي، ويمحو حساب الطالب وكل سجلاته (الغياب والملاحظات وغيرها). راجع كل اسم قبل تحديده.</p>
@@ -170,6 +176,7 @@
         </form>
         {% else %}
         <p class="text-success">الترتيب مطابق للإيسكول.</p>
+        {% endif %}
         {% endif %}
 
         {% if names.review %}

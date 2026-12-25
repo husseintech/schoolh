@@ -18,7 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from .eschool_sync import admin_only, class_key, name_key, normalize, parse_payload, squeeze
+from .eschool_sync import admin_only, class_key, failed_summary, name_key, normalize, parse_payload, squeeze
 from .models import Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
 
 SEMESTERS = {1: 'الفصل الأول', 2: 'الفصل الثاني'}
@@ -368,7 +368,7 @@ def eschool_marks(request):
             log_action(request.user, 'دمج علامات من الإيسكول', f'{added} علامة جديدة، {changed} معدّلة')
             messages.success(request, f'تم دمج العلامات: {added} جديدة و{changed} معدّلة')
             return redirect(request.path)
-        context.update({'data': comparison, 'payload': raw})
+        context.update({'data': comparison, 'failed': failed_summary(data), 'payload': raw})
     context['stored'] = StudentMark.objects.count()
     # خيارات القراءة: الفصل الحالي افتراضياً (آب-كانون الثاني: الأول)، وصف واحد أو كل الصفوف
     from .results_sheet import ORDINAL, section_letter

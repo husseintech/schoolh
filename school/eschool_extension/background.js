@@ -112,15 +112,15 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       const lower = /^(الأول|الاول|الثاني|الثالث|الرابع)(\s|$)/.test(grade.name);
       const fromBooks = {};          // اسم الطالب ← علاماته من الدفاتر
       let needReports = !fast;
-      const brokenBooks = [];        // مباحث يتعطل دفترها في الإيسكول (خطأ 500)
+      const brokenBooks = [];        // مباحث تعذر فتح دفترها في الإيسكول
+      const issues = [];             // ما لم يُقرأ من هذا الصف: يظهر في ملخص الصفوف المتعطلة
       for (const semester of semesters) {
+        const listed = await post({
+          module: 'reports', page: 'reportsHandler', handlerType: 'GetSubjectsBySchoolAndGrade',
+          year: info.markYear, school: info.schoolId, grade: grade.id, semester,
+        });
         let list = [];
-        try {
-          list = JSON.parse(await post({
-            module: 'reports', page: 'reportsHandler', handlerType: 'GetSubjectsBySchoolAndGrade',
-            year: info.markYear, school: info.schoolId, grade: grade.id, semester,
-          }));
-        } catch (e) { list = []; }
+        try { list = JSON.parse(listed); } catch (e) { list = []; }
         if (lower) {
           for (const subject of Array.isArray(list) ? list : []) {
             subjects.push({semester: Number(semester), subject: clean({textContent: subject.subject_name_ar}), exam_types: [], averages: []});
@@ -135,12 +135,11 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
               grade: grade.id, subject: subject.subject_id, school: info.schoolId, subSubject: '0',
             });
           } catch (e) {
-            if (!/ 500 /.test(e.message + ' ')) throw new Error(`${e.message} (${subject.subject_name_ar})`);
             // دفتر معطّل في الإيسكول نفسه: نأخذ علامات الصف من كشوف الطلاب، ولا نوقف قراءة المدرسة
             needReports = true;
             const broken = {semester: Number(semester), subject: subject.subject_name_ar, exam_types: [], averages: []};
             subjects.push(broken);
-            brokenBooks.push(broken);
+            brokenBooks.push({item: broken, reason: e.message});
             continue;
           }
           const tables = [...book.querySelectorAll('table')];
@@ -190,7 +189,7 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       let pupils = [];
       try { pupils = JSON.parse(listText); } catch (e) { return {error: grade.name + ': تعذرت قراءة قائمة الطلاب'}; }
       if (lower) {
-        const notes = [], found = {};
+        const found = {};
         for (const semester of semesters) {
           const label = semester === '2' ? 'الفصل الثاني' : 'الفصل الأول';
           const exam = semester === '2' ? 'نهائي فصل ثاني' : 'نهائي فصل أول';
@@ -200,11 +199,11 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
               module: 'reports', page: 'annualSchoolMarksReport_PopUp', year: info.markYear,
               grade: grade.id, school: info.schoolId, semester,
             });
-          } catch (e) { notes.push(`${grade.name} - ${label}: ${e.message}، فلم أقرأ علاماته`); continue; }
+          } catch (e) { issues.push({what: 'علامات ' + label, reason: e.message}); continue; }
           const tables = [...sheet.querySelectorAll('table')]
             .filter((t) => t.rows.length && clean(t.rows[0].cells[0]) === 'الرقم المتسلسل');
           if (!tables.length) {
-            notes.push(`${grade.name} - ${label}: جدول العلامات المدرسية لم يُفتح بعد لهذا الصف في الإيسكول، فلم أقرأ علاماته ولم آخذ التقديرات بدل الأرقام`);
+            issues.push({what: 'علامات ' + label, reason: 'جدول العلامات المدرسية لم يُفتح بعد لهذا الصف في الإيسكول (ولم تُؤخذ التقديرات بدل الأرقام)'});
             continue;
           }
           let read = 0;
@@ -229,11 +228,11 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
               }
             }
           }
-          if (!read) notes.push(`${grade.name} - ${label}: جدول العلامات المدرسية مفتوح لكنه بلا علامات`);
+          if (!read) issues.push({what: 'علامات ' + label, reason: 'جدول العلامات المدرسية مفتوح لكنه بلا علامات'});
         }
         const names = pupils.map((p) => clean({textContent: p.name_ar}));
         const extra = Object.keys(found).filter((n) => !names.includes(n));
-        return {students: [], errors: notes, roster: [], marks: {
+        return {students: [], errors: [], issues, roster: [], marks: {
           subjects, source: 'annual', semesters: semesters.map(Number),
           students: [...names, ...extra].map((name) => ({name, rows: found[name] || []})),
         }};
@@ -256,9 +255,19 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       const students = [];
       if (needReports) {
         // القراءة الكاملة: كشف كل طالب (أبطأ، لكنه يميّز الصفر الحقيقي ويحفظ اسم الامتحان)
-        for (let i = 0; i < pupils.length; i += 3) {
-          students.push(...await Promise.all(pupils.slice(i, i + 3).map(marksOf)));
+        try {
+          for (let i = 0; i < pupils.length; i += 3) {
+            students.push(...await Promise.all(pupils.slice(i, i + 3).map(marksOf)));
+          }
+        } catch (e) {
+          // تعذرت الكشوف أيضاً: نكتفي بالدفاتر التي فُتحت إن وُجدت، ونذكر ما لم يُقرأ
+          if (!fast || brokenBooks.length === subjects.length) throw e;
+          needReports = false;
+          students.length = 0;
+          if (!brokenBooks.length) issues.push({what: 'كشوف الطلاب', reason: e.message});
         }
+      }
+      if (needReports) {
         const wanted = new Set(semesters.map(Number));
         students.forEach((st) => { st.rows = st.rows.filter((r) => wanted.has(r.semester)); });
       } else {
@@ -267,14 +276,15 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
           students.push({name, rows: fromBooks[name] || []});
         }
       }
-      const notes = [];
-      for (const broken of brokenBooks) {
+      for (const {item: broken, reason} of brokenBooks) {
         const same = (r) => r.semester === broken.semester && clean({textContent: r.subject}) === clean({textContent: broken.subject});
         broken.exam_types = [...new Set(students.flatMap((st) => st.rows.filter(same).map((r) => r.exam_type)))].filter(Boolean);
         const got = students.filter((st) => st.rows.some(same)).length;
-        notes.push(`${grade.name} - ${broken.subject}: دفتر العلامات معطّل في الإيسكول (خطأ 500)، فقرأت العلامات من كشوف الطلاب (${got} من ${students.length})`);
+        const term = semesters.length > 1 ? (broken.semester === 2 ? ' (الفصل الثاني)' : ' (الفصل الأول)') : '';
+        issues.push({what: broken.subject + term, reason: reason + (needReports
+          ? `، فأُخذت علاماته من كشوف الطلاب (${got} من ${students.length})` : '، ولم تُقرأ علاماته')});
       }
-      return {students: [], errors: notes, roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
+      return {students: [], errors: [], issues, roster: [], marks: {subjects, students, source: needReports ? 'reports' : 'books',
                                                              semesters: semesters.map(Number)}};
     }
 
@@ -390,7 +400,7 @@ async function readAll(say, namesOnly, day, mode, opts = {}) {
   try {
     const info = await runStep(tab.id, null, null, namesOnly, day, '', {});
     if (info.error) throw new Error(info.error);
-    const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: []};
+    const result = {version: 1, mode: mode || (namesOnly ? 'names' : 'absence'), school_year: info.yearText, day, classes: [], errors: [], failed: []};
     // صفوف محددة فقط (من صفحة العلامات)؛ المقارنة بالاسم دون مسافات
     const squash = (t) => String(t || '').replace(/\s+/g, '').replace(/[أإآ]/g, 'ا');
     if (mode === 'marks' && Array.isArray(opts.classes) && opts.classes.length) {
@@ -401,23 +411,45 @@ async function readAll(say, namesOnly, day, mode, opts = {}) {
     // في المقارنة وبيانات الطلاب كل صف طلب واحد، فنقرأ عدة صفوف معاً (الغياب يوازي داخل الصف نفسه)
     const parallel = mode === 'marks' ? (opts.full ? 2 : 3) : (namesOnly ? 5 : 1);   // السريعة أخف على الإيسكول
     const steps = new Array(info.grades.length);
-    let next = 0, finished = 0, failure = null;
+    // صف يتعطل لا يوقف البقية: يُسجَّل سببه في failures ويظهر في ملخص التقرير
+    const failures = new Array(info.grades.length);
+    let next = 0, finished = 0, inRow = 0;
     const worker = async () => {
-      while (!failure && next < info.grades.length) {
+      while (inRow < 4 && next < info.grades.length) {
         const i = next++;
         const grade = info.grades[i];
         if (!namesOnly && mode !== 'marks') say(`قراءة ${grade.name} (${i + 1} من ${info.grades.length})...`);
         const step = await runStep(tab.id, info, grade, namesOnly, day, mode, opts);
-        // لا نعرض تقريراً ناقصاً: أي صف يفشل يوقف القراءة
-        if (step.error) { failure = failure || `${grade.name}: ${step.error}`; return; }
+        if (step.error) {
+          failures[i] = step.error;
+          inRow++;                       // فشل متتالٍ لصفوف كثيرة يعني انتهاء الجلسة أو توقف الإيسكول
+          say(`تعذرت قراءة ${grade.name}، وأكمل بقية الصفوف...`);
+          continue;
+        }
+        inRow = 0;
         steps[i] = step;
         finished++;
         if (namesOnly || mode === 'marks') say(`تمت قراءة ${finished} من ${info.grades.length} صفاً...`);
       }
     };
     await Promise.all(Array.from({length: parallel}, worker));
-    if (failure) throw new Error(failure);
+    // محاولة أخيرة للصفوف القليلة التي تعطلت، فقد يكون الخلل عابراً
+    const again = failures.map((reason, i) => (reason ? i : -1)).filter((i) => i >= 0);
+    if (inRow < 4 && again.length <= 3 && finished) {
+      for (const i of again) {
+        say(`إعادة محاولة ${info.grades[i].name}...`);
+        const step = await runStep(tab.id, info, info.grades[i], namesOnly, day, mode, opts);
+        if (step.error) failures[i] = step.error; else { steps[i] = step; failures[i] = undefined; }
+      }
+    }
+    if (!steps.some(Boolean)) throw new Error(failures.find(Boolean) || 'لم أتمكن من قراءة أي صف');
     info.grades.forEach((grade, i) => {
+      if (!steps[i]) {
+        result.failed.push({name: grade.name, whole: true, what: 'الصف كاملاً',
+          reason: failures[i] || 'توقفت القراءة قبل الوصول إليه بعد تعطل عدة صفوف متتالية؛ ربما انتهت جلسة الإيسكول'});
+        return;
+      }
+      for (const issue of steps[i].issues || []) result.failed.push({name: grade.name, whole: false, ...issue});
       result.classes.push({name: grade.name, students: steps[i].students, roster: steps[i].roster, marks: steps[i].marks});
       result.errors.push(...steps[i].errors);
     });
