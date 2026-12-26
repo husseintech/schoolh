@@ -10,6 +10,9 @@ class ExamHallAlgorithmTests(SimpleTestCase):
     def test_exchange_matches_the_approved_term_one_halls(self):
         self.assertEqual([exchange_count(38, 40), exchange_count(39, 37), exchange_count(37, 40)], [19, 19, 19])
 
+    def test_small_class_is_not_emptied_from_its_own_room(self):
+        self.assertEqual([exchange_count(20, 40), exchange_count(5, 40), exchange_count(1, 1)], [10, 3, 0])
+
     def test_every_student_is_placed_once_and_room_sizes_are_kept(self):
         for a in range(1, 46):
             for b in range(1, 46):
@@ -74,9 +77,25 @@ class ExamHallViewTests(TestCase):
                          [('دين', 'الاثنين', '28 / 12'), ('عربي', 'الأحد', '3 / 1')])
         self.assertEqual(before, list(Student.objects.order_by('pk').values_list('pk', 'student_class_id', 'full_name', 'display_order')))
 
+    def test_any_two_classes_can_be_paired(self):
+        self._login('admin')
+        pks = []
+        for name in ('8أ', '8ب', '8ج', '7أ', '9أ', 'توجيهي'):
+            school_class = Class.objects.create(name=name)
+            pks.append(school_class.pk)
+            for i in range(4):
+                sid = f'{school_class.pk}{i:03d}'
+                user = User.objects.create_user(f's{sid}', password='x-Test-12345')
+                Student.objects.create(user=user, student_id=sid, full_name=f'طالب {name} {i}', student_class=school_class)
+        response = self.client.get(self.url, self._params(
+            first=[pks[0], pks[1], pks[2]], second=[pks[3], pks[4], pks[5]], subject=['', 'عربي'], date=['2026-12-28', '2027-01-03']))
+        self.assertEqual([hall['title'] for hall in response.context['halls']],
+                         ['الثامن أ', 'السابع أ', 'الثامن ب', 'التاسع أ', 'الثامن ج', 'توجيهي'])
+        self.assertEqual([(e['subject'], e['date']) for e in response.context['exams']], [('', '28 / 12'), ('عربي', '3 / 1')])
+
     def test_invalid_input_returns_to_the_form(self):
         self._login('admin')
-        for bad in ({'second': [self.a.pk]}, {'first': ['x']}, {'date': ['bad', '']}, {'subject': ['', '']},
+        for bad in ({'second': [self.a.pk]}, {'first': ['x']}, {'date': ['bad', '']}, {'subject': ['', ''], 'date': ['', '']},
                     {'first': [self.a.pk, self.a.pk], 'second': [self.b.pk, self.b.pk]}):
             response = self.client.get(self.url, self._params(**bad))
             self.assertEqual(response.status_code, 200)

@@ -36,11 +36,11 @@ def exchange_count(first, second):
     """عدد الطلاب الذين يخرجون من كل شعبة إلى الأخرى.
 
     يختار العدد الذي يترك أقل عدد من الطلاب دون زميل من الصف الآخر في القاعتين،
-    وعند التساوي الأقرب إلى نصف متوسط الشعبتين.
+    وعند التساوي الأقرب إلى نصف الشعبة الأصغر، فلا تخرج شعبة صغيرة كلها من قاعتها.
     """
     return min(
         range(min(first, second) + 1),
-        key=lambda n: (abs(first - 2 * n) + abs(second - 2 * n), abs(4 * n - first - second), n),
+        key=lambda n: (abs(first - 2 * n) + abs(second - 2 * n), abs(2 * n - min(first, second)), n),
     )
 
 
@@ -107,7 +107,7 @@ def _read_pairs(request, classes):
         if not a and not b:
             continue
         if a not in classes or b not in classes:
-            raise ValueError('اختر الشعبتين في كل سطر.')
+            raise ValueError('اختر القسم الأول والقسم الثاني في كل سطر.')
         if a == b:
             raise ValueError('لا يمكن تقسيم الشعبة مع نفسها.')
         if a in used or b in used:
@@ -123,14 +123,14 @@ def _read_exams(request):
     exams = []
     for subject, raw in zip(request.GET.getlist('subject'), request.GET.getlist('date')):
         subject = subject.strip()[:30]
-        if not subject:
+        if not subject and not raw:
             continue
         day = None
         if raw:
             try:
                 day = date.fromisoformat(raw)
             except ValueError:
-                raise ValueError(f'تاريخ امتحان {subject} غير صحيح.')
+                raise ValueError(f'تاريخ الامتحان {subject} غير صحيح.')
         exams.append({
             'subject': subject,
             'weekday': WEEKDAYS[day.weekday()] if day else '',
@@ -195,6 +195,7 @@ def exam_halls(request):
     class_options = [{
         'id': c.pk, 'name': c.name, 'label': class_label(c), 'count': counts.get(c.pk, 0),
         'grade': c.effective_grade_level, 'section': class_section(c.name),
+        'group': GRADE_NAMES.get(c.effective_grade_level, 'صفوف أخرى'),
     } for c in class_list]
     grades = sorted({o['grade'] for o in class_options if o['grade'] in GRADE_NAMES and o['section']})
     return render(request, 'school/exam_halls.html', {
