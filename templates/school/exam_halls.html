@@ -5,10 +5,12 @@
 <style>
 .halls-page .card{border:0;border-radius:18px;box-shadow:0 8px 25px rgba(27,51,75,.07)}
 .halls-page h3{font-size:1rem;font-weight:800;color:#174b78;margin:0 0 12px}
-.halls-row{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.halls-row{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:end;margin-bottom:10px;padding:10px;border:1px solid #dfe6ee;border-radius:12px;background:#fafcfe}
+.halls-row label{display:block;font-size:.8rem;font-weight:700;color:#174b78}.halls-row label .form-select{margin-top:4px}.halls-row>span{padding-bottom:9px;font-weight:700;color:#5b6d80}.halls-row>button{margin-bottom:5px}
+.halls-page details summary{cursor:pointer;color:#174b78}
 .exam-row{display:grid;grid-template-columns:1fr 1fr 5.5rem auto;gap:8px;align-items:center;margin-bottom:8px}
 .exam-day{font-weight:700;color:#174b78;font-size:.9rem}
-@media(max-width:575.98px){.exam-row{grid-template-columns:1fr 4.5rem;margin-bottom:16px}.exam-row [type=date]{grid-row:2;grid-column:1}.exam-day{grid-row:2;grid-column:2}.halls-row .form-select{padding-inline:.5rem 1.6rem;font-size:.85rem}}
+@media(max-width:575.98px){.exam-row{grid-template-columns:1fr 4.5rem;margin-bottom:16px}.exam-row [type=date]{grid-row:2;grid-column:1}.exam-day{grid-row:2;grid-column:2}.halls-row{grid-template-columns:1fr auto}.halls-row label{grid-column:1}.halls-row>span{display:none}.halls-row>button{grid-column:2;grid-row:1}}
 .halls-page h3 .bi{margin-inline-end:6px}
 </style>
 <div class="halls-page">
@@ -16,21 +18,24 @@
 <form method="get" action="{% url 'exam_halls' %}" id="hallsForm">
 <input type="hidden" name="print" value="1">
 <div class="card mb-3"><div class="card-body">
-  <h3><i class="bi bi-diagram-3 ms-1"></i>1. الصفوف</h3>
-  <div class="row g-2 align-items-end mb-3">
-    <div class="col-6 col-md-4"><label class="form-label small fw-bold" for="gradeA">الصف الأول في التقسيم</label><select class="form-select" id="gradeA"><option value="">اختر الصف</option>{% for number, name in grades %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-4"><label class="form-label small fw-bold" for="gradeB">الصف الثاني في التقسيم</label><select class="form-select" id="gradeB"><option value="">اختر الصف</option>{% for number, name in grades %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></div>
-    <div class="col-12 col-md-4"><button type="button" class="btn btn-outline-primary w-100" id="fillPairs">إضافة شعب الصفين</button></div>
-  </div>
-  <div id="pairMessage" class="small text-danger mb-2" role="status"></div>
+  <h3><i class="bi bi-diagram-3 ms-1"></i>1. الأقسام</h3>
+  <p class="small text-muted mb-3">اختر لكل سطر القسم الأول والقسم الثاني من أي صف تريد، مثل السادس أ مع السابع ب. كل سطر ينتج قاعتين.</p>
   <div id="pairs"></div>
-  <button type="button" class="btn btn-sm btn-outline-secondary" id="addPair"><i class="bi bi-plus-lg"></i> إضافة شعبتين يدويًا</button>
+  <button type="button" class="btn btn-primary" id="addPair"><i class="bi bi-plus-lg"></i> إضافة سطر</button>
+  <div class="mt-3 small" id="remaining" role="status"></div>
+  <details class="mt-3"><summary class="small fw-bold">تعبئة سريعة لصفين كاملين (أ مع أ، ب مع ب)</summary>
+  <div class="row g-2 align-items-end mt-1">
+    <div class="col-6 col-md-4"><label class="form-label small" for="gradeA">الصف الأول</label><select class="form-select" id="gradeA"><option value="">اختر الصف</option>{% for number, name in grades %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-4"><label class="form-label small" for="gradeB">الصف الثاني</label><select class="form-select" id="gradeB"><option value="">اختر الصف</option>{% for number, name in grades %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><button type="button" class="btn btn-outline-primary w-100" id="fillPairs">تعبئة</button></div>
+  </div>
+  <div id="pairMessage" class="small text-danger mt-2" role="status"></div></details>
 </div></div>
 <div class="card mb-3"><div class="card-body">
   <h3><i class="bi bi-calendar-check ms-1"></i>2. الامتحانات وتواريخها</h3>
   <div id="exams"></div>
   <button type="button" class="btn btn-sm btn-outline-secondary" id="addExam"><i class="bi bi-plus-lg"></i> إضافة امتحان</button>
-  <div class="form-text">تُرتَّب الامتحانات في الورقة حسب التاريخ، والحد الأقصى {{ max_exams }}.</div>
+  <div class="form-text">تُرتَّب الامتحانات في الورقة حسب التاريخ، والحد الأقصى {{ max_exams }}. تظهر الامتحانات نفسها في كل القاعات؛ فإذا اختلفت مواد الصفين في اليوم نفسه، اترك اسم المادة فارغًا واكتب التاريخ فقط.</div>
 </div></div>
 <div class="card mb-3"><div class="card-body">
   <h3><i class="bi bi-card-heading ms-1"></i>3. عنوان الورقة</h3>
@@ -52,11 +57,25 @@
   const pairs=document.getElementById('pairs'), exams=document.getElementById('exams'), msg=document.getElementById('pairMessage');
   const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const el=(tag,props)=>Object.assign(document.createElement(tag),props||{});
-  function removeButton(row,label){const b=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',innerHTML:'<i class="bi bi-x-lg"></i>'});b.setAttribute('aria-label',label);b.onclick=()=>row.remove();return b}
-  function classSelect(name,value){const s=el('select',{name,className:'form-select',required:true});s.setAttribute('aria-label',name==='first'?'الشعبة الأولى':'الشعبة الثانية');s.append(new Option('اختر الشعبة',''));classes.forEach(c=>s.append(new Option(c.label+' ('+c.count+')',c.id)));s.value=value||'';if(s.selectedIndex<0)s.value='';return s}
+  function removeButton(row,label,after){const b=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',innerHTML:'<i class="bi bi-x-lg"></i>'});b.setAttribute('aria-label',label);b.onclick=()=>{row.remove();if(after)after()};return b}
+  const groups=[...new Set(classes.map(c=>c.group))];
+  const selects=()=>[...pairs.querySelectorAll('select')];
+  function classSelect(name,title,value){
+    const label=el('label',{textContent:title}),s=el('select',{name,className:'form-select',required:true});
+    s.append(new Option('اختر القسم',''));
+    groups.forEach(g=>{const o=el('optgroup',{label:g});classes.filter(c=>c.group===g).forEach(c=>{const x=new Option(c.label+' ('+c.count+')',c.id);x.dataset.empty=c.count?'':'1';o.append(x)});s.append(o)});
+    s.value=value||'';if(s.selectedIndex<0)s.value='';s.onchange=refresh;label.append(s);return label;
+  }
+  // القسم المختار في سطر لا يمكن اختياره في سطر آخر، والأقسام الباقية تظهر أسفل القائمة
+  function refresh(){
+    const all=selects(),used=new Set(all.map(s=>s.value).filter(Boolean));
+    all.forEach(s=>[...s.options].forEach(o=>{if(o.value)o.disabled=!!o.dataset.empty||(used.has(o.value)&&o.value!==s.value)}));
+    const left=classes.filter(c=>c.count&&!used.has(String(c.id)));
+    document.getElementById('remaining').textContent=used.size&&left.length?'أقسام لم تُختر: '+left.map(c=>c.label).join('، '):'';
+  }
   function addPair(a,b){
-    const row=el('div',{className:'halls-row'}),x=classSelect('first',a),y=classSelect('second',b);
-    row.append(x,el('span',{textContent:'↔'}),y,removeButton(row,'حذف الشعبتين'));pairs.append(row);
+    const row=el('div',{className:'halls-row'});
+    row.append(classSelect('first','القسم الأول',a),el('span',{textContent:'مع'}),classSelect('second','القسم الثاني',b),removeButton(row,'حذف السطر',refresh));pairs.append(row);refresh();
   }
   function addExam(subject,date){
     if(exams.children.length>=maxExams)return;
@@ -71,11 +90,11 @@
     const a=document.getElementById('gradeA').value,b=document.getElementById('gradeB').value;msg.textContent='';
     if(!a||!b||a===b){msg.textContent='اختر صفين مختلفين.';return}
     const used=new Set([...pairs.querySelectorAll('select')].map(s=>s.value).filter(Boolean)),left=[];let added=0;
-    [...pairs.children].forEach(r=>{if([...r.querySelectorAll('select')].every(s=>!s.value))r.remove()});
+    [...pairs.children].forEach(r=>{if([...r.querySelectorAll('select')].every(s=>!s.value))r.remove()});refresh();
     const A=classes.filter(c=>String(c.grade)===a&&c.count),B=classes.filter(c=>String(c.grade)===b&&c.count);
     A.forEach(c=>{const m=B.find(d=>d.section===c.section);if(!m){left.push(c.label);return}if(used.has(String(c.id))||used.has(String(m.id)))return;addPair(c.id,m.id);added++});
     B.forEach(d=>{if(!A.some(c=>c.section===d.section))left.push(d.label)});
-    if(left.length)msg.textContent='شعب بلا مقابل، لم تُضف: '+left.join('، ');else if(!added)msg.textContent='هذه الشعب مضافة من قبل.';
+    if(left.length)msg.textContent='أقسام بلا مقابل: '+left.join('، ')+'. أضف سطرًا واختر لها أي قسم آخر.';else if(!added)msg.textContent='هذه الأقسام مضافة من قبل.';
   };
   let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
   const q=new URLSearchParams(location.search);
