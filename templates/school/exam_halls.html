@@ -1,0 +1,92 @@
+{% extends 'school/base.html' %}
+{% block title %}تقسيم قاعات الامتحانات{% endblock %}
+{% block page_heading %}تقسيم قاعات الامتحانات{% endblock %}
+{% block content %}
+<style>
+.halls-page .card{border:0;border-radius:18px;box-shadow:0 8px 25px rgba(27,51,75,.07)}
+.halls-page h3{font-size:1rem;font-weight:800;color:#174b78;margin:0 0 12px}
+.halls-row{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.exam-row{display:grid;grid-template-columns:1fr 1fr 5.5rem auto;gap:8px;align-items:center;margin-bottom:8px}
+.exam-day{font-weight:700;color:#174b78;font-size:.9rem}
+@media(max-width:575.98px){.exam-row{grid-template-columns:1fr 4.5rem;margin-bottom:16px}.exam-row [type=date]{grid-row:2;grid-column:1}.exam-day{grid-row:2;grid-column:2}.halls-row .form-select{padding-inline:.5rem 1.6rem;font-size:.85rem}}
+.halls-page h3 .bi{margin-inline-end:6px}
+</style>
+<div class="halls-page">
+<div class="alert alert-info small">تتبادل كل شعبتين العدد نفسه من الطلاب، فيجلس على كل طاولة طالب من كل صف قدر الإمكان. هذه الصفحة للطباعة فقط ولا تغيّر صف أي طالب في المنصة.</div>
+<form method="get" action="{% url 'exam_halls' %}" id="hallsForm">
+<input type="hidden" name="print" value="1">
+<div class="card mb-3"><div class="card-body">
+  <h3><i class="bi bi-diagram-3 ms-1"></i>1. الصفوف</h3>
+  <div class="row g-2 align-items-end mb-3">
+    <div class="col-6 col-md-4"><label class="form-label small fw-bold" for="gradeA">الصف الأول في التقسيم</label><select class="form-select" id="gradeA"><option value="">اختر الصف</option>{% for number, name in grades %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-4"><label class="form-label small fw-bold" for="gradeB">الصف الثاني في التقسيم</label><select class="form-select" id="gradeB"><option value="">اختر الصف</option>{% for number, name in grades %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><button type="button" class="btn btn-outline-primary w-100" id="fillPairs">إضافة شعب الصفين</button></div>
+  </div>
+  <div id="pairMessage" class="small text-danger mb-2" role="status"></div>
+  <div id="pairs"></div>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="addPair"><i class="bi bi-plus-lg"></i> إضافة شعبتين يدويًا</button>
+</div></div>
+<div class="card mb-3"><div class="card-body">
+  <h3><i class="bi bi-calendar-check ms-1"></i>2. الامتحانات وتواريخها</h3>
+  <div id="exams"></div>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="addExam"><i class="bi bi-plus-lg"></i> إضافة امتحان</button>
+  <div class="form-text">تُرتَّب الامتحانات في الورقة حسب التاريخ، والحد الأقصى {{ max_exams }}.</div>
+</div></div>
+<div class="card mb-3"><div class="card-body">
+  <h3><i class="bi bi-card-heading ms-1"></i>3. عنوان الورقة</h3>
+  <div class="row g-2">
+    <div class="col-md-6"><label class="form-label small fw-bold" for="titleInput">العنوان</label><input class="form-control" id="titleInput" name="title" maxlength="60" value="{{ title }}"></div>
+    <div class="col-md-6"><label class="form-label small fw-bold" for="termInput">الفصل والعام الدراسي</label><input class="form-control" id="termInput" name="term" maxlength="60" value="{{ term }}"></div>
+  </div>
+</div></div>
+<div class="d-flex flex-wrap gap-2"><button class="btn btn-primary px-4" type="submit"><i class="bi bi-file-earmark-pdf ms-1"></i>إنشاء كشوف القاعات</button><a class="btn btn-light" href="{% url 'student_list' %}">العودة للطلاب</a></div>
+</form>
+</div>
+{{ class_options|json_script:"hallClasses" }}
+{{ default_subjects|json_script:"hallSubjects" }}
+<script>
+(function(){
+  const classes=JSON.parse(document.getElementById('hallClasses').textContent);
+  const subjects=JSON.parse(document.getElementById('hallSubjects').textContent);
+  const maxExams={{ max_exams }}, key='schoolhh-exam-halls';
+  const pairs=document.getElementById('pairs'), exams=document.getElementById('exams'), msg=document.getElementById('pairMessage');
+  const days=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const el=(tag,props)=>Object.assign(document.createElement(tag),props||{});
+  function removeButton(row,label){const b=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',innerHTML:'<i class="bi bi-x-lg"></i>'});b.setAttribute('aria-label',label);b.onclick=()=>row.remove();return b}
+  function classSelect(name,value){const s=el('select',{name,className:'form-select',required:true});s.setAttribute('aria-label',name==='first'?'الشعبة الأولى':'الشعبة الثانية');s.append(new Option('اختر الشعبة',''));classes.forEach(c=>s.append(new Option(c.label+' ('+c.count+')',c.id)));s.value=value||'';if(s.selectedIndex<0)s.value='';return s}
+  function addPair(a,b){
+    const row=el('div',{className:'halls-row'}),x=classSelect('first',a),y=classSelect('second',b);
+    row.append(x,el('span',{textContent:'↔'}),y,removeButton(row,'حذف الشعبتين'));pairs.append(row);
+  }
+  function addExam(subject,date){
+    if(exams.children.length>=maxExams)return;
+    const row=el('div',{className:'exam-row'}),s=el('input',{name:'subject',className:'form-control',maxLength:30,value:subject||'',placeholder:'المادة'}),d=el('input',{type:'date',name:'date',className:'form-control',value:date||''}),day=el('span',{className:'exam-day'});
+    s.setAttribute('aria-label','المادة');d.setAttribute('aria-label','تاريخ الامتحان');
+    const show=()=>{const p=d.value.split('-').map(Number);day.textContent=d.value?days[new Date(p[0],p[1]-1,p[2]).getDay()]:''};
+    d.onchange=show;show();row.append(s,d,day,removeButton(row,'حذف الامتحان'));exams.append(row);
+  }
+  document.getElementById('addPair').onclick=()=>addPair();
+  document.getElementById('addExam').onclick=()=>addExam();
+  document.getElementById('fillPairs').onclick=()=>{
+    const a=document.getElementById('gradeA').value,b=document.getElementById('gradeB').value;msg.textContent='';
+    if(!a||!b||a===b){msg.textContent='اختر صفين مختلفين.';return}
+    const used=new Set([...pairs.querySelectorAll('select')].map(s=>s.value).filter(Boolean)),left=[];let added=0;
+    [...pairs.children].forEach(r=>{if([...r.querySelectorAll('select')].every(s=>!s.value))r.remove()});
+    const A=classes.filter(c=>String(c.grade)===a&&c.count),B=classes.filter(c=>String(c.grade)===b&&c.count);
+    A.forEach(c=>{const m=B.find(d=>d.section===c.section);if(!m){left.push(c.label);return}if(used.has(String(c.id))||used.has(String(m.id)))return;addPair(c.id,m.id);added++});
+    B.forEach(d=>{if(!A.some(c=>c.section===d.section))left.push(d.label)});
+    if(left.length)msg.textContent='شعب بلا مقابل، لم تُضف: '+left.join('، ');else if(!added)msg.textContent='هذه الشعب مضافة من قبل.';
+  };
+  let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+  const q=new URLSearchParams(location.search);
+  const zip=(a,b)=>a.map((v,i)=>[v,b[i]]);
+  const p0=q.has('first')?zip(q.getAll('first'),q.getAll('second')):(saved.pairs||[]);
+  const e0=q.has('subject')?zip(q.getAll('subject'),q.getAll('date')):(saved.exams||subjects.map(s=>[s,'']));
+  p0.length?p0.forEach(p=>addPair(...p)):addPair();e0.forEach(e=>addExam(...e));
+  document.getElementById('hallsForm').addEventListener('submit',()=>{
+    const values=n=>[...document.getElementsByName(n)].map(i=>i.value);
+    try{localStorage.setItem(key,JSON.stringify({pairs:zip(values('first'),values('second')),exams:zip(values('subject'),values('date'))}))}catch(e){}
+  });
+})();
+</script>
+{% endblock %}

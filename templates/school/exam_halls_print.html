@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كشوف قاعات {{ title }}</title>
+<style>
+@font-face{font-family:HallCairo;font-weight:500;src:url("/static/fonts/cairo/cairo-arabic-500-normal.woff2");unicode-range:U+0600-06FF,U+FB50-FEFC}
+@font-face{font-family:HallCairo;font-weight:700;src:url("/static/fonts/cairo/cairo-arabic-700-normal.woff2");unicode-range:U+0600-06FF,U+FB50-FEFC}
+@font-face{font-family:HallCairo;font-weight:800;src:url("/static/fonts/cairo/cairo-arabic-800-normal.woff2");unicode-range:U+0600-06FF,U+FB50-FEFC}
+@font-face{font-family:HallCairo;font-weight:500;src:url("/static/fonts/cairo/cairo-latin-500-normal.woff2");unicode-range:U+0000-00FF,U+2013-2014}
+@font-face{font-family:HallCairo;font-weight:700;src:url("/static/fonts/cairo/cairo-latin-700-normal.woff2");unicode-range:U+0000-00FF,U+2013-2014}
+@font-face{font-family:HallCairo;font-weight:800;src:url("/static/fonts/cairo/cairo-latin-800-normal.woff2");unicode-range:U+0000-00FF,U+2013-2014}
+@page{size:A4 portrait;margin:0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:HallCairo,Cairo,Tahoma,Arial,sans-serif;font-weight:500;color:#1f2a44;background:#e9edf2}
+.toolbar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:10px;background:#1f3864;color:#fff;font-size:15px}
+.toolbar button,.toolbar a{font:inherit;font-weight:700;border:0;border-radius:8px;padding:7px 16px;background:#fff;color:#1f3864;text-decoration:none;cursor:pointer}
+.page{width:210mm;height:296.8mm;margin:12px auto;padding:6mm 9mm 5mm;background:#fff;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 3px 16px rgba(0,0,0,.12)}
+.head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-size:10pt;line-height:1.45;font-weight:700}
+.head img{height:16mm;max-width:22mm;object-fit:contain;display:block;border-radius:50%;clip-path:circle(47%)}.end{text-align:left}
+.title{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#1f3864;color:#fff;border-radius:2mm;padding:1mm 5mm;margin:1.5mm 0;font-size:10.5pt;line-height:1.5;font-weight:700}
+.title h1{font-size:19pt;font-weight:800;line-height:1.35}
+table{width:100%;border-collapse:collapse;table-layout:fixed;border:.5mm solid #1f3864}
+td,th{border:.2mm solid #8d99b3;text-align:center;white-space:nowrap}
+th{background:#e4eaf4;color:#1f3864;font-size:10pt;font-weight:700;line-height:1.3;padding:.6mm 0}
+.num{width:11mm}.name{width:60mm}.cls{width:18.5mm}
+th.exam{font-size:8.5pt;white-space:normal;overflow-wrap:anywhere}th.exam i{font-style:normal;font-weight:500;display:block}th.exam b{font-weight:800;font-size:10pt;display:block;direction:ltr}
+.student td{height:var(--h);line-height:calc(var(--h) - .4mm);font-size:var(--f)}
+.student .name{text-align:right;padding-right:2mm;font-weight:700}.student .name.long{font-size:calc(var(--f)*.88)}.student .cls{font-weight:700;font-size:calc(var(--f)*.95)}
+.section td{height:5.6mm;line-height:5mm;color:#fff;font-weight:800;font-size:11pt;text-align:right;padding-right:4mm}
+.section.first td{background:#3560c4}.section.second td{background:#7d3a9e}
+.student.first .cls{background:#dfe9fb;color:#23489c}.student.second .cls{background:#efe2f5;color:#6d2a8c}
+tfoot{display:table-row-group}tfoot td{height:5.8mm;font-size:10pt;font-weight:700}tfoot td:first-child{background:#f4f6fa}
+.foot{margin-top:auto;padding-top:1mm;display:flex;justify-content:space-between;font-size:9pt;line-height:1.4}
+.foot .sign{text-align:center;font-weight:700;font-size:9.5pt;min-width:35mm}
+@media print{body{background:#fff}.toolbar{display:none}.page{margin:0;box-shadow:none;break-after:page}.page:last-of-type{break-after:auto}}
+@media screen and (max-width:800px){.page{zoom:.45}}
+</style>
+</head>
+<body>
+<div class="toolbar"><span>{{ halls|length }} قاعات، {{ student_total }} طالبًا</span><button type="button" onclick="window.print()">طباعة / حفظ PDF</button><a href="{% url 'exam_halls' %}">تعديل الاختيارات</a></div>
+{% for hall in halls %}
+<section class="page" style="--h:{{ hall.row_height }}mm;--f:{{ hall.font_size }}pt">
+  <div class="head"><div>دولة فلسطين<br>وزارة التربية والتعليم العالي<br>مديرية التربية والتعليم / يطا</div><div>{% if info.school_logo %}<img src="{{ info.school_logo }}" alt="">{% endif %}</div><div class="end">{{ school_name }}<br>{{ title }}<br>{{ term }}</div></div>
+  <div class="title"><div>كشف الحضور والغياب<br>عدد الطلاب: {{ hall.total }}</div><h1>قاعة {{ hall.title }}</h1><div class="end">{% for section in hall.sections %}{{ section.label }}: {{ section.names|length }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div></div>
+  <table>
+    <thead><tr><th class="num">الرقم</th><th class="name">اسم الطالب</th><th class="cls">الصف</th>{% for exam in exams %}<th class="exam">{{ exam.subject }}<i>{{ exam.weekday }}</i><b>{{ exam.date }}</b></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for section in hall.sections %}
+      <tr class="section {{ section.css }}"><td colspan="{{ exams|length|add:3 }}">طلاب الصف {{ section.label }} (العدد: {{ section.names|length }})</td></tr>
+      {% for name in section.names %}<tr class="student {{ section.css }}"><td>{{ forloop.counter }}</td><td class="name{% if name|length > 31 %} long{% endif %}">{{ name }}</td><td class="cls">{{ section.label }}</td>{% for exam in exams %}<td></td>{% endfor %}</tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="3">عدد الغائبين</td>{% for exam in exams %}<td></td>{% endfor %}</tr><tr><td colspan="3">توقيع المراقب</td>{% for exam in exams %}<td></td>{% endfor %}</tr></tfoot>
+  </table>
+  <div class="foot"><div>يُكتب حرف <b>(غ)</b> أمام اسم الطالب الغائب تحت تاريخ الاختبار.<br>الطالبان صاحبا الرقم نفسه في القسمين يجلسان على طاولة واحدة.{% if hall.extra_count > 1 %} <br>ابتداءً من الرقم {{ hall.extra_from }} في {{ hall.extra_label }}، يجلس كل طالبين متتاليين معًا.{% endif %}</div><div class="sign">مدير المدرسة<br>{{ info.principal_name|default:'' }}</div></div>
+</section>
+{% endfor %}
+</body>
+</html>

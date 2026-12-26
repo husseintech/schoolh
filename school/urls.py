@@ -18,6 +18,7 @@ from . import pwa_views
 from . import attention
 from . import directorate_reports
 from . import parent_messages
+from . import exam_halls
 
 urlpatterns = [
     path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
@@ -90,6 +91,7 @@ urlpatterns = [
     # Students
     path('students/', views.student_list, name='student_list'),
     path('students/exit-cards/', views.student_exit_cards, name='student_exit_cards'),
+    path('students/exam-halls/', exam_halls.exam_halls, name='exam_halls'),
     path('students/reorder-manual/', views.reorder_students_manually, name='reorder_students_manually'),
     path('students/add/', views.add_student, name='add_student'),
     path('students/<int:student_id>/edit/', views.edit_student, name='edit_student'),
