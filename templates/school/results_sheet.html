@@ -125,7 +125,7 @@ body.printing .dt { border-bottom: 0; }
     return n;
   }
   function edit(cell, value, bind) {   // خانة قابلة للتعديل مربوطة بمكانها في البيانات
-    var span = el('span', {contenteditable: 'true', 'class': 'ed'}, value || '');
+    var span = el('span', {contenteditable: 'true', 'class': 'ed'}, plain(value));
     span.addEventListener('input', function () { bind(span.textContent.trim(), span); markDirty(); });
     span.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); span.blur(); } });
     cell.appendChild(span);
@@ -133,6 +133,7 @@ body.printing .dt { border-bottom: 0; }
   }
   function markDirty() { dirty = true; status.textContent = 'تعديلات غير محفوظة'; status.className = 'status dirty'; }
   function approx(v) { return /^\s*≈/.test(String(v || '')); }   // رقم تقريبي من الإيسكول حتى تصل العلامة الدقيقة
+  function plain(v) { return String(v || '').replace(/^\s*≈\s*/, ''); }   // تُعرض بلا إشارة، والتنبيه في ذيل الجدول
   function num(v) { v = String(v || '').replace(/^\s*≈\s*/, '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); return /^\d+(\.\d+)?$/.test(v) ? parseFloat(v) : null; }
   function annual(a, b) { var mark = approx(a) || approx(b) ? '≈' : ''; a = num(a); b = num(b); return a === null || b === null ? '' : mark + Math.floor((a + b) / 2 + 0.5); }
   function isPartial(row, s, i, triple) { return !!(row.partial && row.partial[s] && row.partial[s][String(i)] === String(triple[i]).trim()); }
@@ -223,7 +224,7 @@ body.printing .dt { border-bottom: 0; }
           var triple = row.marks[s] = row.marks[s] || ['', '', ''];
           spans[i] = edit(td, triple[i], function (v, me) {
             triple[i] = v; lowMark(me);
-            if (i < 2) { var a = isPartial(row, s, 1 - i, triple) ? '' : annual(triple[0], triple[1]); if (a) { triple[2] = a; spans[2].textContent = a; lowMark(spans[2]); } }
+            if (i < 2) { var a = isPartial(row, s, 1 - i, triple) ? '' : annual(triple[0], triple[1]); if (a) { triple[2] = a; spans[2].textContent = plain(a); lowMark(spans[2]); } }
           });
           if (i === 2) lowMark(spans[i]);
           // العلامة الجزئية تُعامل كعلامة عادية في الشكل، لكن بلا دائرة الرسوب (المجموع قبل اكتمال الفصل)
@@ -284,7 +285,7 @@ body.printing .dt { border-bottom: 0; }
     var note = el('tr'), td = el('td', {colspan: 7, 'class': 'note'});
     td.textContent = 'تنبيهات: 1- تكون علامة النجاح لكل مبحث (50%) من نهايته العظمى' + (upper ? '  2- توضع دائرة بالحبر الأحمر حول معدل علامتي الفصلين الدراسين لكل مبحث مقصر فيه الطالب' : '');
     if (DATA.rows.some(function (r) { return S.some(function (s) { return ((r.marks || {})[s] || []).some(approx); }); }))
-      td.textContent += '  •  ≈ علامة تقريبية (بفارق علامتين كحد أقصى) إلى حين اعتماد علامة المعلم من الإيسكول';
+      td.textContent += '  •  العلامات محسوبة من تقديرات الإيسكول بفارق علامتين كحد أقصى، إلى حين اعتماد علامة المعلم';
     note.appendChild(td); t.appendChild(note);
     page.appendChild(t);
   }

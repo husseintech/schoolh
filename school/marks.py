@@ -72,6 +72,19 @@ def estimate_mark(grade_text, quarter):
     return Decimal(min(possible, key=lambda m: abs(m - 4 * value))).quantize(Decimal('0.01'))
 
 
+def source_text(mark, grade_text=''):
+    """قيمة الإيسكول كاملة: «جيد ≈76» للتقدير ورقمه التقريبي، وإلا كما في mark_text."""
+    text = mark_text(mark, grade_text)
+    return f'{text} {APPROX}{mark_text(mark)}' if grade_text and mark is not None else text
+
+
+def split_source(text):
+    """(التقدير، الرقم التقريبي) من «جيد ≈76»، أو None لأي قيمة أخرى."""
+    grade, sign, number = str(text or '').partition(APPROX)
+    mark = parse_mark(number) if sign else None
+    return (grade.strip(), mark) if grade.strip() and mark is not None else None
+
+
 def recalc_average(student_id, year, semester, subject):
     """معدل الفصل في الإيسكول = مجموع علامات امتحانات المبحث. يُعاد حسابه للمبحث المعدّل على المنصة."""
     rows = StudentMark.objects.filter(student_id=student_id, school_year=year, semester=semester, subject=subject)
@@ -272,7 +285,7 @@ def compare_marks(data):
                     stat['kept'] += 1
                     rows.append({'student': student, 'key': edit_key, 'mark': mark, 'grade_text': grade_text,
                                  'kind': 'kept', 'edit': edits[edit_key], 'old': edits[edit_key].value,
-                                 'shown': mark_text(mark, grade_text)})
+                                 'shown': source_text(mark, grade_text)})
                     continue
                 if key not in existing:
                     same = _same_exam(key, existing, existing_by_exam, alone)

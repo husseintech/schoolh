@@ -21,7 +21,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .marks import (AVG_TYPE, SEMESTERS, current_year, expected_types, mark_text, parse_mark,
-                    recalc_average, teacher_classes, type_key)
+                    recalc_average, source_text, split_source, teacher_classes, type_key)
 from .marks_teachers import default_semester
 from .models import Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark
 from .results_sheet import reflect_marks, sheet_snapshot
@@ -65,9 +65,16 @@ def exam_columns(school_class, semester, data, subject):
     return columns
 
 
+def register_text(record):
+    """ما يظهر في السجل: الرقم دائماً إن وُجد (ولو تقريبياً للصفوف 1-4)، وإلا التقدير."""
+    return mark_text(record.mark) if record.mark is not None else record.grade_text
+
+
 def _field(data, student, subject, exam_type, exam_name, value):
     edit = data['edits'].get((student.pk, subject, exam_type, exam_name))
-    return {'student': student.pk, 'subject': subject, 'type': exam_type, 'name': exam_name, 'value': value, 'edit': edit}
+    source = split_source(edit.eschool_value) if edit else None
+    return {'student': student.pk, 'subject': subject, 'type': exam_type, 'name': exam_name, 'value': value, 'edit': edit,
+            'back': mark_text(source[1]) if source else edit.eschool_value if edit else ''}
 
 
 def subject_grid(school_class, semester, data, subject):
@@ -78,7 +85,7 @@ def subject_grid(school_class, semester, data, subject):
         cells = []
         for column in columns:
             found = [r for r in records if type_key(r.exam_type) == type_key(column)]
-            fields = [_field(data, student, subject, r.exam_type, r.exam_name, mark_text(r.mark, r.grade_text)) for r in found]
+            fields = [_field(data, student, subject, r.exam_type, r.exam_name, register_text(r)) for r in found]
             if not fields:
                 # خانة أُفرغت على المنصة تبقى بمفتاحها نفسه، وغيرها خانة جديدة
                 cleared = next((k for k in data['edits'] if k[:2] == (student.pk, subject)
@@ -144,6 +151,7 @@ def marks_register(request):
             context['grid'] = subject_grid(school_class, semester, data, subject)
         else:
             context['overview'] = single_grid(school_class, semester, data) if single else overview_grid(data)
+        context['has_estimates'] = any(r.grade_text and r.mark is not None for rows in data['marks'].values() for r in rows)
         context['editable'] = role == 'admin' and bool(data['subjects']) and (bool(subject) or single)
     return render(request, 'school/marks_register.html', context)
 
@@ -203,14 +211,17 @@ def marks_register_save(request, class_id):
             if not known or exam_type == AVG_TYPE:
                 errors.append({'index': index, 'error': 'امتحان غير معروف في هذا المبحث'})
                 continue
-            current = mark_text(record.mark, record.grade_text) if record else ''
+            current = register_text(record) if record else ''
             same_type = [r for r in records if r is not record and r.exam_type != AVG_TYPE
                          and type_key(r.exam_type) == type_key(exam_type)]
             if current != old or (not record and same_type):
                 errors.append({'index': index, 'error': f'تغيّرت علامة {student.full_name} منذ فتح الصفحة، حدّثها ثم عدّل'})
                 continue
             # الرجوع إلى قيمة الإيسكول نفسها مقبول دائماً، حتى لو كانت تقديراً لا نعرفه
-            if edit and edit.eschool_value and str(new).strip() == edit.eschool_value:
+            source = split_source(edit.eschool_value) if edit else None
+            if source and str(new).strip() == mark_text(source[1]):
+                (grade, mark), error = source, ''            # رجوع إلى تقدير الإيسكول ومعه رقمه التقريبي
+            elif edit and edit.eschool_value and str(new).strip() == edit.eschool_value:
                 mark = parse_mark(new)
                 grade, error = ('' if mark is not None else edit.eschool_value), ''
             else:
@@ -219,7 +230,7 @@ def marks_register_save(request, class_id):
             if error:
                 errors.append({'index': index, 'error': f'{student.full_name}: {error}'})
                 continue
-            value = mark_text(mark, grade)
+            value = mark_text(mark) if mark is not None else grade
             if value == current:
                 continue
             key = {'student': student, 'school_year': year, 'semester': semester, 'subject': subject,
@@ -232,8 +243,8 @@ def marks_register_save(request, class_id):
             else:
                 created = StudentMark.objects.create(**key, mark=mark, grade_text=grade)
                 StudentMark.objects.filter(pk=created.pk).update(synced_at=last_sync or created.synced_at)
-            origin = edit.eschool_value if edit else current
-            if value == origin:
+            origin = edit.eschool_value if edit else source_text(record.mark, record.grade_text) if record else ''
+            if source_text(mark, grade) == origin:
                 MarkEdit.objects.filter(**key).delete()
             else:
                 MarkEdit.objects.update_or_create(**key, defaults={

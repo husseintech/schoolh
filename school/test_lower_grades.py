@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from . import marks, results_sheet as rs, student_certificates as sc
-from .models import Class, Profile, ResultsSheet, Student, StudentMark
+from .models import Class, MarkEdit, Profile, ResultsSheet, Student, StudentMark
 
 YEAR = '2026-2027'
 
@@ -104,6 +104,30 @@ class LowerGradesFlowTests(TestCase):
         self.assertEqual(rs.suggested_result({'أ': ['≈60', '≈60', '≈60']}), 'ناجح ويرفع')
         self.assertEqual(rs.suggested_result({'أ': ['50', '50', '50']}), 'ناجح ويرفع')
         self.assertEqual(rs.annual('≈76', '80'), '≈78')
+
+    def save(self, old, new):
+        body = {'semester': 1, 'changes': [{'student': self.kid.pk, 'subject': 'الرياضيات', 'type': 'نهائي فصل أول',
+                                            'name': '', 'old': old, 'new': new}]}
+        return self.client.post(reverse('marks_register_save', args=[self.cls.pk]), json.dumps(body),
+                                content_type='application/json').json()
+
+    def test_register_shows_numbers_and_edit_can_be_reverted(self):
+        self.merge('جيد', '19')
+        url, query = reverse('marks_register'), {'class': self.cls.pk, 'semester': 1}
+        self.assertContains(self.client.get(url, query), 'value="76"')
+        self.assertTrue(self.save('76', '77')['ok'])
+        saved = StudentMark.objects.exclude(exam_type=marks.AVG_TYPE).get()
+        self.assertEqual((saved.mark, saved.grade_text), (Decimal('77.00'), ''))
+        self.assertEqual(self.cells()[0], '77')
+        self.assertContains(self.client.get(url, query), 'data-back="76"')
+        self.merge('جيد', '19')                       # المزامنة لا تكتب فوق تعديل المدير
+        self.assertEqual(self.cells()[0], '77')
+        self.assertEqual(MarkEdit.objects.get().eschool_value, 'جيد ≈76')
+        self.assertTrue(self.save('77', '76')['ok'])
+        saved = StudentMark.objects.exclude(exam_type=marks.AVG_TYPE).get()
+        self.assertEqual((saved.mark, saved.grade_text), (Decimal('76.00'), 'جيد'))
+        self.assertFalse(MarkEdit.objects.exists())
+        self.assertEqual(self.cells()[0], '≈76')
 
     def test_other_marks_pages_open(self):
         self.merge('جيد', '19')
