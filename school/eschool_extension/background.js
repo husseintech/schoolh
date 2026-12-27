@@ -107,8 +107,23 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       // بدل كشف كل طالب. الصفر في الدفتر يعني «غير مُدخل» أو صفراً حقيقياً، فلا نأخذه.
       const fast = !opts.full;
       const semesters = opts.semester === 'both' ? ['1', '2'] : [opts.semester === '2' ? '2' : '1'];
-      // الصفوف 1-4: الإيسكول يعطّل دفترها (500) ويحوّل علاماتها إلى تقديرات في كشف الطالب.
-      // جدول العلامات المدرسية هو التقرير الوحيد في حساب المدرسة الذي يعرض أرقامها، فلا نقرأها من غيره.
+      // الصفوف 1-4: العلامة الدقيقة في الجدول المدرسي الرسمي فقط، والدفتر يعرض تقديرها
+      const parseCsv = (text) => {
+        const lines = [[]];
+        let cell = '', quoted = false;
+        const end = () => { lines[lines.length - 1].push(cell.replace(/\s+/g, ' ').trim()); cell = ''; };
+        const body = text.replace(/^\ufeff/, '');
+        for (let i = 0; i < body.length; i++) {
+          const c = body[i];
+          if (quoted) {
+            if (c !== '"') cell += c; else if (body[i + 1] === '"') { cell += c; i++; } else quoted = false;
+          } else if (c === '"') quoted = true;
+          else if (c === ',') end();
+          else if (c === '\n') { end(); lines.push([]); } else cell += c;
+        }
+        end();
+        return lines.filter((l) => l.some(Boolean));
+      };
       const lower = /^(الأول|الاول|الثاني|الثالث|الرابع)(\s|$)/.test(grade.name);
       const fromBooks = {};          // اسم الطالب ← علاماته من الدفاتر
       let needReports = !fast;
@@ -123,7 +138,7 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
         try { list = JSON.parse(listed); } catch (e) { list = []; }
         if (lower) {
           for (const subject of Array.isArray(list) ? list : []) {
-            subjects.push({semester: Number(semester), subject: clean({textContent: subject.subject_name_ar}), exam_types: [], averages: []});
+            subjects.push({id: subject.subject_id, semester: Number(semester), subject: clean({textContent: subject.subject_name_ar}), exam_types: [], averages: []});
           }
           continue;
         }
@@ -190,23 +205,21 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
       try { pupils = JSON.parse(listText); } catch (e) { return {error: grade.name + ': تعذرت قراءة قائمة الطلاب'}; }
       if (lower) {
         const found = {};
+        const names = pupils.map((p) => clean({textContent: p.name_ar}));
         for (const semester of semesters) {
           const label = semester === '2' ? 'الفصل الثاني' : 'الفصل الأول';
           const exam = semester === '2' ? 'نهائي فصل ثاني' : 'نهائي فصل أول';
-          let sheet;
+          // 1) الجدول المدرسي الرسمي: علامة المعلم الدقيقة من 100. يُفتح في الإيسكول قرب نهاية الفصل
+          let sheet = null;
           try {
             sheet = await load({
               module: 'reports', page: 'annualSchoolMarksReport_PopUp', year: info.markYear,
               grade: grade.id, school: info.schoolId, semester,
             });
-          } catch (e) { issues.push({what: 'علامات ' + label, reason: e.message}); continue; }
-          const tables = [...sheet.querySelectorAll('table')]
-            .filter((t) => t.rows.length && clean(t.rows[0].cells[0]) === 'الرقم المتسلسل');
-          if (!tables.length) {
-            issues.push({what: 'علامات ' + label, reason: 'جدول العلامات المدرسية لم يُفتح بعد لهذا الصف في الإيسكول (ولم تُؤخذ التقديرات بدل الأرقام)'});
-            continue;
-          }
-          let read = 0;
+          } catch (e) { sheet = null; }
+          const tables = sheet ? [...sheet.querySelectorAll('table')]
+            .filter((t) => t.rows.length && clean(t.rows[0].cells[0]) === 'الرقم المتسلسل') : [];
+          const exact = new Set();       // «الطالب|المبحث» الذي وصلت علامته الدقيقة
           for (const table of tables) {
             // موضع كل مبحث من عرض خانات الرأس: ثلاثة أعمدة (الأول، الثاني، السنوي)
             const columns = [];
@@ -224,16 +237,75 @@ async function readStep(info, grade, namesOnly, day, mode, opts) {
                 (found[name] = found[name] || []).push({semester: Number(semester), subject, exam_type: exam, exam_name: '', mark});
                 const item = subjects.find((s) => s.semester === Number(semester) && s.subject === subject);
                 if (item) item.exam_types = [exam];
-                read++;
+                exact.add(name + '|' + subject);
               }
             }
           }
-          if (!read) issues.push({what: 'علامات ' + label, reason: 'جدول العلامات المدرسية مفتوح لكنه بلا علامات'});
+          // 2) ما لم تصل علامته الدقيقة: تقدير المعلم من دفتر المبحث، ومعه ربع العلامة المقرّب
+          //    من تصدير الجدول المدرسي، ومنهما تحسب المنصة رقماً تقريبياً
+          const pending = subjects.filter((s) => s.semester === Number(semester)
+            && !names.every((n) => exact.has(n + '|' + s.subject)));
+          let quarters = null;           // «الطالب|المبحث» ← الربع. تُطلب مرة واحدة وعند الحاجة فقط
+          const loadQuarters = async () => {
+            quarters = {};
+            try {
+              const text = await request('/index.php?' + new URLSearchParams({
+                module: 'reports', page: 'exportDataToExcel', report: 'annualSchoolMarksReport', school: info.schoolId,
+                year: info.markYear, grade: grade.id, optional_subject: '', semester,
+              }), {credentials: 'same-origin'}, 'exportDataToExcel');
+              const lines = parseCsv(text);
+              const head = lines[0] || [], under = lines[1] || [];
+              const column = {};
+              head.forEach((title, i) => {
+                // اسم المبحث فوق العمود الأوسط من ثلاثة: الأول، الثاني، المعدل
+                if (title && under[i - 1] === 'الفصل الأول' && under[i] === 'الفصل الثاني') {
+                  column[title] = semester === '2' ? i : i - 1;
+                }
+              });
+              for (const line of lines.slice(2)) {
+                for (const [subject, at] of Object.entries(column)) {
+                  if (/^\d+$/.test(line[at] || '')) quarters[line[0] + '|' + subject] = line[at];
+                }
+              }
+            } catch (e) { /* التقادير وحدها تكفي للشهادات */ }
+          };
+          for (const item of pending) {
+            let book;
+            try {
+              book = await load({
+                module: 'reports', page: 'bookMarkReport_PopUp', year: info.markYear, semester,
+                grade: grade.id, subject: item.id, school: info.schoolId, subSubject: '0',
+              });
+            } catch (e) { issues.push({what: item.subject + ' (' + label + ')', reason: e.message}); continue; }
+            const bookTable = [...book.querySelectorAll('table')].reverse()
+              .find((t) => [...t.rows].some((r) => clean(r.cells[0]) === 'الرقم'));
+            if (!bookTable) { issues.push({what: item.subject + ' (' + label + ')', reason: 'لم أجد جدول الدفتر'}); continue; }
+            const cells = [...[...bookTable.rows].find((r) => clean(r.cells[0]) === 'الرقم').cells].map(clean);
+            const columns = [];
+            cells.forEach((t, i) => { if (i >= 2 && t && t !== 'ملاحظات' && !t.startsWith('معدل')) columns.push([i, t]); });
+            if (!item.exam_types.length) item.exam_types = columns.map((c) => c[1]);
+            for (const row of bookTable.rows) {
+              if (!/^\d+$/.test(clean(row.cells[0]))) continue;
+              const name = clean(row.cells[1]);
+              if (exact.has(name + '|' + item.subject)) continue;
+              for (const [at, type] of columns) {
+                const value = clean(row.cells[at]);
+                if (!value || value === '-' || Number(value) === 0) continue;
+                const mark = {semester: Number(semester), subject: item.subject, exam_type: type, exam_name: '', mark: value};
+                if (columns.length === 1 && !/^\d/.test(value)) {
+                  if (!quarters) await loadQuarters();
+                  const quarter = quarters[name + '|' + item.subject];
+                  if (quarter) mark.quarter = quarter;
+                }
+                (found[name] = found[name] || []).push(mark);
+              }
+            }
+          }
         }
-        const names = pupils.map((p) => clean({textContent: p.name_ar}));
+        subjects.forEach((s) => { delete s.id; });
         const extra = Object.keys(found).filter((n) => !names.includes(n));
         return {students: [], errors: [], issues, roster: [], marks: {
-          subjects, source: 'annual', semesters: semesters.map(Number),
+          subjects, source: 'lower', semesters: semesters.map(Number),
           students: [...names, ...extra].map((name) => ({name, rows: found[name] || []})),
         }};
       }

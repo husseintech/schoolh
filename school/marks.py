@@ -47,6 +47,31 @@ def mark_text(mark, grade_text=''):
     return '' if mark is None else f'{Decimal(mark).normalize():f}'
 
 
+# ─── التقدير ومعه رقم تقريبي (الصفوف 1-4) ─────────────────────────────────────
+# حساب المدرسة يرى تقدير المعلم في دفتر العلامات، ويرى في تصدير الجدول المدرسي العلامة ÷ 4 مقرّبة.
+# يُحفظ التقدير في grade_text (وهو الرسمي في الشهادة) والرقم التقريبي في mark. وجود grade_text مع mark
+# يعني دائماً أن الرقم تقريبي، ويظهر في الجدول المدرسي بعلامة ≈ حتى تصل العلامة الدقيقة فتحل محله.
+APPROX = '≈'
+GRADE_BANDS = {'ممتاز': (90, 100), 'جيدجدا': (80, 89), 'جيد': (70, 79), 'متوسط': (60, 69), 'مقبول': (50, 59)}
+
+
+def estimate_mark(grade_text, quarter):
+    """أقرب علامة لما أدخله المعلم: ربع العلامة المقرّب × 4 داخل حدود التقدير. الفرق عن الحقيقية علامتان كحد أقصى.
+
+    يعيد None إن لم يوجد الربع أو لم يتفق مع التقدير، فلا نضع رقماً بلا أصل.
+    """
+    value = parse_mark(quarter)
+    key = grade_key(grade_text)
+    band = (0, 49) if key.startswith('غير') else GRADE_BANDS.get(key)
+    if value is None or value != int(value) or not band:
+        return None
+    value = int(value)
+    possible = [m for m in range(band[0], band[1] + 1) if (m + 2) // 4 == value]
+    if not possible or value == 0:
+        return None
+    return Decimal(min(possible, key=lambda m: abs(m - 4 * value))).quantize(Decimal('0.01'))
+
+
 def recalc_average(student_id, year, semester, subject):
     """معدل الفصل في الإيسكول = مجموع علامات امتحانات المبحث. يُعاد حسابه للمبحث المعدّل على المنصة."""
     rows = StudentMark.objects.filter(student_id=student_id, school_year=year, semester=semester, subject=subject)
@@ -139,17 +164,19 @@ def subject_summary(rows):
     average = next((r.mark for r in rows if r.exam_type == AVG_TYPE and r.mark is not None), None)
     text = next((r.grade_text for r in exams if r.grade_text), '')
     numbers = [r.mark for r in exams if r.mark is not None and not r.grade_text]
-    final = any(is_final(r.exam_type) and r.mark is not None for r in exams)
+    final = any(is_final(r.exam_type) and r.mark is not None and not r.grade_text for r in exams)
     if average is None and final:
         average = sum(numbers, Decimal(0))
+    estimate = None
     if text:
-        grade = text
+        grade, average = text, None         # الرقم المحفوظ مع التقدير تقريبي، وليس معدلاً
+        estimate = next((r.mark for r in exams if r.grade_text and r.mark is not None), None) if len(exams) == 1 else None
     elif average is not None and final:
         grade = grade_for(average)      # لا تقدير قبل الاختبار النهائي، فالمعدل قبله جزئي
     else:
         grade = ''
     complete = bool(grade)
-    return {'exams': exams, 'average': average if complete else None, 'grade': grade}
+    return {'exams': exams, 'average': average if complete else None, 'grade': grade, 'estimate': estimate}
 
 
 def current_year(default=''):
@@ -230,7 +257,8 @@ def compare_marks(data):
                 grade_text = ''
                 subject = squeeze(item.get('subject'))
                 if mark is None and raw_mark and len(raw_mark) <= 40 and subject:
-                    grade_text = raw_mark          # تقدير نصي (الصفوف 1-4)
+                    grade_text = raw_mark          # تقدير نصي (الصفوف 1-4)، ومعه رقم تقريبي إن وصل
+                    mark = estimate_mark(grade_text, item.get('quarter'))
                 elif mark is None or not subject:
                     problems.append(f'{student.full_name}: علامة «{raw_mark}» في {subject} غير مفهومة')
                     continue
@@ -257,6 +285,8 @@ def compare_marks(data):
                     # الإيسكول يحوّل أرقام الصفوف 1-4 إلى تقديرات في كشف الطالب: الرقم المحفوظ أدق، فيبقى
                     stat['same'] += 1
                     continue
+                if grade_text and mark is None and key in existing and existing[key][1] == grade_text:
+                    mark = existing[key][0]        # التقدير نفسه ولم يصل رقمه هذه المرة: يبقى التقريبي المحفوظ
                 if key not in existing:
                     kind = 'new'
                 elif existing[key] != (mark, grade_text):

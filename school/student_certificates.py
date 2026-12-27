@@ -27,7 +27,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .marks import current_year
 from .marks_reports import class_level
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence
-from .results_sheet import (ORDINAL, annual, can_edit, ensure_defaults, guardian_class_id, is_admin,
+from .results_sheet import (ORDINAL, annual, can_edit, cell_number, ensure_defaults, guardian_class_id, is_admin,
                             new_sheet_data, parse_semester_days, refresh_attendance, school_days, section_letter, semester_days, stage,
                             update_all_sheets, year_days, year_range)
 
@@ -43,7 +43,7 @@ TEXT_PERCENT = {0: 40, 1: 55, 2: 65, 3: 75, 4: 85, 5: 95}                 # لت
 def grade_of(value):
     """تقدير العلامة المئوية بسلّم الوزارة."""
     try:
-        value = Decimal(str(value).strip())
+        value = cell_number(value)
     except Exception:
         return ''
     if value >= 90:
@@ -82,7 +82,7 @@ def annual_text(first, second):
 
 def number(value):
     try:
-        return Decimal(str(value).strip())
+        return cell_number(value)
     except Exception:
         return None
 
@@ -253,7 +253,11 @@ def build_cert(row, data, semester, extra, settings, sem1_lost):
                 line = {'subject': subject, 'grade': year_grade}
             else:
                 mean = year or annual(first, second)
-                value, year_grade = number(mean), grade_of(mean) or annual_text(first, second)
+                # التقدير السنوي من تقديري الفصلين كما في الإيسكول، فلا يتغير حين تحل العلامة الدقيقة محل التقريبية
+                value = number(mean)
+                by_grades = annual_text(grade_of(first) or first, grade_of(second) or second)
+                typed = year and year != annual(first, second)       # معدل كتبه المدير بيده في الجدول
+                year_grade = (grade_of(mean) or by_grades) if typed else (by_grades or grade_of(mean))
                 line = {'subject': subject, 'first': grade_of(first) or first, 'second': grade_of(second) or second,
                         'grade': year_grade}
             rank = text_rank(year_grade)

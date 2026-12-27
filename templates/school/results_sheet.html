@@ -132,8 +132,9 @@ body.printing .dt { border-bottom: 0; }
     return span;
   }
   function markDirty() { dirty = true; status.textContent = 'تعديلات غير محفوظة'; status.className = 'status dirty'; }
-  function num(v) { v = String(v || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); return /^\d+(\.\d+)?$/.test(v) ? parseFloat(v) : null; }
-  function annual(a, b) { a = num(a); b = num(b); return a === null || b === null ? '' : String(Math.floor((a + b) / 2 + 0.5)); }
+  function approx(v) { return /^\s*≈/.test(String(v || '')); }   // رقم تقريبي من الإيسكول حتى تصل العلامة الدقيقة
+  function num(v) { v = String(v || '').replace(/^\s*≈\s*/, '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); return /^\d+(\.\d+)?$/.test(v) ? parseFloat(v) : null; }
+  function annual(a, b) { var mark = approx(a) || approx(b) ? '≈' : ''; a = num(a); b = num(b); return a === null || b === null ? '' : mark + Math.floor((a + b) / 2 + 0.5); }
   function isPartial(row, s, i, triple) { return !!(row.partial && row.partial[s] && row.partial[s][String(i)] === String(triple[i]).trim()); }
   function lowMark(span) { var v = num(span.textContent); span.classList.toggle('low', v !== null && v < 50); }
   function mirror(selector, value, except) {
@@ -282,6 +283,8 @@ body.printing .dt { border-bottom: 0; }
     });
     var note = el('tr'), td = el('td', {colspan: 7, 'class': 'note'});
     td.textContent = 'تنبيهات: 1- تكون علامة النجاح لكل مبحث (50%) من نهايته العظمى' + (upper ? '  2- توضع دائرة بالحبر الأحمر حول معدل علامتي الفصلين الدراسين لكل مبحث مقصر فيه الطالب' : '');
+    if (DATA.rows.some(function (r) { return S.some(function (s) { return ((r.marks || {})[s] || []).some(approx); }); }))
+      td.textContent += '  •  ≈ علامة تقريبية (بفارق علامتين كحد أقصى) إلى حين اعتماد علامة المعلم من الإيسكول';
     note.appendChild(td); t.appendChild(note);
     page.appendChild(t);
   }

@@ -18,7 +18,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .marks import current_year, subject_summary
+from .marks import APPROX, current_year, subject_summary
 from .marks_reports import class_level, family, plain
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence, StudentMark
 
@@ -95,13 +95,30 @@ def show(value):
     return str(value)
 
 
+def cell_number(value):
+    """رقم الخانة، ولو كان تقريبياً «≈76». يرفع استثناءً إن لم يكن رقماً."""
+    return Decimal(str(value).strip().removeprefix(APPROX).strip())
+
+
+def is_approx(value):
+    return str(value or '').strip().startswith(APPROX)
+
+
+def term_value(summary):
+    """علامة الفصل في الجدول: المعدل الدقيق، وإلا الرقم التقريبي بعلامة ≈، وإلا التقدير."""
+    if summary['average'] is None and summary['estimate'] is not None:
+        return APPROX + show(summary['estimate'])
+    return show(summary['average']) or summary['grade'] or ''
+
+
 def annual(first, second):
     """المعدل السنوي كما في الإيسكول: متوسط الفصلين مقرّباً إلى أقرب عدد صحيح (56.5 ← 57)."""
     try:
-        a, b = Decimal(str(first)), Decimal(str(second))
+        a, b = cell_number(first), cell_number(second)
     except Exception:
         return ''
-    return show(((a + b) / 2).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    mean = show(((a + b) / 2).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    return APPROX + mean if is_approx(first) or is_approx(second) else mean
 
 
 def suggested_result(marks):
@@ -109,9 +126,12 @@ def suggested_result(marks):
     values = []
     for triple in marks.values():
         try:
-            values.append(Decimal(str(triple[2])))
+            value = cell_number(triple[2])
         except Exception:
             return ''
+        if is_approx(triple[2]) and 48 <= value <= 52:
+            return ''                    # قريب من حد النجاح ورقمه تقريبي: القرار للمدرسة
+        values.append(value)
     return 'ناجح ويرفع' if values and all(v >= 50 for v in values) else ''
 
 
@@ -121,7 +141,7 @@ def failed_subjects(marks, subjects):
     for subject in subjects:
         triple = (marks or {}).get(subject) or ['', '', '']
         try:
-            value = Decimal(str(triple[2]).strip())
+            value = cell_number(triple[2])
         except Exception:
             continue
         if value < 50:
@@ -142,7 +162,7 @@ def marks_complete(marks, subjects, sheet_stage):
     for subject in subjects:
         triple = (marks or {}).get(subject) or ['', '', '']
         try:
-            Decimal(str(triple[2]).strip())
+            cell_number(triple[2])
         except Exception:
             if sheet_stage == 'upper' or not (str(triple[0]).strip() and str(triple[1]).strip()):
                 return False
@@ -201,7 +221,7 @@ def partial_sources(school_class, school_year, subjects):
             for semester in (1, 2):
                 rows = by_subject.get(source, {}).get(semester, []) if source else []
                 summary = subject_summary(rows)
-                full = show(summary['average']) or summary['grade'] or ''
+                full = term_value(summary)
                 if full:
                     pair.append((full, True))
                     continue
@@ -409,7 +429,7 @@ def student_row(student, subjects, marks_by_subject, absences, days=SCHOOL_DAYS)
         for semester in (1, 2):
             rows = marks_by_subject.get(source, {}).get(semester, []) if source else []
             summary = subject_summary(rows)
-            values.append(show(summary['average']) or summary['grade'] or '')
+            values.append(term_value(summary))
         values.append(annual(values[0], values[1]) if values[0] and values[1] else '')
         marks[subject] = values
     return {
