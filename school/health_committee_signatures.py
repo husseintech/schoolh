@@ -138,3 +138,30 @@ def signatures_from_post(post, form_key, existing=None):
             drawn = clean_signature_data_url(post.get(prefix + '_image'))
             result[image_key] = drawn or existing.get(image_key, '')
     return result
+
+
+# ---- ملاحظات الموظف الميداني في نموذج المديرية (المسح الصحي) ----
+# سجل واحد في الجدول نفسه: data = {اسم المرض: الملاحظة}، فلا حاجة لجدول جديد.
+OFFICER_NOTES_KEY = 'survey-officer-notes'
+
+
+def get_officer_notes():
+    from .models import HealthCommitteeOfficialForm
+    entry = HealthCommitteeOfficialForm.objects.filter(form_key=OFFICER_NOTES_KEY).order_by('id').first()
+    return dict(entry.data or {}) if entry else {}
+
+
+def save_officer_note(user, disease, note):
+    """يحفظ ملاحظة مرض واحد دون المساس بملاحظات بقية الأمراض."""
+    from django.db import transaction
+    from django.utils import timezone
+    from .models import HealthCommitteeOfficialForm
+    with transaction.atomic():
+        entry = HealthCommitteeOfficialForm.objects.select_for_update().filter(form_key=OFFICER_NOTES_KEY).order_by('id').first()
+        if entry is None:
+            entry = HealthCommitteeOfficialForm(
+                form_key=OFFICER_NOTES_KEY, form_title='ملاحظات الموظف الميداني - المسح الصحي',
+                source_page=0, entry_date=timezone.localdate(), data={}, created_by=user)
+        entry.data = {**(entry.data or {}), disease: note}
+        entry.save()
+    return entry

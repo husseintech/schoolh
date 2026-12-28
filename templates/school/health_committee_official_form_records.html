@@ -47,6 +47,11 @@
 {% elif form_item.key == 'health-survey' %}
 <section class="survey-integration survey-no-access"><h2>المسح الصحي والاجتماعي</h2><p>لعرض التقارير والأمراض والطلاب الذين يحتاجون إلى المتابعة، يلزم منح حسابك صلاحية عرض قسم المسح الصحي والاجتماعي.</p><a class="hcr-btn primary" href="{% url 'survey_stats' %}">فتح قسم المسح الصحي والاجتماعي</a></section>
 {% endif %}
+{% if can_edit and entries %}{% if form_item.key == 'first-aid-kit' or form_item.key == 'safety-equipment' %}
+<div class="hcr-tools no-print d-print-none" id="editSavedRecords"><strong style="align-self:center">تعديل السجلات المحفوظة:</strong>
+{% for entry in entries %}<a class="hcr-btn" href="{% url 'health_committee_official_form_edit' entry.id %}">✎ تعديل {% if form_item.key == 'first-aid-kit' and entry.display_data.الشهر %}سجل شهر {{ entry.display_data.الشهر }}{% else %}السجل{% endif %}{% if entry.entry_date %} ({{ entry.entry_date|date:"Y/m/d" }}){% endif %}</a>
+{% endfor %}</div>
+{% endif %}{% endif %}
 {% if official_layout %}
 <div class="ofp">{% include 'school/health_official/_styles.html' %}
 {% if official_layout == 'first-aid-kit' %}{% include 'school/health_official/first_aid.html' %}{% elif official_layout == 'guardian-notice' %}{% include 'school/health_official/guardian_notice.html' %}{% elif official_layout == 'health-occasions' %}{% include 'school/health_official/occasions.html' %}{% elif official_layout == 'partner-contacts' %}{% include 'school/health_official/contacts.html' %}{% elif official_layout == 'safety-equipment' %}{% include 'school/health_official/safety.html' %}{% elif official_layout == 'health-plan' %}{% include 'school/health_official/plan.html' %}{% endif %}

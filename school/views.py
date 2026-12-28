@@ -4979,6 +4979,11 @@ def survey_stats_print(request, mode):
                 for label, members in sorted(grouped.items(), key=lambda item: arabic_sort_key(item[0]))
                 if members
             ]
+        if mode == 'official':
+            from .health_committee_signatures import get_officer_notes
+            officer_notes = get_officer_notes()
+            for group in groups:
+                group['officer_note'] = officer_notes.get(group['title'], '')
         case_student_ids = {row['student_id'] for group in groups for row in group['students']}
         return render(request, 'school/survey_stats_print.html', {
             'mode': mode, 'groups': groups, 'chosen_disease': chosen_disease,
@@ -5046,6 +5051,29 @@ def survey_followup_save(request):
         'by': request.user.get_full_name() or request.user.username,
         'at': timezone.localtime(fu.updated_at).strftime('%Y/%m/%d %H:%M'),
     })
+
+
+@login_required
+def survey_officer_note_save(request):
+    """حفظ ملاحظة الموظف الميداني لمرض في نموذج المديرية (طلب AJAX محمي بـ CSRF)."""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'طريقة غير مسموحة'}, status=405)
+    if not has_perm(request.user, 'survey', 'view'):
+        return JsonResponse({'ok': False, 'error': 'ليس لديك صلاحية'}, status=403)
+    disease = (request.POST.get('disease') or '').strip()
+    note = (request.POST.get('note') or '').strip()
+    if disease not in {item[0] for item in OFFICIAL_HEALTH_DISEASES}:
+        return JsonResponse({'ok': False, 'error': 'مرض غير معروف'}, status=400)
+    if len(note) > 2000:
+        return JsonResponse({'ok': False, 'error': 'الملاحظة طويلة جداً (الحد 2000 حرف)'}, status=400)
+    from .health_committee_signatures import save_officer_note
+    try:
+        save_officer_note(request.user, disease, note)
+    except DatabaseError:
+        logging.getLogger(__name__).exception('survey officer note save failed')
+        return JsonResponse({'ok': False, 'error': 'تعذر الحفظ في قاعدة البيانات'}, status=500)
+    log_action(request.user, 'ملاحظة الموظف الميداني في المسح الصحي', disease)
+    return JsonResponse({'ok': True})
 
 
 @login_required
@@ -6599,7 +6627,8 @@ def health_committee_official_forms(request):
         messages.error(request, 'ليس لديك صلاحية للوصول إلى قسم اللجنة الصحية')
         return redirect('dashboard')
     selected = request.GET.get('form', '').strip()
-    entries = HealthCommitteeOfficialForm.objects.all()
+    from .health_committee_signatures import OFFICER_NOTES_KEY
+    entries = HealthCommitteeOfficialForm.objects.exclude(form_key=OFFICER_NOTES_KEY)
     if selected and selected in {item['key'] for item in HEALTH_COMMITTEE_FORM_CATALOG}:
         entries = entries.filter(form_key=selected)
     return render(request, 'school/health_committee_official_forms.html', {

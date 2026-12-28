@@ -16,8 +16,13 @@
     <div class="small mt-1">تاريخ استخراج التقرير: {{ today|date:'Y/m/d' }} — المسوح المسجلة: {{ submitted_count }}</div>
 </div>
 {% if mode == 'official' %}
+<div class="d-print-none no-print followup-hint">
+    <i class="bi bi-pencil-square"></i>
+    اكتب في عمود <strong>«ملاحظات الموظف الميداني»</strong>، ويُحفظ النص تلقائياً عند الخروج من الخانة. الخانة غير المعبأة تُطبع فارغة للكتابة باليد.
+</div>
+{% csrf_token %}
 <table class="table table-bordered table-sm official-table">
-<thead><tr><th style="width:5%">#</th><th style="width:22%">اسم المرض</th><th style="width:38%">أسماء الطلاب المصابين</th><th style="width:17%">الصفوف</th><th style="width:18%">رقم الهاتف</th></tr></thead>
+<thead><tr><th style="width:4%">#</th><th style="width:16%">اسم المرض</th><th style="width:28%">أسماء الطلاب المصابين</th><th style="width:12%">الصفوف</th><th style="width:15%">رقم الهاتف</th><th style="width:25%">ملاحظات الموظف الميداني</th></tr></thead>
 <tbody>
 {% for g in groups %}
 <tr>
@@ -26,11 +31,20 @@
     <td>{% for s in g.students %}{% if not forloop.first %} / {% endif %}{{ s.name }}{% empty %}—{% endfor %}</td>
     <td>{% for s in g.students %}{% if not forloop.first %} / {% endif %}{{ s.cls }}{% empty %}—{% endfor %}</td>
     <td>{% for s in g.students %}{% if not forloop.first %} / {% endif %}{{ s.phone }}{% empty %}—{% endfor %}</td>
+    <td>
+        <textarea class="form-control form-control-sm followup-input officer-note d-print-none no-print" rows="2" maxlength="2000"
+            data-disease="{{ g.title }}" aria-label="ملاحظات الموظف الميداني: {{ g.title }}">{{ g.officer_note }}</textarea>
+        <div class="followup-meta d-print-none no-print" role="status"></div>
+        <div class="officer-note-print d-none d-print-block">{{ g.officer_note }}</div>
+    </td>
 </tr>
 {% endfor %}
 </tbody>
 </table>
-<div class="row mt-3"><div class="col-6">اسم مدير المدرسة: ................................</div><div class="col-6 text-start">التوقيع والختم: ................................</div></div>
+<div class="official-signatures">
+    <div class="row mt-3"><div class="col-6">اسم مدير المدرسة: ................................</div><div class="col-6 text-start">التوقيع والختم: ................................</div></div>
+    <div class="row mt-4"><div class="col-6">اسم الموظف الميداني: ................................</div><div class="col-6 text-start">توقيع الموظف الميداني: ................................</div></div>
+</div>
 {% elif mode == 'comprehensive' %}
 <div class="summary-strip">
     <strong>عدد المسوح المكتملة:</strong> {{ submitted_count }}
@@ -116,6 +130,7 @@
 .followup-input.is-saved{border-color:#28a745;background:#f3fff5}
 .followup-input.is-error{border-color:#dc3545;background:#fff5f5}
 .followup-meta{font-size:10px;color:#6c757d;margin-top:2px;min-height:12px}
+.officer-note-print{white-space:pre-line}.official-signatures{break-inside:avoid}
 .followup-blank{display:block;border-bottom:1px dotted #777;height:14px}
 @media print{
   @page{size:A4 portrait;margin:8mm}
@@ -132,6 +147,41 @@
   .disease-heading{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
+{% if mode == 'official' %}
+<script>
+(function () {
+  const url = "{% url 'survey_officer_note_save' %}";
+  const token = document.querySelector('.health-print-report input[name=csrfmiddlewaretoken]').value;
+  document.querySelectorAll('.officer-note').forEach(el => {
+    const meta = el.parentElement.querySelector('.followup-meta');
+    const printBox = el.parentElement.querySelector('.officer-note-print');
+    let saved = el.defaultValue.trim();
+    el.addEventListener('input', () => { printBox.textContent = el.value.trim(); });
+    el.addEventListener('change', () => {
+      const value = el.value.trim();
+      if (value === saved) return;
+      el.classList.remove('is-saved', 'is-error');
+      el.classList.add('is-saving');
+      fetch(url, {
+        method: 'POST', credentials: 'same-origin',
+        body: new URLSearchParams({disease: el.dataset.disease, note: value}),
+        headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'}
+      }).then(r => r.json()).then(d => {
+        if (!d.ok) throw new Error(d.error);
+        saved = value;
+        el.classList.remove('is-saving');
+        el.classList.add('is-saved');
+        meta.textContent = 'تم الحفظ';
+      }).catch(() => {
+        el.classList.remove('is-saving');
+        el.classList.add('is-error');
+        meta.textContent = '⚠ تعذر الحفظ — عدّل النص وأعد المحاولة';
+      });
+    });
+  });
+})();
+</script>
+{% endif %}
 {% if mode == 'groups' and can_edit_followup %}
 <script>
 (function () {
