@@ -250,6 +250,7 @@ urlpatterns = [
     path('survey/stats/print/<str:mode>/', views.survey_stats_print, name='survey_stats_print'),
     path('survey/stats/followup/save/', views.survey_followup_save, name='survey_followup_save'),
     path('survey/stats/officer-note/save/', views.survey_officer_note_save, name='survey_officer_note_save'),
+    path('survey/stats/signature/save/', views.survey_signature_save, name='survey_signature_save'),
     path('survey/<int:student_id>/', views.survey_detail, name='survey_detail'),
 
     # Reports

@@ -153,6 +153,11 @@ def get_officer_notes():
 
 def save_officer_note(user, disease, note):
     """يحفظ ملاحظة مرض واحد دون المساس بملاحظات بقية الأمراض."""
+    return update_survey_official_data(user, {disease: note})
+
+
+def update_survey_official_data(user, changes):
+    """يدمج التغييرات في سجل نموذج المديرية ويُبقي بقية المحفوظ كما هو."""
     from django.db import transaction
     from django.utils import timezone
     from .models import HealthCommitteeOfficialForm
@@ -162,6 +167,33 @@ def save_officer_note(user, disease, note):
             entry = HealthCommitteeOfficialForm(
                 form_key=OFFICER_NOTES_KEY, form_title='ملاحظات الموظف الميداني - المسح الصحي',
                 source_page=0, entry_date=timezone.localdate(), data={}, created_by=user)
-        entry.data = {**(entry.data or {}), disease: note}
+        entry.data = {**(entry.data or {}), **changes}
         entry.save()
     return entry
+
+
+# توقيعات النموذج نفسه بالرسم؛ المفاتيح تبدأ بـ "_" فلا تختلط بأسماء الأمراض.
+# الدور: (مفتاح الصورة، مفتاح الاسم، عنوان الاسم، عنوان التوقيع)
+SURVEY_SIGNATURES = {
+    'principal': ('_توقيع_المدير', '_اسم_المدير', 'اسم مدير المدرسة', 'التوقيع والختم'),
+    'officer': (SIG_FIELD_OFFICER, SIG_FIELD_OFFICER_NAME, 'اسم الموظف الميداني', 'توقيع الموظف الميداني'),
+}
+
+
+def can_sign_survey(user, role):
+    """توقيع المدير لحساب المدير وحده؛ وتوقيع الموظف لكل من يفتح النموذج."""
+    if role == 'principal':
+        return user.is_superuser or getattr(getattr(user, 'profile', None), 'role', '') == 'admin'
+    return role in SURVEY_SIGNATURES
+
+
+def survey_signature_blocks(user, data):
+    return [{
+        'role': role, 'image': data.get(image_key, ''), 'name': data.get(name_key, ''),
+        'name_label': name_label, 'sign_label': sign_label, 'can_sign': can_sign_survey(user, role),
+    } for role, (image_key, name_key, name_label, sign_label) in SURVEY_SIGNATURES.items()]
+
+
+def save_survey_signature(user, role, image, name):
+    image_key, name_key = SURVEY_SIGNATURES[role][:2]
+    return update_survey_official_data(user, {image_key: image, name_key: name})

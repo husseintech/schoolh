@@ -1,0 +1,144 @@
+{# توقيعا المدير والموظف الميداني بالرسم في نموذج المديرية. vars: signatures #}
+<div class="official-signatures svs-grid">
+{% for s in signatures %}
+  <div class="svs-block" data-role="{{ s.role }}" data-title="{{ s.sign_label }}">
+    <div class="svs-line">{{ s.name_label }}: <span class="svs-name">{{ s.name|default:"................................" }}</span></div>
+    <div class="svs-line svs-sign">{{ s.sign_label }}:
+      <span class="svs-space"><img alt="{{ s.sign_label }}" {% if s.image %}src="{{ s.image }}" height="60"{% else %}hidden{% endif %}><span class="svs-dots" {% if s.image %}hidden{% endif %}>................................</span></span>
+    </div>
+    {% if s.can_sign %}
+    <div class="svs-tools d-print-none no-print">
+      <button type="button" class="btn btn-sm btn-primary" data-svs-open><i class="bi bi-pen"></i> <span>{% if s.image %}تغيير التوقيع{% else %}ارسم التوقيع{% endif %}</span></button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-svs-delete {% if not s.image %}hidden{% endif %}>حذف التوقيع</button>
+      <span class="svs-status" role="status"></span>
+    </div>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+<dialog id="svsDialog" class="svs-dialog d-print-none no-print" dir="rtl" aria-labelledby="svsTitle">
+  <h5 id="svsTitle"></h5>
+  <label class="form-label" for="svsName">الاسم (اختياري)</label>
+  <input id="svsName" class="form-control mb-2" maxlength="80" autocomplete="off">
+  <div class="svs-pens">
+    <label>لون القلم <select id="svsColor" class="form-select form-select-sm"><option value="#0b2a6f">أزرق</option><option value="#111111">أسود</option></select></label>
+    <label>سُمك القلم <select id="svsWidth" class="form-select form-select-sm"><option value="4">رفيع</option><option value="7" selected>متوسط</option><option value="11">عريض</option></select></label>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="svsUndo">تراجع</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="svsClear">مسح</button>
+  </div>
+  <canvas id="svsCanvas" width="1000" height="400" aria-label="مساحة رسم التوقيع"></canvas>
+  <div class="svs-help">اضغط زر الفأرة الأيسر واسحب لرسم التوقيع، أو وقّع بالإصبع على الهاتف.</div>
+  <div class="svs-error" id="svsError" role="alert"></div>
+  <div class="svs-actions">
+    <button type="button" class="btn btn-success" id="svsOk">موافق</button>
+    <button type="button" class="btn btn-outline-secondary" id="svsCancel">إلغاء</button>
+  </div>
+</dialog>
+<style>
+.svs-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+.svs-line{margin-bottom:8px}.svs-sign{display:flex;align-items:flex-end;gap:6px;min-height:66px}
+.svs-space img{display:block;height:60px;width:auto;max-width:190px;object-fit:contain}
+.svs-space [hidden],.svs-tools [hidden]{display:none!important}
+.svs-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.svs-status{font-size:12px;color:#198754}
+.svs-dialog{border:0;border-radius:12px;padding:18px;width:min(640px,94vw);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.svs-dialog::backdrop{background:rgba(15,23,42,.55)}
+.svs-dialog canvas{display:block;width:100%;aspect-ratio:5/2;background:#fff;border:2px dashed #94a3b8;border-radius:8px;touch-action:none;cursor:crosshair}
+.svs-pens{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px;font-size:13px}
+.svs-pens select{min-width:115px}
+.svs-help{font-size:12px;color:#64748b;margin-top:6px}.svs-error{color:#b02a37;font-size:13px;min-height:20px}
+.svs-actions{display:flex;gap:10px}.svs-actions .btn{min-width:110px}
+@media(max-width:600px){.svs-grid{grid-template-columns:1fr}}
+@media print{.svs-grid{grid-template-columns:1fr 1fr}.svs-dialog{display:none!important}}
+</style>
+<script>
+(function () {
+  const url = "{% url 'survey_signature_save' %}";
+  const token = document.querySelector('.health-print-report input[name=csrfmiddlewaretoken]').value;
+  const $ = id => document.getElementById(id);
+  const dialog = $('svsDialog'), canvas = $('svsCanvas'), ctx = canvas.getContext('2d');
+  const DOTS = '................................';
+  let block = null, strokes = [], stroke = null;
+
+  function redraw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    strokes.forEach(s => {
+      const p = s.points;
+      ctx.strokeStyle = s.color; ctx.lineWidth = s.width;
+      ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y);
+      for (let i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(p[i].x, p[i].y, (p[i].x + p[i + 1].x) / 2, (p[i].y + p[i + 1].y) / 2);
+      const last = p[p.length - 1];
+      ctx.lineTo(last.x, last.y + (p.length === 1 ? 0.1 : 0)); ctx.stroke();
+    });
+  }
+  function point(e) {
+    const r = canvas.getBoundingClientRect(), b = 2;
+    return {x: (e.clientX - r.left - b) * canvas.width / (r.width - 2 * b), y: (e.clientY - r.top - b) * canvas.height / (r.height - 2 * b)};
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || stroke) return;
+    e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+    stroke = {id: e.pointerId, color: $('svsColor').value, width: +$('svsWidth').value, points: [point(e)]};
+    strokes.push(stroke); $('svsError').textContent = ''; redraw();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (stroke && e.pointerId === stroke.id) { stroke.points.push(point(e)); redraw(); }
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => canvas.addEventListener(t, () => { stroke = null; }));
+  $('svsUndo').addEventListener('click', () => { strokes.pop(); redraw(); });
+  $('svsClear').addEventListener('click', () => { strokes = []; redraw(); });
+  $('svsCancel').addEventListener('click', () => dialog.close());
+
+  function trimmed() {
+    const w = canvas.width, h = canvas.height, px = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3]) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return '';
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 600 / cw), out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(cw * k)); out.height = Math.max(1, Math.round(ch * k));
+    out.getContext('2d').drawImage(canvas, x0, y0, cw, ch, 0, 0, out.width, out.height);
+    return out.toDataURL('image/png');
+  }
+  function save(data) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin', body: new URLSearchParams(data),
+      headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'}
+    }).then(r => r.json()).then(d => { if (!d.ok) throw new Error(d.error); return d; });
+  }
+  function show(el, image, name) {
+    const img = el.querySelector('.svs-space img');
+    if (image) img.src = image; else img.removeAttribute('src');
+    img.hidden = !image;
+    el.querySelector('.svs-dots').hidden = !!image;
+    el.querySelector('.svs-name').textContent = name || DOTS;
+    el.querySelector('[data-svs-delete]').hidden = !image;
+    el.querySelector('[data-svs-open] span').textContent = image ? 'تغيير التوقيع' : 'ارسم التوقيع';
+  }
+  const nameOf = el => { const n = el.querySelector('.svs-name').textContent.trim(); return n === DOTS ? '' : n; };
+
+  document.querySelectorAll('[data-svs-open]').forEach(b => b.addEventListener('click', () => {
+    block = b.closest('.svs-block'); strokes = []; stroke = null; redraw();
+    $('svsTitle').textContent = block.dataset.title;
+    $('svsName').value = nameOf(block); $('svsError').textContent = '';
+    dialog.showModal(); canvas.scrollIntoView({block: 'nearest'});
+  }));
+  $('svsOk').addEventListener('click', () => {
+    const image = trimmed(), name = $('svsName').value.trim(), el = block, ok = $('svsOk');
+    if (!image) { $('svsError').textContent = 'ارسم التوقيع أولاً داخل المساحة البيضاء.'; return; }
+    ok.disabled = true;
+    save({role: el.dataset.role, image, name}).then(() => {
+      show(el, image, name); el.querySelector('.svs-status').textContent = 'تم حفظ التوقيع'; dialog.close();
+    }).catch(() => { $('svsError').textContent = 'تعذر حفظ التوقيع. لم يضِع ما رسمته، اضغط «موافق» مرة أخرى.'; })
+      .finally(() => { ok.disabled = false; });
+  });
+  document.querySelectorAll('[data-svs-delete]').forEach(b => b.addEventListener('click', () => {
+    const el = b.closest('.svs-block'), status = el.querySelector('.svs-status');
+    if (!confirm('هل تريد حذف التوقيع المحفوظ؟')) return;
+    save({role: el.dataset.role, clear: '1', name: nameOf(el)}).then(() => {
+      show(el, '', nameOf(el)); status.textContent = 'تم حذف التوقيع';
+    }).catch(() => { status.textContent = '⚠ تعذر الحذف، أعد المحاولة'; });
+  }));
+})();
+</script>

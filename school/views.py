@@ -4979,14 +4979,16 @@ def survey_stats_print(request, mode):
                 for label, members in sorted(grouped.items(), key=lambda item: arabic_sort_key(item[0]))
                 if members
             ]
+        signatures = []
         if mode == 'official':
-            from .health_committee_signatures import get_officer_notes
+            from .health_committee_signatures import get_officer_notes, survey_signature_blocks
             officer_notes = get_officer_notes()
+            signatures = survey_signature_blocks(request.user, officer_notes)
             for group in groups:
                 group['officer_note'] = officer_notes.get(group['title'], '')
         case_student_ids = {row['student_id'] for group in groups for row in group['students']}
         return render(request, 'school/survey_stats_print.html', {
-            'mode': mode, 'groups': groups, 'chosen_disease': chosen_disease,
+            'mode': mode, 'groups': groups, 'signatures': signatures, 'chosen_disease': chosen_disease,
             'disease_catalog': allowed, 'info': info, 'submitted_count': data['submitted_count'],
             'today': data['today'], 'health_group_count': len(groups),
             'health_case_student_count': len(case_student_ids),
@@ -5073,6 +5075,32 @@ def survey_officer_note_save(request):
         logging.getLogger(__name__).exception('survey officer note save failed')
         return JsonResponse({'ok': False, 'error': 'تعذر الحفظ في قاعدة البيانات'}, status=500)
     log_action(request.user, 'ملاحظة الموظف الميداني في المسح الصحي', disease)
+    return JsonResponse({'ok': True})
+
+
+@login_required
+def survey_signature_save(request):
+    """حفظ أو حذف توقيع مرسوم في نموذج المديرية (طلب AJAX محمي بـ CSRF)."""
+    from .health_committee_signatures import (SURVEY_SIGNATURES, can_sign_survey, clean_signature_data_url,
+                                              save_survey_signature)
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'طريقة غير مسموحة'}, status=405)
+    role = request.POST.get('role', '')
+    if role not in SURVEY_SIGNATURES:
+        return JsonResponse({'ok': False, 'error': 'توقيع غير معروف'}, status=400)
+    if not has_perm(request.user, 'survey', 'view') or not can_sign_survey(request.user, role):
+        return JsonResponse({'ok': False, 'error': 'ليس لديك صلاحية'}, status=403)
+    clear = request.POST.get('clear') == '1'
+    image = '' if clear else clean_signature_data_url(request.POST.get('image'))
+    if not image and not clear:
+        return JsonResponse({'ok': False, 'error': 'التوقيع غير صالح'}, status=400)
+    name = (request.POST.get('name') or '').strip()[:80]
+    try:
+        save_survey_signature(request.user, role, image, name)
+    except DatabaseError:
+        logging.getLogger(__name__).exception('survey signature save failed')
+        return JsonResponse({'ok': False, 'error': 'تعذر الحفظ في قاعدة البيانات'}, status=500)
+    log_action(request.user, 'حذف توقيع في المسح الصحي' if clear else 'توقيع نموذج المسح الصحي', SURVEY_SIGNATURES[role][3])
     return JsonResponse({'ok': True})
 
 

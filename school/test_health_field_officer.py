@@ -44,6 +44,30 @@ class HealthFieldOfficerTests(TestCase):
         self.client.force_login(self.student_user)
         self.assertEqual(self.client.post(self.save, {'disease': 'الربو', 'note': 'x'}).status_code, 403)
 
+    def test_drawn_signatures(self):
+        url = reverse('survey_signature_save')
+        png = 'data:image/png;base64,iVBORw0KGgo='
+        self.client.post(self.save, {'disease': 'الربو', 'note': 'ملاحظة باقية'})
+        for role in ('principal', 'officer'):
+            self.assertTrue(self.client.post(url, {'role': role, 'image': png, 'name': 'اسم ' + role}).json()['ok'])
+        page = self.client.get(self.page)
+        self.assertContains(page, 'src="%s"' % png, count=2)
+        self.assertContains(page, 'اسم officer')
+        self.assertContains(page, 'ملاحظة باقية')
+        self.client.post(url, {'role': 'officer', 'clear': '1', 'name': ''})
+        self.assertContains(self.client.get(self.page), 'src="%s"' % png, count=1)
+        self.assertEqual(self.client.post(url, {'role': 'officer', 'image': 'javascript:x'}).status_code, 400)
+        self.assertEqual(self.client.post(url, {'role': 'x', 'image': png}).status_code, 400)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        viewer = User.objects.create_user(username='v2', password='x')
+        Profile.objects.create(user=viewer, role='teacher')
+        UserPermission.objects.create(user=viewer, permissions={'survey': ['view']})
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.post(url, {'role': 'principal', 'image': png}).status_code, 403)
+        self.assertEqual(self.client.post(url, {'role': 'officer', 'image': png}).status_code, 200)
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.post(url, {'role': 'officer', 'image': png}).status_code, 403)
+
     def test_edit_buttons_and_edit_keeps_record(self):
         for key, data in (('first-aid-kit', {'الشهر': '9', 'محتويات الصندوق': json.dumps({'cotton': {'qty': '2', 'exp': ''}})}),
                           ('safety-equipment', {'طفايات الحريق: بودرة': '3'})):

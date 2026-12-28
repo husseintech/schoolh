@@ -41,10 +41,7 @@
 {% endfor %}
 </tbody>
 </table>
-<div class="official-signatures">
-    <div class="row mt-3"><div class="col-6">اسم مدير المدرسة: ................................</div><div class="col-6 text-start">التوقيع والختم: ................................</div></div>
-    <div class="row mt-4"><div class="col-6">اسم الموظف الميداني: ................................</div><div class="col-6 text-start">توقيع الموظف الميداني: ................................</div></div>
-</div>
+{% include 'school/_survey_signatures.html' %}
 {% elif mode == 'comprehensive' %}
 <div class="summary-strip">
     <strong>عدد المسوح المكتملة:</strong> {{ submitted_count }}
