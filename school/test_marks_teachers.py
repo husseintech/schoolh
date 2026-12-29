@@ -120,6 +120,7 @@ class MarksTeachersTests(TestCase):
         self.assertTrue(all(e['whole'] and not e['names'] for e in whole))
         self.assertNotIn(marks_teachers.UNASSIGNED, teachers)
         self.assertContains(page, 'data-missing-image="معلم الرياضيات"')
+        self.assertContains(page, 'data-missing-all')
         self.assertNotContains(page, f'data-missing-image="{marks_teachers.UNASSIGNED}"')
 
     def test_image_lists_names_for_lower_grades_single_mark(self):
@@ -131,4 +132,6 @@ class MarksTeachersTests(TestCase):
 
     def test_page_opens_without_any_marks(self):
         StudentMark.objects.all().delete()
-        self.assertEqual(self.client.get(reverse('marks_teachers')).status_code, 200)
+        page = self.client.get(reverse('marks_teachers'))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, ' data-missing-all')

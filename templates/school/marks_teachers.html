@@ -31,6 +31,7 @@
     <div class="col-md-3"><label class="form-label">العرض</label>
       <select name="show" class="form-select" onchange="this.form.submit()"><option value="">المعلمون الذين عندهم نقص فقط</option><option value="all" {% if show_all %}selected{% endif %}>كل المعلمين</option></select></div>
     <div class="col-auto"><button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button></div>
+    {% if image_data.teachers %}<div class="col-auto"><button type="button" class="btn btn-primary" data-missing-all><i class="bi bi-file-earmark-pdf"></i> ملف PDF لكل المعلمين</button></div>{% endif %}
   </form>
   <p class="small text-muted mt-2 mb-0">
     المعلم لكل مبحث وصف من <b>جدول الحصص</b> في المنصة، والعلامات من آخر <b>مزامنة للإيسكول</b>؛ فلتكون الصورة دقيقة، زامن العلامات أولاً.
@@ -98,14 +99,18 @@
       <div class="form-check mb-3" id="missingImageWholeBox"><input class="form-check-input" type="checkbox" id="missingImageWhole">
         <label class="form-check-label" for="missingImageWhole">أضف الامتحانات غير المُدخلة للشعبة كاملة (<span id="missingImageWholeCount"></span>)</label></div>
       <p class="alert alert-info mb-0" id="missingImageEmpty" hidden>لا يوجد امتحان أدخله هذا المعلم وبقي فيه طلاب ناقصون.</p>
+      <div class="alert alert-success" id="missingImageWeb" hidden><span id="missingImageWebText"></span>
+        <a href="https://web.whatsapp.com/" target="_blank" rel="noopener" class="alert-link">واتساب ليس مفتوحاً؟ افتحه من هنا</a></div>
+      <p class="mb-2" id="missingImageStatus" role="status" hidden></p>
       <img id="missingImagePreview" class="img-fluid border rounded d-block mx-auto" alt="">
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-success" id="missingImageShare" hidden><i class="bi bi-share"></i> مشاركة</button>
-      <button type="button" class="btn btn-primary" id="missingImageSave"><i class="bi bi-download"></i> حفظ الصورة</button>
+      <button type="button" class="btn btn-success" id="missingImageWebBtn"><i class="bi bi-whatsapp"></i> إلى واتساب ويب</button>
+      <button type="button" class="btn btn-outline-success" id="missingImageShare" hidden><i class="bi bi-share"></i> مشاركة</button>
+      <button type="button" class="btn btn-primary" id="missingImageSave"><i class="bi bi-download"></i> <span id="missingImageSaveText">حفظ الصورة</span></button>
     </div>
   </div></div>
 </div>
 {{ image_data|json_script:"missingImageData" }}
 {% endblock %}
-{% block extra_js %}<script src="/static/school/js/marks_missing_image.js?v=1"></script>{% endblock %}
+{% block extra_js %}<script src="/static/school/js/marks_missing_image.js?v=2"></script>{% endblock %}
