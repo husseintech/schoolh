@@ -36,10 +36,33 @@ def cell_state(entered, zeros, total):
     return {'state': 'full' if missing <= 0 else 'partial', 'missing': max(missing, 0)}
 
 
+def missing_names(cell, students, done):
+    """أسماء من لم تُدخل علامتهم في امتحان أُدخل لبعض الصف. غير المُدخل للصف كله لا تُسرد أسماؤه."""
+    return [name for pk, name in students if pk not in done] if cell['state'] == 'partial' else []
+
+
+def image_data(lines):
+    """بيانات صورة النقص لكل معلم: مبحث ← شعبة ← امتحان ← أسماء الطلاب. يرسمها marks_missing_image.js."""
+    teachers = {}
+    for ln in lines:
+        if ln['teacher'] == UNASSIGNED:
+            continue
+        sections = teachers.setdefault(ln['teacher'], {}).setdefault(ln['subject'], {})
+        sections.setdefault(ln['class'], []).append({
+            'exam': '' if ln['exam'] == 'العلامة' else ln['exam'], 'whole': ln['state'] == 'none',
+            'missing': ln['missing'], 'total': ln['total'], 'names': ln['names']})
+    return {teacher: [{'subject': subject, 'sections': [{'name': name, 'exams': exams} for name, exams in sections.items()]}
+                      for subject, sections in subjects.items()]
+            for teacher, subjects in teachers.items()}
+
+
 def build(semester, year):
     teacher_of = TeacherLookup()
     classes = [c for c in Class.objects.order_by('name') if class_level(c) >= 1]
-    counts = {c.pk: Student.objects.filter(student_class=c).count() for c in classes}
+    roster = {c.pk: [] for c in classes}      # طلاب كل صف بترتيبهم في المنصة
+    for pk, class_id, name in Student.objects.filter(student_class__in=classes).values_list('pk', 'student_class_id', 'full_name'):
+        roster[class_id].append((pk, name))
+    counts = {class_id: len(students) for class_id, students in roster.items()}
     subjects = {}
     for ms in MarksSubject.objects.filter(school_year=year, semester=semester, student_class__in=classes):
         subjects.setdefault(ms.student_class_id, []).append(ms)
@@ -79,14 +102,16 @@ def build(semester, year):
                     cell = cell_state(len(entered.get(key, ())), len(zeros.get(key, ())), total)
                     cells[k] = cell
                     if cell['state'] in ('none', 'partial'):
-                        gaps.append({'exam': exam, **cell})
+                        done = entered.get(key, set()) | zeros.get(key, set())
+                        gaps.append({'exam': exam, **cell, 'names': missing_names(cell, roster[school_class.pk], done)})
                 row = {'class': school_class, 'subject': ms.subject, 'cells': cells, 'gaps': gaps, 'total': total}
                 target = senior
             else:
                 got, zero = (set().union(*[v for k, v in source.items() if k[0] == school_class.pk and k[1] == ms.subject])
                              for source in (entered, zeros))
                 cell = cell_state(len(got), len(zero - got), total)
-                gaps = [{'exam': 'العلامة', **cell}] if cell['state'] in ('none', 'partial') else []
+                names = missing_names(cell, roster[school_class.pk], got | zero)
+                gaps = [{'exam': 'العلامة', **cell, 'names': names}] if cell['state'] in ('none', 'partial') else []
                 row = {'class': school_class, 'subject': ms.subject, 'cell': cell, 'gaps': gaps, 'total': total}
                 target = junior
             for teacher in teachers:
@@ -113,7 +138,8 @@ def build(semester, year):
             for r in t['missing_rows']:
                 for g in r['gaps']:
                     lines.append({'teacher': t['teacher'], 'class': r['class'].name, 'subject': r['subject'],
-                                  'exam': g['exam'], 'state': g['state'], 'missing': g['missing'], 'total': r['total']})
+                                  'exam': g['exam'], 'state': g['state'], 'missing': g['missing'], 'total': r['total'],
+                                  'names': g['names']})
     lines.sort(key=lambda ln: (ln['teacher'] == UNASSIGNED, ln['teacher']))
     summary = {}
     for ln in lines:
@@ -134,9 +160,13 @@ def marks_teachers(request):
     show_all = request.GET.get('show') == 'all'
     data = build(semester, year) if year else {'junior': [], 'senior': [], 'columns': [], 'notyet': [], 'lines': [],
                                                'teachers_behind': 0, 'teachers_total': 0}
+    info = SchoolInfo.objects.first()
     return render(request, 'school/marks_teachers.html', {
         **data, 'year': year, 'semester': semester, 'semesters': SEMESTERS, 'show_all': show_all,
-        'info': SchoolInfo.objects.first(), 'today': timezone.localdate(),
+        'info': info, 'today': timezone.localdate(),
+        'image_data': {
+            'school': info.name_ar if info else '', 'year': year, 'semester': SEMESTERS[semester],
+            'date': timezone.localdate().strftime('%Y/%m/%d'), 'teachers': image_data(data['lines'])},
     })
 
 

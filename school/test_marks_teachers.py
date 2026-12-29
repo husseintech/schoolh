@@ -110,3 +110,25 @@ class MarksTeachersTests(TestCase):
         second = result['semesters'][1]
         self.assertTrue(second['started'])
         self.assertEqual(second['items'][0]['exams'], ['يومي أول (ناقصة لـ 2 من 3)'])
+
+    def test_image_lists_names_of_students_missing_in_partly_entered_exams(self):
+        page = self.client.get(reverse('marks_teachers'))
+        teachers = page.context['image_data']['teachers']
+        self.assertEqual(teachers['معلم الرياضيات'], [{'subject': 'الرياضيات', 'sections': [{'name': '5أ', 'exams': [
+            {'exam': 'نصف الفصل الأول', 'whole': False, 'missing': 1, 'total': 3, 'names': ['ط2']}]}]}])   # الصفر مُدخل
+        whole = teachers['معلم العربي'][0]['sections'][0]['exams']
+        self.assertTrue(all(e['whole'] and not e['names'] for e in whole))
+        self.assertNotIn(marks_teachers.UNASSIGNED, teachers)
+        self.assertContains(page, 'data-missing-image="معلم الرياضيات"')
+        self.assertNotContains(page, f'data-missing-image="{marks_teachers.UNASSIGNED}"')
+
+    def test_image_lists_names_for_lower_grades_single_mark(self):
+        u = User.objects.create_user('s3b')
+        Student.objects.create(user=u, student_id='31', full_name='طالب ناقص', student_class=self.c3)
+        exams = marks_teachers.image_data(marks_teachers.build(1, '2026-2027')['lines'])['معلم العربي']
+        found = [e for s in exams for c in s['sections'] if c['name'] == '3أ' for e in c['exams']]
+        self.assertEqual(found, [{'exam': '', 'whole': False, 'missing': 1, 'total': 2, 'names': ['طالب ناقص']}])
+
+    def test_page_opens_without_any_marks(self):
+        StudentMark.objects.all().delete()
+        self.assertEqual(self.client.get(reverse('marks_teachers')).status_code, 200)

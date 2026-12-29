@@ -52,7 +52,8 @@
 <div class="card mt-3"><div class="card-header fw-bold"><i class="bi bi-list-check"></i> الملخص: ما لم يُدخل، ولمن</div><div class="card-body p-0">
   <table class="mt-table"><tbody>
   {% for teacher, items in summary %}<tr>
-    <td class="sub" style="width:190px;vertical-align:top">{{ teacher }} <span class="badge text-bg-danger">{{ items|length }}</span></td>
+    <td class="sub" style="width:190px;vertical-align:top">{{ teacher }} <span class="badge text-bg-danger">{{ items|length }}</span>
+      {% if teacher in image_data.teachers %}<br><button type="button" class="btn btn-sm btn-primary mt-2 d-print-none" data-missing-image="{{ teacher }}"><i class="bi bi-image"></i> صورة النقص</button>{% endif %}</td>
     <td class="text-end">{% for ln in items %}<span class="chip {% if ln.state == 'none' %}chip-none{% else %}chip-partial{% endif %}">{{ ln.class }} · {{ ln.subject }}{% if ln.exam != 'العلامة' %} · {{ ln.exam }}{% endif %} — {% if ln.state == 'none' %}غير مُدخل{% else %}ناقص {{ ln.missing }}/{{ ln.total }}{% endif %}</span>{% endfor %}</td>
   </tr>{% endfor %}
   </tbody></table>
@@ -66,7 +67,7 @@
 {% for t in junior %}{% if show_all or t.missing_rows %}
 <div class="mt-teacher {% if t.missing_rows %}bad{% else %}ok{% endif %}">
   <div class="hd"><span><i class="bi bi-person-badge"></i> {{ t.teacher }}</span>
-    {% if t.missing_rows %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
+    {% if t.missing_rows %}<span>{% if t.teacher in image_data.teachers %}<button type="button" class="btn btn-sm btn-outline-primary d-print-none" data-missing-image="{{ t.teacher }}"><i class="bi bi-image"></i> صورة النقص</button> {% endif %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span></span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
   <table class="mt-table"><thead><tr><th style="width:90px">الصف</th><th class="text-end">المبحث</th><th>العلامة</th></tr></thead><tbody>
   {% for r in t.rows %}{% if show_all or r.gaps %}<tr><td class="fw-bold">{{ r.class.name }}</td><td class="sub">{{ r.subject }}</td>
     <td>{% include 'school/_marks_teacher_cell.html' with c=r.cell %}</td></tr>{% endif %}{% endfor %}
@@ -80,7 +81,7 @@
 {% for t in senior %}{% if show_all or t.missing_rows %}
 <div class="mt-teacher {% if t.missing_rows %}bad{% else %}ok{% endif %}">
   <div class="hd"><span><i class="bi bi-person-badge"></i> {{ t.teacher }}</span>
-    {% if t.missing_rows %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
+    {% if t.missing_rows %}<span>{% if t.teacher in image_data.teachers %}<button type="button" class="btn btn-sm btn-outline-primary d-print-none" data-missing-image="{{ t.teacher }}"><i class="bi bi-image"></i> صورة النقص</button> {% endif %}<span class="badge text-bg-danger">{{ t.gap_count }} غير مكتمل</span></span>{% else %}<span class="badge text-bg-success">مكتمل</span>{% endif %}</div>
   <div class="table-responsive"><table class="mt-table"><thead><tr><th style="width:80px">الصف</th><th class="text-end">المبحث</th>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>
   {% for r in t.rows %}{% if show_all or r.gaps %}<tr><td class="fw-bold">{{ r.class.name }}</td><td class="sub">{{ r.subject }}</td>
     {% for c in r.row_cells %}<td>{% include 'school/_marks_teacher_cell.html' %}</td>{% endfor %}</tr>{% endif %}{% endfor %}
@@ -88,4 +89,23 @@
 </div>
 {% endif %}{% empty %}<p class="text-muted">لا مباحث معرّفة للصف الخامس فما فوق في هذا الفصل.</p>{% endfor %}
 </div>
+
+<div class="modal fade" id="missingImageModal" tabindex="-1" aria-labelledby="missingImageTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="missingImageTitle">صورة النقص</h5>
+      <button type="button" class="btn-close ms-0 me-auto" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
+    <div class="modal-body">
+      <div class="form-check mb-3" id="missingImageWholeBox"><input class="form-check-input" type="checkbox" id="missingImageWhole">
+        <label class="form-check-label" for="missingImageWhole">أضف الامتحانات غير المُدخلة للشعبة كاملة (<span id="missingImageWholeCount"></span>)</label></div>
+      <p class="alert alert-info mb-0" id="missingImageEmpty" hidden>لا يوجد امتحان أدخله هذا المعلم وبقي فيه طلاب ناقصون.</p>
+      <img id="missingImagePreview" class="img-fluid border rounded d-block mx-auto" alt="">
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-success" id="missingImageShare" hidden><i class="bi bi-share"></i> مشاركة</button>
+      <button type="button" class="btn btn-primary" id="missingImageSave"><i class="bi bi-download"></i> حفظ الصورة</button>
+    </div>
+  </div></div>
+</div>
+{{ image_data|json_script:"missingImageData" }}
 {% endblock %}
+{% block extra_js %}<script src="/static/school/js/marks_missing_image.js?v=1"></script>{% endblock %}
