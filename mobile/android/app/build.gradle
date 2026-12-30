@@ -16,6 +16,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // قارئ الإيسكول يُؤخذ من إضافة Chrome نفسها (background.js وmanifest.json): كود واحد للكمبيوتر والهاتف
+    sourceSets { main { assets.srcDirs += '../../../school/eschool_extension' } }
     signingConfigs {
         school {
             if (System.getenv("ANDROID_KEYSTORE_FILE")) {
