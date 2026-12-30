@@ -1,0 +1,33 @@
+name: eSchool phone test APK
+
+on:
+  push:
+    branches: [feature/eschool-phone-test]
+    paths: ['mobile-eschool-test/**', '.github/workflows/eschool-phone-test.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: sh mobile-eschool-test/make_assets.sh
+      - name: Build
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x mobile/android/gradlew
+          mobile/android/gradlew -p mobile-eschool-test assembleDebug lintDebug --no-daemon
+          cp mobile-eschool-test/app/build/outputs/apk/debug/app-debug.apk eschool-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eschool-test-apk
+          path: eschool-test.apk
+          retention-days: 14
