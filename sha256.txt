@@ -1,0 +1,2 @@
+958c46dc97c3e395e53d2ad20b7dd59747256b53c5d82a218d7985ff4f70818f  almansour-school.apk
+signed=true run=4
