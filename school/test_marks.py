@@ -236,6 +236,20 @@ class RankingAndGradeViewTests(TestCase):
         self.assertContains(self.client.get(reverse('student_marks_report', args=[low.id])), '87')
         self.assertContains(self.client.get(reverse('marks_top')), 'طالب 1')
 
+    def test_exam_name_shown_only_to_tell_two_exams_of_one_type_apart(self):
+        def add(subject, name, mark):
+            StudentMark.objects.create(student=self.s[0], school_year='2026-2027', semester=1, subject=subject,
+                                       exam_type='نصف الفصل الأول', exam_name=name, mark=mark)
+        add('اللغة العربية', 'امتحان وحيد', 18)
+        add('الفنون والحرف', 'المحاولة أ', 15)
+        add('الفنون والحرف', 'المحاولة ب', 16)
+        self.client.force_login(self.s[0].user)
+        page = self.client.get(reverse('my_marks'))
+        self.assertNotContains(page, 'امتحان وحيد')
+        self.assertContains(page, 'المحاولة أ')
+        self.assertContains(page, 'المحاولة ب')
+        self.assertContains(page, 'data-label="نصف الفصل الأول"')
+
     def test_lower_grades_rules_and_nominees(self):
         from . import marks_reports
         subjects = ('اللغة العربية', 'الرياضيات', 'اللغة الإنجليزية', 'التربية الوطنية و الحياتية', 'التربية الدينية')

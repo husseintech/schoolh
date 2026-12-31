@@ -555,10 +555,11 @@ def student_marks_tables(student, year=None):
         for sub in table:
             expected_keys = {type_key(t) for t in sub['expected']}
             sub['cells'] = []
-            for k in keys:
+            for k, label in zip(keys, columns):
                 found = [r for r in sub['rows'] if type_key(r.exam_type) == k]
                 state = 'mark' if found else ('missing' if k in expected_keys else 'na')
-                sub['cells'].append({'rows': found, 'state': state})
+                # اسم الامتحان في الإيسكول اختياري (بعض المعلمين يكتبه): لا يلزم إلا للتمييز بين امتحانين من النوع نفسه
+                sub['cells'].append({'rows': found, 'state': state, 'label': label, 'show_names': len(found) > 1})
         semesters[sem] = {'label': SEMESTERS.get(sem, f'الفصل {sem}'), 'subjects': table, 'columns': columns}
     return {'year': year, 'semesters': semesters, 'has_marks': any(m.exam_type != AVG_TYPE for m in marks)}
 
