@@ -146,6 +146,36 @@ class CertificateWorkflowTests(TestCase):
         self.c5.refresh_from_db()
         self.assertEqual(self.c5.grade_level, 3)
 
+    def _issued(self, student, cls, **extra):
+        n = Nomination.objects.create(student=student, student_class=cls, academic_year=self.year, term=self.term,
+                                      **{'status': 'approved', 'category': 'excellence', **extra})
+        return n, Certificate.objects.create(nomination=n, student_name=student.full_name, class_name=cls.name,
+                                             cert_year=self.year, category=n.category, grade_level=cls.effective_grade_level)
+
+    def test_student_sees_popup_only_after_his_certificate_is_issued(self):
+        n = Nomination.objects.create(student=self.s1, student_class=self.c2, category='excellence', status='approved',
+                                      academic_year=self.year, term=self.term)
+        self.client.force_login(self.s1.user)
+        self.assertNotContains(self.client.get(reverse('dashboard')), 'id="certPopup"')
+        from .certificate_views import issue_certificates
+        issue_certificates([n], self.admin)
+        page = self.client.get(reverse('dashboard'))
+        self.assertContains(page, 'id="certPopup"')
+        self.assertContains(page, 'ألف مبارك يا أحمد')
+        self.client.force_login(self.s2.user)
+        self.assertNotContains(self.client.get(reverse('dashboard')), 'id="certPopup"')
+
+    def test_student_opens_only_his_own_certificate(self):
+        _, mine = self._issued(self.s1, self.c2)
+        _, other = self._issued(self.s5, self.c5, category='behavior')
+        self.client.force_login(self.s1.user)
+        page = self.client.get(reverse('my_certificate', args=[mine.pk]))
+        self.assertContains(page, 'نجم التفوّق')
+        self.assertEqual(page['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertEqual(self.client.get(reverse('my_certificate', args=[other.pk])).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('my_certificate', args=[mine.pk])).status_code, 404)
+
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor

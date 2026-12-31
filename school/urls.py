@@ -368,6 +368,7 @@ urlpatterns = [
     path('certificates/print-all/', certificate_views.certificates_print_all, name='certificates_print_all'),
     path('certificates/preschool/', preschool_certificates.preschool_certificates, name='preschool_certificates'),
     path('certificates/preschool/print/', preschool_certificates.preschool_certificates_print, name='preschool_certificates_print'),
+    path('my-certificates/<int:certificate_id>/', certificate_views.my_certificate, name='my_certificate'),
     path('certificates/export/', certificate_views.certificates_export, name='certificates_export'),
 
     # WhatsApp group links

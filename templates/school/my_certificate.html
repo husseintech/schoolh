@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ it.title }} — {{ it.cert.student_name }}</title>
+<link rel="stylesheet" href="/static/school/fonts/certificates/fonts.css">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; overflow: hidden; }
+{% include 'school/_certificate_css.html' %}
+/* الورقة بمقاسها الحقيقي (A4) ثم تُصغَّر كاملة لتملأ عرض النافذة */
+.sheet { position: absolute; top: 0; left: 0; margin: 0; box-shadow: none; transform-origin: top left; visibility: hidden; }
+.sheet.ready { visibility: visible; }
+</style>
+</head>
+<body>
+{% with school_name=info.name_ar|default:'مدرسة ذكور المنصور الأساسية' %}{% include 'school/_certificate_sheet.html' %}{% endwith %}
+<script>
+(function () {
+  var sheet = document.querySelector('.sheet'), name = sheet.querySelector('.name.fit'), cert = sheet.querySelector('.cert');
+  function fit() {
+    name.style.fontSize = '';
+    var max = cert.clientWidth * (cert.classList.contains('junior') ? 0.56 : 0.64), size = parseFloat(getComputedStyle(name).fontSize);
+    while (name.scrollWidth > max && size > 14) { size -= 1; name.style.fontSize = size + 'px'; }
+    scale();
+    sheet.classList.add('ready');
+  }
+  function scale() { sheet.style.transform = 'scale(' + document.documentElement.clientWidth / sheet.offsetWidth + ')'; }
+  window.addEventListener('resize', scale);
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+</body>
+</html>

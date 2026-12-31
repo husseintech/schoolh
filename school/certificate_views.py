@@ -8,11 +8,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from .arabic_sort import arabic_sort_key
 from .models import (
@@ -421,6 +422,59 @@ def certificates_manage(request):
         'can_review': can_review,
         'can_delete': can_delete,
         'current_term': current_term(),
+    })
+
+
+# ─── شهادة الطالب في حسابه ───────────────────────────────────────────────────
+
+# كلمة التهنئة التي يقرؤها الطالب فوق شهادته
+CONGRATS = {
+    'excellence': 'تفوّقك ثمرة تعبك واجتهادك، ونحن نفخر بك اليوم كما يفخر بك أهلك. واصل التقدّم، فأمامك نجاحات أكبر.',
+    'behavior': 'أخلاقك الطيبة زيّنت مدرستنا قبل أن تزيّن شهادتك. ابقَ كما أنت، قدوةً حسنة لزملائك.',
+    'attendance': 'حضورك المنتظم يدل على جدّك واحترامك للوقت، وهذه أولى خطوات النجاح. استمر على هذا الالتزام.',
+    'creativity': 'نشاطك وإبداعك أسعدا معلميك ولفتا أنظارهم. استمر، فأفكارك تستحق أن تراها المدرسة كلها.',
+}
+
+AWARDS = {
+    'excellence': 'التفوّق الدراسي', 'behavior': 'السلوك المثالي',
+    'attendance': 'المواظبة والانتظام', 'creativity': 'التحسّن والنشاط والإبداع',
+}
+
+
+def _student_certificates(student):
+    """الشهادات الصادرة للطالب نفسه في العام الحالي عن ترشيح معتمد، الأحدث أولاً."""
+    return Certificate.objects.filter(
+        nomination__student=student, nomination__status='approved', cert_year=current_academic_year(),
+    ).order_by('-created_at', '-pk')
+
+
+def student_popup(student):
+    """بيانات نافذة التهنئة في لوحة الطالب، أو None. لا يجوز أن يعطّل أي خطأ هنا فتح الصفحة."""
+    try:
+        with transaction.atomic():
+            certs = list(_student_certificates(student))
+    except DatabaseError:
+        return None
+    if not certs:
+        return None
+    return {
+        'first_name': (student.full_name.split() or [''])[0],
+        # يتغير المفتاح مع كل شهادة جديدة فتظهر النافذة من جديد
+        'key': f'{student.pk}:{max(c.pk for c in certs)}',
+        'principal': certs[0].principal_name,
+        'items': [{**_cert_context(c), 'award': AWARDS.get(c.category, CATEGORY_LABELS.get(c.category, '')),
+                   'congrats': CONGRATS.get(c.category, CONGRATS['excellence'])} for c in certs],
+    }
+
+
+@login_required
+@xframe_options_sameorigin
+def my_certificate(request, certificate_id):
+    """شهادة الطالب نفسه بتصميمها الأصلي، تُعرض داخل نافذة التهنئة."""
+    student = getattr(request.user, 'student_profile', None)
+    cert = get_object_or_404(_student_certificates(student) if student else Certificate.objects.none(), pk=certificate_id)
+    return render(request, 'school/my_certificate.html', {
+        'it': _cert_context(cert), 'info': SchoolInfo.objects.first(), 'backgrounds': _available_backgrounds(),
     })
 
 

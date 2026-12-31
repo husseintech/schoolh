@@ -288,9 +288,14 @@
     renderSuggestions(config.quick_prompts || []);
     updateMuteButton();
 
-    if (config.welcome_pending) window.setTimeout(function () { openGuide(true); }, 380);
-    else if (config.auto_open && readStorage(dismissedKey) !== localDayKey()) window.setTimeout(function () { openGuide(false); }, 650);
-    else launcher.hidden = false;
+    function startGuide() {
+      if (config.welcome_pending) window.setTimeout(function () { openGuide(true); }, 380);
+      else if (config.auto_open && readStorage(dismissedKey) !== localDayKey()) window.setTimeout(function () { openGuide(false); }, 650);
+      else launcher.hidden = false;
+    }
+    // نافذة شهادة التقدير أولاً: لا يفتح المساعد ولا يتكلم حتى تُغلق
+    if (window.certPopupPending) document.addEventListener('certpopup:closed', startGuide, { once: true });
+    else startGuide();
 
     tabs.forEach(function (tab) { tab.addEventListener('click', function () { switchTab(tab.dataset.guideTab); }); });
     welcomeStart.addEventListener('click', function () {

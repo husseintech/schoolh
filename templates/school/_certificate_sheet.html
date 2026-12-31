@@ -1,0 +1,40 @@
+<section class="sheet" data-stage="{{ it.stage }}" data-filename="{{ it.cert.student_name }} - {{ it.category_label }}">
+  {% if it.stage == 'junior' %}
+  <img class="bg" src="{{ backgrounds.junior.0.url }}" alt="" aria-hidden="true">
+  <article class="cert junior {{ backgrounds.junior.0.css }}">
+    <div class="logo-wrap"><img src="/static/school/img/certificate-frames/school_logo_transparent.webp" alt="شعار المدرسة"><span class="school">{{ school_name }}</span></div>
+    <div class="title-wrap"><span class="ribbon">شهادة تقدير · {{ it.category_label }}</span><h1 class="title">{{ it.title }}</h1></div>
+    <p class="lead">تُمنح هذه الشهادة للبطل</p>
+    <div class="name-banner"><h2 class="name fit">{{ it.cert.student_name }}</h2></div>
+    <p class="reason">{{ it.reason }}</p>
+    <div class="meta">الصف <b>{{ it.cert.class_name }}</b> · {{ it.term_label }} · العام الدراسي {{ it.cert.cert_year }}</div>
+    <div class="signs">
+      <div class="sign"><div class="role">مدير المدرسة</div><div class="who principal">{{ it.cert.principal_name }}</div></div>
+      <img class="seal" src="/static/school/img/certificate-frames/medal_kids.svg" alt="" aria-hidden="true">
+      <div class="sign"><div class="role">مربي الصف</div><div class="who">{{ it.cert.guardian_name }}</div></div>
+    </div>
+  </article>
+  {% else %}
+  <img class="bg" src="{{ backgrounds.senior.0.url }}" alt="" aria-hidden="true">
+  <article class="cert senior {{ backgrounds.senior.0.css }}">
+    <div class="top">
+      <div class="logo-wrap"><img src="/static/school/img/certificate-frames/school_logo_transparent.webp" alt="شعار المدرسة"><span>{{ school_name }}</span></div>
+      <div class="state">دولة فلسطين<br>وزارة التربية والتعليم</div>
+    </div>
+    <div class="title-wrap"><span class="rule"></span><span class="gem">✦</span><h1 class="title">{{ it.title }}</h1><span class="gem">✦</span><span class="rule after"></span></div>
+    <div class="subtitle">CERTIFICATE OF APPRECIATION</div>
+    <div class="center">
+      <p class="lead">تتقدّم إدارة {{ school_name }} بخالص الشكر والتقدير إلى الطالب</p>
+      <h2 class="name fit">{{ it.cert.student_name }}</h2>
+      <p class="reason">من الصف <strong>{{ it.cert.class_name }}</strong>، {{ it.reason }}</p>
+      <div class="meta">{{ it.term_label }} — العام الدراسي {{ it.cert.cert_year }}</div>
+    </div>
+    <div class="signs">
+      <div class="sign"><div class="role">مدير المدرسة</div><div class="who principal">{{ it.cert.principal_name }}</div></div>
+      <img class="seal" src="/static/school/img/certificate-frames/seal_gold.svg" alt="" aria-hidden="true">
+      <div class="sign"><div class="role">مربي الصف</div><div class="who">{{ it.cert.guardian_name }}</div></div>
+    </div>
+  </article>
+  {% endif %}
+  <div class="serial">No. {{ it.cert.serial }}</div>
+</section>

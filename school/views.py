@@ -750,7 +750,9 @@ def dashboard(request):
                     marks_tables = student_marks_tables(student)
             except DatabaseError:
                 marks_tables = None
+            from .certificate_views import student_popup
             return render(request, 'school/student_dashboard.html', {
+                'cert_popup': student_popup(student),
                 'student': student,
                 'marks_tables': marks_tables,
                 'show_numbers': shows_numbers(student, request.user),

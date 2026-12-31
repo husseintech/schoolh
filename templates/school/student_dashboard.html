@@ -77,6 +77,13 @@
     </div>
   </section>
 
+  {% if cert_popup %}
+  <button type="button" class="cert-ribbon mb-4" data-bs-toggle="modal" data-bs-target="#certPopup">
+    <i class="bi bi-award-fill" aria-hidden="true"></i>
+    <span><strong>{% if cert_popup.items|length == 1 %}لديك شهادة تقدير{% else %}لديك {{ cert_popup.items|length }} شهادات تقدير{% endif %}</strong><small>اضغط لمشاهدتها</small></span>
+  </button>
+  {% endif %}
+
   {% if 'survey_add' in user_perms %}
   <div class="alert alert-info survey-banner d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div><strong><i class="bi bi-clipboard2-heart-fill me-1"></i> المسح الصحي والاجتماعي</strong> <span class="ms-1">{{ survey_status|default:'' }}</span><div class="small mt-1">{% if has_survey %}{% if whatsapp_groups %}يمكنك الآن الانضمام إلى مجموعة واتساب الخاصة بصفك.{% else %}لم تضف المدرسة رابط مجموعة واتساب لصفك بعد.{% endif %}{% else %}إكمال بيانات المسح يساعد المدرسة على تقديم رعاية أفضل.{% endif %}</div></div>
@@ -171,4 +178,5 @@
 {% if whatsapp_groups|length > 1 %}
 <div class="modal fade" id="whatsappModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title"><i class="bi bi-whatsapp text-success"></i> روابط واتساب — الصف {{ student.student_class.name|default:'' }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body">{% for group in whatsapp_groups %}<div class="d-flex justify-content-between align-items-center border rounded-3 p-3 mb-2"><strong>مجموعة الصف</strong>{% if group.link %}<a href="{{ group.link }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">انضمام</a>{% endif %}</div>{% endfor %}</div></div></div></div>
 {% endif %}
+{% if cert_popup %}{% include 'school/_certificate_popup.html' %}{% endif %}
 {% endblock %}
