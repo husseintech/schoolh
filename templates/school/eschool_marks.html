@@ -51,17 +51,36 @@
     <details class="mb-3"><summary class="text-danger">طلاب لم أطابقهم ({{ data.unmatched|length }}) — صحّح الاسم من «مقارنة الأسماء» ثم أعد القراءة</summary>
         <ul class="mt-2">{% for n in data.unmatched %}<li>{{ n }}</li>{% endfor %}</ul></details>
     {% endif %}
+    {% if teachers %}
+    <h6 class="mt-2"><i class="bi bi-person-check"></i> من أدخل ومن عدّل ({{ teachers|length }})</h6>
+    <p class="small text-muted mb-2">اضغط على السطر لترى أسماء الطلاب وعلاماتهم. المعلم حسب جدول الحصص في المنصة، لأن الإيسكول لا يذكر من كتب العلامة.</p>
+    {% for t in teachers %}
+    <div class="border rounded mb-2 sync-teacher">
+        <div class="d-flex flex-wrap gap-2 align-items-center p-2 bg-light">
+            <strong class="{% if t.unassigned %}text-danger{% endif %}">{{ t.teacher }}</strong>
+            {% if t.new %}<span class="badge bg-success">جديد {{ t.new }}</span>{% endif %}
+            {% if t.changed %}<span class="badge bg-warning text-dark">معدّل {{ t.changed }}</span>{% endif %}
+        </div>
+        {% for i in t.items_list %}
+        <details class="border-top px-2 py-2">
+            <summary><b>{{ i.subject }}</b> — {{ i.class }} — {{ i.exam }}{% if two_semesters %} — {{ i.semester }}{% endif %}
+                {% if i.new %}<span class="badge bg-success">{{ i.new|length }} جديدة من {{ i.total }} طالباً</span>{% endif %}
+                {% if i.changed %}<span class="badge bg-warning text-dark">{{ i.changed|length }} معدّلة</span>{% endif %}</summary>
+            {% if i.changed %}<div class="table-responsive mt-2"><table class="table table-sm table-bordered mb-2">
+                <thead><tr><th>الطالب (معدّلة)</th><th>كانت</th><th>صارت</th></tr></thead>
+                <tbody>{% for m in i.changed %}<tr><td>{{ m.name }}</td><td>{{ m.old }}</td><td><b>{{ m.mark }}</b></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+            {% if i.new %}<div class="table-responsive mt-2"><table class="table table-sm table-bordered mb-0">
+                <thead><tr><th>الطالب (جديدة)</th><th>العلامة</th></tr></thead>
+                <tbody>{% for m in i.new %}<tr><td>{{ m.name }}</td><td><b>{{ m.mark }}</b></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+        </details>
+        {% endfor %}
+    </div>
+    {% endfor %}
+    {% endif %}
     <div class="table-responsive"><table class="table table-sm table-bordered">
         <thead><tr><th>الصف</th><th>طلاب الإيسكول</th><th>طلاب طابقتهم</th><th>جديد</th><th>معدّل</th><th>دون تغيير</th></tr></thead>
         <tbody>{% for c in data.per_class %}<tr><td>{{ c.class.name }}</td><td>{{ c.students }}</td><td>{{ c.matched }}</td><td>{{ c.new }}</td><td>{{ c.changed }}</td><td>{{ c.same }}</td></tr>{% endfor %}</tbody>
     </table></div>
-    {% if data.changed %}
-    <h6>علامات تغيّرت عمّا عندنا ({{ data.changed|length }})</h6>
-    <div class="table-responsive"><table class="table table-sm table-bordered">
-        <thead><tr><th>الطالب</th><th>المبحث</th><th>الامتحان</th><th>عندنا</th><th>في الإيسكول</th></tr></thead>
-        <tbody>{% for r in data.changed|slice:":60" %}<tr><td>{{ r.student.full_name }}</td><td>{{ r.key.2 }}</td><td>{{ r.key.3 }}</td><td>{{ r.old|default_if_none:"" }}</td><td>{{ r.shown }}</td></tr>{% endfor %}</tbody>
-    </table></div>
-    {% endif %}
     {% if data.kept %}
     <h6>علامات عدّلتها على المنصة وتختلف عن الإيسكول ({{ data.kept|length }}) — تبقى كما عدّلتها</h6>
     <div class="table-responsive"><table class="table table-sm table-bordered">
@@ -79,6 +98,18 @@
     {% else %}
     <div class="alert alert-success mb-0">كل شيء محدّث، لا جديد لدمجه.</div>
     {% endif %}
+</div></div>
+{% endif %}
+
+{% if merges %}
+<div class="card mt-3 d-print-none"><div class="card-body">
+    <h6><i class="bi bi-clock-history"></i> آخر عمليات الدمج: من أدخل ومن عدّل</h6>
+    {% for m in merges %}
+    <details class="border rounded px-2 py-2 mb-2"><summary><b>{{ m.at|date:"Y/m/d H:i" }}</b> — {{ m.summary }}</summary>
+        {% if m.lines %}<ul class="mt-2 mb-0">{% for line in m.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+        {% else %}<div class="small text-muted mt-2">لا تفصيل حسب المعلم لهذه العملية.</div>{% endif %}
+    </details>
+    {% endfor %}
 </div></div>
 {% endif %}
 

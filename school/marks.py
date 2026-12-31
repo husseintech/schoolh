@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from .eschool_sync import admin_only, class_key, failed_summary, name_key, normalize, parse_payload, squeeze
-from .models import Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
+from .models import AuditLog, Class, MarkEdit, MarksSubject, SchoolInfo, Student, StudentMark, Teacher
 
 SEMESTERS = {1: 'الفصل الأول', 2: 'الفصل الثاني'}
 FINAL_TYPE = 'الاختبار النهائي'
@@ -342,6 +342,56 @@ def compare_marks(data):
     }
 
 
+MERGE_ACTION = 'دمج علامات من الإيسكول'
+NO_TEACHER = 'بلا معلم في جدول الحصص'
+
+
+def changes_by_teacher(comparison):
+    """الجديد والمعدّل حسب المعلم ← (مبحث، صف، امتحان) ← الطلاب. المعلم من جدول الحصص، فالإيسكول لا يذكر من أدخل."""
+    from .marks_reports import TeacherLookup
+    classes = {c['class'].pk: c for c in comparison['per_class']}
+    teacher_of, names, groups = TeacherLookup(), {}, {}
+    for row in comparison['rows']:
+        if row['kind'] not in ('new', 'changed'):
+            continue
+        _, semester, subject, exam_type, exam_name = row['key']
+        stat = classes[row['student'].student_class_id]
+        where = (stat['class'].pk, subject)
+        if where not in names:
+            names[where] = teacher_of(stat['class'], subject) or NO_TEACHER
+        item = groups.setdefault(names[where], {}).setdefault((subject, stat['class'].name, semester, exam_type, exam_name), {
+            'subject': subject, 'class': stat['class'].name, 'semester': SEMESTERS.get(semester, semester),
+            'exam': ' — '.join(x for x in (exam_type, exam_name) if x), 'total': stat['matched'], 'new': [], 'changed': []})
+        old = row['old']
+        item[row['kind']].append({
+            'name': row['student'].full_name, 'mark': row['grade_text'] or mark_text(row['mark']),
+            'old': old if isinstance(old, str) else mark_text(old) if old is not None else ''})
+    out = []
+    for teacher, items in groups.items():
+        items = [items[k] for k in sorted(items)]
+        out.append({'teacher': teacher, 'unassigned': teacher == NO_TEACHER, 'items_list': items,
+                    'new': sum(len(i['new']) for i in items), 'changed': sum(len(i['changed']) for i in items)})
+    return sorted(out, key=lambda t: (t['unassigned'], -(t['new'] + t['changed']), t['teacher']))
+
+
+def merge_details(added, changed, teachers):
+    """نص يُحفظ في سجل التعديلات: المجموع، ثم سطر لكل معلم."""
+    lines = [f'{added} علامة جديدة، {changed} معدّلة']
+    for t in teachers:
+        parts = []
+        for i in t['items_list']:
+            counts = '، '.join(x for x in (f'{len(i["new"])} جديدة' if i['new'] else '',
+                                           f'{len(i["changed"])} معدّلة' if i['changed'] else '') if x)
+            parts.append(f'{i["subject"]} {i["class"]} ({i["exam"]}): {counts}')
+        lines.append(f'{t["teacher"]}: ' + ' | '.join(parts))
+    return '\n'.join(lines)
+
+
+def recent_merges(limit=10):
+    return [{'at': log.created_at, 'summary': (log.details.split('\n') or [''])[0], 'lines': log.details.split('\n')[1:]}
+            for log in AuditLog.objects.filter(action=MERGE_ACTION)[:limit]]
+
+
 @transaction.atomic
 def apply_marks(comparison):
     from .results_sheet import reflect_marks, sheet_snapshot
@@ -406,13 +456,16 @@ def eschool_marks(request):
             if not comparison['year']:
                 messages.error(request, 'لم تصل السنة الدراسية من الإيسكول')
                 return redirect(request.path)
+            teachers = changes_by_teacher(comparison)
             added, changed = apply_marks(comparison)
             from .views import log_action
-            log_action(request.user, 'دمج علامات من الإيسكول', f'{added} علامة جديدة، {changed} معدّلة')
+            log_action(request.user, MERGE_ACTION, merge_details(added, changed, teachers))
             messages.success(request, f'تم دمج العلامات: {added} جديدة و{changed} معدّلة')
             return redirect(request.path)
-        context.update({'data': comparison, 'failed': failed_summary(data), 'payload': raw})
+        context.update({'data': comparison, 'teachers': changes_by_teacher(comparison),
+                        'two_semesters': len({r['key'][1] for r in comparison['rows']}) > 1, 'failed': failed_summary(data), 'payload': raw})
     context['stored'] = StudentMark.objects.count()
+    context['merges'] = recent_merges()
     # خيارات القراءة: الفصل الحالي افتراضياً (آب-كانون الثاني: الأول)، وصف واحد أو كل الصفوف
     from .results_sheet import ORDINAL, section_letter
     from .marks_reports import class_level
