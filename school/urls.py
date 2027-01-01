@@ -7,7 +7,7 @@ from . import curriculum_assistant_views
 from . import curriculum_lessons_views
 from . import social_committee_views
 from . import attendance_followup
-from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates, marks_reminder, marks_register, preschool_certificates
+from . import eschool_sync, birthdays, student_report, marks, marks_reports, results_sheet, marks_teachers, student_certificates, marks_reminder, marks_register, preschool_certificates, certificate_signature
 from . import registers_views
 from . import exam_writer_views
 from . import level_analytics_views
@@ -178,6 +178,7 @@ urlpatterns = [
     path('marks/results-sheet/<int:class_id>/', results_sheet.results_sheet, name='results_sheet'),
     path('marks/results-sheet/<int:class_id>/save/', results_sheet.results_sheet_save, name='results_sheet_save'),
     path('marks/results-sheet/<int:class_id>/decisions/', results_sheet.results_decisions, name='results_decisions'),
+    path('marks/certificates/signature/', certificate_signature.certificate_signature_save, name='certificate_signature_save'),
     path('marks/certificates/', student_certificates.certificates_hub, name='certificates_hub'),
     path('marks/certificates/<int:class_id>/<int:semester>/', student_certificates.certificates_class, name='certificates_class'),
     path('marks/certificates/<int:class_id>/<int:semester>/print/', student_certificates.certificates_print, name='certificates_print'),

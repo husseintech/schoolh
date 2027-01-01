@@ -24,6 +24,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
+from .certificate_signature import get_signature
 from .marks import current_year
 from .marks_reports import class_level
 from .models import Class, ResultsSheet, SchoolInfo, Student, StudentAbsence
@@ -395,6 +396,7 @@ def certificates_hub(request):
                       'stage': stage(class_level(c))})
     return render(request, 'school/certificates_hub.html', {
         'items': items, 'settings': year_settings(year), 'year': year, 'scale': SCALE_NOTE,
+        'signature': get_signature(),
     })
 
 
@@ -471,5 +473,6 @@ def certificates_print(request, class_id, semester):
         'next_year': f'{int(str(sheet.school_year)[:4]) + 2}/{int(str(sheet.school_year)[:4]) + 1}'
         if str(sheet.school_year)[:4].isdigit() else '',
         'logo': '/static/images/palestine_logo.png', 'sem1_days': settings['sem1_days'],
+        'signature': get_signature(),
     })
 

@@ -143,6 +143,8 @@ def signatures_from_post(post, form_key, existing=None):
 # ---- ملاحظات الموظف الميداني في نموذج المديرية (المسح الصحي) ----
 # سجل واحد في الجدول نفسه: data = {اسم المرض: الملاحظة}، فلا حاجة لجدول جديد.
 OFFICER_NOTES_KEY = 'survey-officer-notes'
+# توقيع المدير على شهادات الطلاب (certificate_signature.py)؛ لا يُعرض مع نماذج اللجنة.
+CERTIFICATE_SIGNATURE_KEY = 'certificates-principal-signature'
 
 
 def get_officer_notes():

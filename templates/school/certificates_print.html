@@ -75,6 +75,11 @@ table.att td { border: 1px solid #000; padding: 2px 5px; height: 6.5mm; }
 .s2-foot { font-size: 11px; line-height: 1.7; margin-top: auto; }
 .s2-foot .top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 1.5mm; }
 .spacer { flex: 1; }
+/* توقيع المدير: خارج التدفق فلا يزيح شيئاً من الشهادة */
+.signed { position: relative; }
+.signed .sig { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 1mm; width: auto; height: auto; max-width: 48mm; max-height: 15mm; }
+.back.has-sig .stamp { margin-top: 18mm; }
+.s2-sign.has-sig { margin-bottom: 15mm; }
 .dir-ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 </style>
 </head>
@@ -112,7 +117,7 @@ table.att td { border: 1px solid #000; padding: 2px 5px; height: 6.5mm; }
     </table>
     {% if head.upper %}<div class="scale"><b>ملاحظات:</b><br>90-100 ممتاز، 80-89 جيد جداً، 70-79 جيد، 60-69 متوسط، 50-59 مقبول، 49 فما دون (غير مرضٍ).</div>{% endif %}
   </div>
-  <div class="half back">
+  <div class="half back{% if signature %} has-sig{% endif %}">
     <div class="title u">ملاحظات:</div>
     <div class="row"><span>عدد أيام دوام الطالب في الفصل الدراسي الأول:</span><span>( {{ c.present }} )</span></div>
     <div class="row"><span>عدد أيام الدوام الرسمي الكامل في الفصل الدراسي الأول:</span><span>( {{ c.official_days }} )</span></div>
@@ -122,7 +127,7 @@ table.att td { border: 1px solid #000; padding: 2px 5px; height: 6.5mm; }
     <div class="note">{% if c.principal_note %}{{ c.principal_note }}{% else %}<div class="dots"></div>{% endif %}</div>
     <div class="sign">
       <div>توقيع مربي/ـة الصف: <span class="nm">{{ head.guardian }}</span></div>
-      <div>توقيع مدير/ـة المدرسة: <span class="nm">{{ head.principal }}</span></div>
+      <div class="signed">توقيع مدير/ـة المدرسة: <span class="nm">{{ head.principal }}</span>{% if signature %}<img class="sig" alt="">{% endif %}</div>
     </div>
     <div class="stamp"><div>التاريخ: <span class="dir-ltr">{{ issue }}</span> م</div><div>خاتم المدرسة:</div></div>
   </div>
@@ -161,7 +166,7 @@ table.att td { border: 1px solid #000; padding: 2px 5px; height: 6.5mm; }
     <div class="v">{% if c.guardian_note %}{{ c.guardian_note }}{% else %}<div class="dots"></div>{% endif %}</div></div>
   <div class="box"><div class="k">ملحوظات مدير/ة المدرسة:<br>اسم مدير/ة المدرسة: {{ head.principal }}</div>
     <div class="v">{% if c.principal_note %}{{ c.principal_note }}{% else %}<div class="dots"></div>{% endif %}</div></div>
-  <div class="s2-sign"><span>خاتم المدرسة</span><span>توقيع مدير المدرسة</span></div>
+  <div class="s2-sign{% if signature %} has-sig{% endif %}"><span>خاتم المدرسة</span><span class="signed">توقيع مدير المدرسة{% if signature %}<img class="sig" alt="">{% endif %}</span></div>
   <div class="spacer"></div>
   <div class="s2-foot">
     <div class="top"><span>تنبيهات هامة:</span><span>تاريخ إصدار الشهادات: <span class="dir-ltr">{{ issue }}</span> م</span></div>
@@ -174,5 +179,15 @@ table.att td { border: 1px solid #000; padding: 2px 5px; height: 6.5mm; }
 {% empty %}
 <p style="text-align:center;padding:40px">لا يوجد طلاب في الجدول المدرسي لهذا الصف.</p>
 {% endfor %}
+{% if signature %}
+{# الصورة مرة واحدة في الصفحة مهما كثرت الشهادات #}
+{{ signature|json_script:"signature-data" }}
+<script>
+(function () {
+  var src = JSON.parse(document.getElementById('signature-data').textContent);
+  document.querySelectorAll('img.sig').forEach(function (i) { i.src = src; });
+})();
+</script>
+{% endif %}
 </body>
 </html>

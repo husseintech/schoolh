@@ -6657,8 +6657,8 @@ def health_committee_official_forms(request):
         messages.error(request, 'ليس لديك صلاحية للوصول إلى قسم اللجنة الصحية')
         return redirect('dashboard')
     selected = request.GET.get('form', '').strip()
-    from .health_committee_signatures import OFFICER_NOTES_KEY
-    entries = HealthCommitteeOfficialForm.objects.exclude(form_key=OFFICER_NOTES_KEY)
+    from .health_committee_signatures import CERTIFICATE_SIGNATURE_KEY, OFFICER_NOTES_KEY
+    entries = HealthCommitteeOfficialForm.objects.exclude(form_key__in=(OFFICER_NOTES_KEY, CERTIFICATE_SIGNATURE_KEY))
     if selected and selected in {item['key'] for item in HEALTH_COMMITTEE_FORM_CATALOG}:
         entries = entries.filter(form_key=selected)
     return render(request, 'school/health_committee_official_forms.html', {

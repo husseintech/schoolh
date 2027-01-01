@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from . import student_certificates as sc
 from .marks import AVG_TYPE, FINAL_TYPE
-from .models import Class, Profile, ResultsSheet, SchoolInfo, Student, StudentAbsence, StudentMark, Teacher
+from .models import Class, HealthCommitteeOfficialForm, Profile, ResultsSheet, SchoolInfo, Student, StudentAbsence, StudentMark, Teacher
 
 
 def student(username, name, cls, sid, order=0, address='يطا'):
@@ -218,3 +218,42 @@ class CertificatesTests(TestCase):
         Teacher.objects.create(user=other, full_name='معلم بلا صف')
         self.client.force_login(other)
         self.assertNotContains(self.client.get(reverse('dashboard')), 'guardianCard')
+
+    def _png(self, size=(300, 120), fmt='PNG'):
+        import base64
+        import io
+        from PIL import Image
+        out = io.BytesIO()
+        Image.new('RGBA' if fmt == 'PNG' else 'RGB', size, (11, 42, 111)).save(out, format=fmt)
+        return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+
+    def test_principal_signature_on_all_classes_until_deleted(self):
+        url, image = reverse('certificate_signature_save'), self._png()
+        pages = [reverse('certificates_print', args=[c.pk, s]) for c in (self.c6, self.c2) for s in (1, 2)]
+        for page in pages:
+            self.assertNotContains(self.client.get(page), 'class="sig"')
+        self.assertTrue(self.client.post(url, {'image': image}).json()['ok'])
+        newer = self._png((200, 80))
+        self.client.post(url, {'image': newer})                                     # التغيير لا ينشئ سجلاً ثانياً
+        self.assertEqual(HealthCommitteeOfficialForm.objects.count(), 1)
+        self.assertContains(self.client.get(reverse('certificates_hub')), newer)
+        for page in pages:
+            response = self.client.get(page)
+            self.assertContains(response, 'class="sig"', count=len(response.context['certs']))
+            self.assertContains(response, 'id="signature-data"', count=1)           # الصورة مرة واحدة في الصفحة
+            self.assertEqual(response.context['signature'], newer)
+        self.assertNotContains(self.client.get(reverse('health_committee_official_forms')), 'توقيع المدير على شهادات الطلاب')
+        self.assertTrue(self.client.post(url, {'clear': '1'}).json()['ok'])
+        self.assertNotContains(self.client.get(pages[0]), 'class="sig"')
+
+    def test_principal_signature_rejects_bad_images_and_other_accounts(self):
+        url = reverse('certificate_signature_save')
+        self.assertEqual(self.client.get(url).status_code, 405)
+        for bad in ('', 'data:image/png;base64,AAAA', 'data:image/svg+xml;base64,AAAA', self._png((3000, 10)), self._png(fmt='JPEG')):
+            self.assertEqual(self.client.post(url, {'image': bad}).status_code, 400, bad[:40])
+        self.client.post(url, {'image': self._png()})
+        self.client.force_login(self.guardian.user)
+        for data in ({'image': self._png((50, 50))}, {'clear': '1'}):
+            self.assertEqual(self.client.post(url, data).status_code, 403)
+        # المربي يطبع شهادات صفه وعليها توقيع المدير
+        self.assertContains(self.client.get(reverse('certificates_print', args=[self.c6.pk, 1])), 'class="sig"')
