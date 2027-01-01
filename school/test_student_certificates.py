@@ -257,3 +257,23 @@ class CertificatesTests(TestCase):
             self.assertEqual(self.client.post(url, data).status_code, 403)
         # المربي يطبع شهادات صفه وعليها توقيع المدير
         self.assertContains(self.client.get(reverse('certificates_print', args=[self.c6.pk, 1])), 'class="sig"')
+
+    def test_school_stamp_is_independent_of_signature(self):
+        url, sig, stamp = reverse('certificate_signature_save'), self._png(), self._png((400, 400))
+        self.client.post(url, {'image': sig})
+        self.assertTrue(self.client.post(url, {'kind': 'stamp', 'image': stamp}).json()['ok'])
+        self.assertEqual(self.client.post(url, {'kind': 'other', 'image': stamp}).status_code, 400)
+        for c in (self.c6, self.c2):
+            for s in (1, 2):
+                page = self.client.get(reverse('certificates_print', args=[c.pk, s]))
+                n = len(page.context['certs'])
+                self.assertContains(page, 'class="seal"', count=n)
+                self.assertContains(page, 'class="sig"', count=n)
+                self.assertContains(page, 'id="stamp-data"', count=1)
+                self.assertEqual((page.context['signature'], page.context['stamp']), (sig, stamp))
+        self.client.post(url, {'clear': '1'})                                       # حذف التوقيع يُبقي الخاتم
+        page = self.client.get(reverse('certificates_print', args=[self.c6.pk, 1]))
+        self.assertNotContains(page, 'class="sig"')
+        self.assertContains(page, 'class="seal"')
+        self.client.post(url, {'kind': 'stamp', 'clear': '1'})
+        self.assertNotContains(self.client.get(reverse('certificates_print', args=[self.c6.pk, 1])), 'class="seal"')

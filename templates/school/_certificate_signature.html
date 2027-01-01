@@ -1,18 +1,33 @@
-{# توقيع مدير المدرسة على الشهادات: رفع صورة وتفريغ خلفيتها، أو رسم بالفأرة. vars: signature #}
-<div class="card mt-4" id="csCard"><div class="card-header fw-bold"><i class="bi bi-pen"></i> توقيع مدير المدرسة (لكل الصفوف)</div>
+{# توقيع المدير وخاتم المدرسة على الشهادات: رفع صورة وتفريغ خلفيتها، أو رسم التوقيع بالفأرة. vars: signature, stamp #}
+<div class="card mt-4" id="csCard"><div class="card-header fw-bold"><i class="bi bi-pen"></i> التوقيع والخاتم (لكل الصفوف)</div>
 <div class="card-body">
-  <div class="cs-current">
-    <img id="csImage" alt="توقيع مدير المدرسة المحفوظ" {% if signature %}src="{{ signature }}"{% else %}hidden{% endif %}>
-    <span id="csNone" class="text-muted small" {% if signature %}hidden{% endif %}>لا يوجد توقيع محفوظ، ومكانه فارغ على الشهادات</span>
+  <div data-kind="signature" class="mb-3">
+    <div class="small fw-bold mb-1">توقيع المدير</div>
+    <div class="cs-current">
+      <img data-image alt="توقيع المدير المحفوظ" {% if signature %}src="{{ signature }}"{% else %}hidden{% endif %}>
+      <span data-none class="text-muted small" {% if signature %}hidden{% endif %}>لا يوجد توقيع محفوظ، ومكانه فارغ على الشهادات</span>
+    </div>
+    <div class="d-grid gap-2 mt-2">
+      <button type="button" class="btn btn-sm btn-primary" data-upload><i class="bi bi-upload"></i> رفع صورة توقيع المدير</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-drawing><i class="bi bi-pencil"></i> التوقيع بالفأرة</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-delete {% if not signature %}hidden{% endif %}><i class="bi bi-trash"></i> حذف توقيع المدير</button>
+    </div>
+    <div data-status class="small mt-1" role="status"></div>
   </div>
-  <div class="d-grid gap-2 mt-2">
-    <button type="button" class="btn btn-sm btn-primary" id="csUpload"><i class="bi bi-upload"></i> رفع صورة التوقيع</button>
-    <button type="button" class="btn btn-sm btn-outline-primary" id="csDraw"><i class="bi bi-pencil"></i> التوقيع بالفأرة</button>
-    <button type="button" class="btn btn-sm btn-outline-danger" id="csDelete" {% if not signature %}hidden{% endif %}><i class="bi bi-trash"></i> حذف التوقيع</button>
+  <div data-kind="stamp" class="mb-3">
+    <div class="small fw-bold mb-1">خاتم المدرسة</div>
+    <div class="cs-current">
+      <img data-image alt="خاتم المدرسة المحفوظ" {% if stamp %}src="{{ stamp }}"{% else %}hidden{% endif %}>
+      <span data-none class="text-muted small" {% if stamp %}hidden{% endif %}>لا يوجد خاتم محفوظ، ومكانه فارغ على الشهادات</span>
+    </div>
+    <div class="d-grid gap-2 mt-2">
+      <button type="button" class="btn btn-sm btn-primary" data-upload><i class="bi bi-upload"></i> رفع صورة خاتم المدرسة</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-delete {% if not stamp %}hidden{% endif %}><i class="bi bi-trash"></i> حذف خاتم المدرسة</button>
+    </div>
+    <div data-status class="small mt-1" role="status"></div>
   </div>
   <input type="file" id="csFile" accept="image/*" hidden>
-  <div id="csStatus" class="small mt-2" role="status"></div>
-  <div class="form-text">يُحفظ مرة واحدة ويظهر تلقائياً على شهادات الفصل الأول ونهاية العام لجميع الصفوف، ومنها ما يطبعه مربو الصفوف.</div>
+  <div class="form-text">يُحفظ كل منهما مرة واحدة ويظهر تلقائياً على شهادات الفصل الأول ونهاية العام لجميع الصفوف، ومنها ما يطبعه مربو الصفوف.</div>
 </div></div>
 
 <dialog id="csDialog" class="cs-dialog" dir="rtl" aria-labelledby="csTitle">
@@ -23,12 +38,12 @@
     <label data-draw>سُمك القلم <select id="csWidth" class="form-select form-select-sm"><option value="4">رفيع</option><option value="7" selected>متوسط</option><option value="11">عريض</option></select></label>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="csUndo" data-draw>تراجع</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="csClear" data-draw>مسح</button>
-    <label data-photo class="flex-fill">وضوح التوقيع <input type="range" id="csLevel" class="form-range" min="55" max="95" value="82"></label>
+    <label data-photo class="flex-fill">درجة الوضوح <input type="range" id="csLevel" class="form-range" min="55" max="95" value="82"></label>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="csOther" data-photo>صورة أخرى</button>
   </div>
   <canvas id="csCanvas" width="1000" height="400" aria-label="مساحة التوقيع"></canvas>
   <div class="cs-help" data-draw>اضغط زر الفأرة الأيسر واسحب لرسم التوقيع، أو وقّع بالإصبع على الهاتف.</div>
-  <div class="cs-help" data-photo>أُزيلت الخلفية، والمربعات تعني أنها شفافة. إن بقيت شوائب فحرّك «وضوح التوقيع» نحو الأقل، وإن بهت الخط فنحو الأكثر.</div>
+  <div class="cs-help" data-photo>أُزيلت الخلفية، والمربعات تعني أنها شفافة. إن بقيت شوائب فحرّك «درجة الوضوح» نحو الأقل، وإن بهت الخط فنحو الأكثر.</div>
   <div class="cs-error" id="csError" role="alert"></div>
   <div class="d-flex gap-2">
     <button type="button" class="btn btn-success" id="csOk">حفظ على جميع الشهادات</button>
@@ -37,7 +52,7 @@
 </dialog>
 <style>
 .cs-current{min-height:96px;display:flex;align-items:center;justify-content:center;text-align:center;border:1px dashed #94a3b8;border-radius:8px;background:#fff;padding:8px}
-.cs-current img{max-width:100%;max-height:90px}
+.cs-current img{max-width:100%;max-height:110px}
 #csCard [hidden],.cs-dialog [hidden]{display:none!important}
 .cs-dialog{border:0;border-radius:12px;padding:18px;width:min(660px,94vw);box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .cs-dialog::backdrop{background:rgba(15,23,42,.55)}
@@ -53,14 +68,16 @@
   const $ = id => document.getElementById(id);
   const dialog = $('csDialog'), canvas = $('csCanvas'), ctx = canvas.getContext('2d', {willReadFrequently: true});
   const W = canvas.width, H = canvas.height;
-  let mode = 'draw', strokes = [], stroke = null, photo = null, cut = null;
+  let mode = 'draw', strokes = [], stroke = null, photo = null, cut = null, kind = 'signature';
+  const LABEL = {signature: 'التوقيع', stamp: 'الخاتم'}, LEVEL = {signature: 82, stamp: 88};   // حبر الختم أفتح من القلم
+  const part = name => document.querySelector('#csCard [data-kind=' + kind + '] [data-' + name + ']');
 
   function open(next) {
     mode = next;
     dialog.className = 'cs-dialog ' + (mode === 'draw' ? 'drawing' : 'photo');
     dialog.querySelectorAll('[data-draw]').forEach(e => { e.hidden = mode !== 'draw'; });
     dialog.querySelectorAll('[data-photo]').forEach(e => { e.hidden = mode !== 'photo'; });
-    $('csTitle').textContent = mode === 'draw' ? 'ارسم توقيع مدير المدرسة' : 'صورة توقيع مدير المدرسة';
+    $('csTitle').textContent = mode === 'draw' ? 'ارسم توقيع مدير المدرسة' : kind === 'stamp' ? 'صورة خاتم المدرسة' : 'صورة توقيع مدير المدرسة';
     $('csColor').value = mode === 'draw' ? '#0b2a6f' : 'original';
     $('csError').textContent = '';
     if (!dialog.open) dialog.showModal();
@@ -94,7 +111,7 @@
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => canvas.addEventListener(t, () => { stroke = null; }));
   $('csUndo').addEventListener('click', () => { strokes.pop(); redraw(); });
   $('csClear').addEventListener('click', () => { strokes = []; redraw(); });
-  $('csDraw').addEventListener('click', () => { strokes = []; stroke = null; open('draw'); redraw(); });
+  document.querySelector('#csCard [data-drawing]').addEventListener('click', () => { kind = 'signature'; strokes = []; stroke = null; open('draw'); redraw(); });
 
   /* ── الصورة: لون الورق يُقدَّر لكل منطقة على حدة، فلا يبقى ظل التصوير خلفيةً ── */
   function readPhoto(img) {
@@ -119,20 +136,44 @@
       wide[(gy * gw + gx) * 3 + ch] = best;
     }
     const ratio = new Float32Array(w * h), back = new Uint8ClampedArray(w * h * 3);
-    for (let y = 0; y < h; y++) {
-      const fy = Math.min(gh - 1, Math.max(0, y / cell - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
-      for (let x = 0; x < w; x++) {
-        const fx = Math.min(gw - 1, Math.max(0, x / cell - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
-        let low = 1;
-        for (let ch = 0; ch < 3; ch++) {
-          const at = (yy, xx) => wide[(yy * gw + xx) * 3 + ch];
-          const b = (at(y0, x0) * (1 - tx) + at(y0, x1) * tx) * (1 - ty) + (at(y1, x0) * (1 - tx) + at(y1, x1) * tx) * ty;
-          back[(y * w + x) * 3 + ch] = b;
-          low = Math.min(low, px[(y * w + x) * 4 + ch] / b);
+    function compare(grid) {
+      for (let y = 0; y < h; y++) {
+        const fy = Math.min(gh - 1, Math.max(0, y / cell - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+        for (let x = 0; x < w; x++) {
+          const fx = Math.min(gw - 1, Math.max(0, x / cell - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+          let low = 1;
+          for (let ch = 0; ch < 3; ch++) {
+            const at = (yy, xx) => grid[(yy * gw + xx) * 3 + ch];
+            const b = (at(y0, x0) * (1 - tx) + at(y0, x1) * tx) * (1 - ty) + (at(y1, x0) * (1 - tx) + at(y1, x1) * tx) * ty;
+            back[(y * w + x) * 3 + ch] = b;
+            low = Math.min(low, px[(y * w + x) * 4 + ch] / b);
+          }
+          ratio[y * w + x] = low;
         }
-        ratio[y * w + x] = low;
       }
     }
+    compare(wide);
+    // تقدير أدق: وسيط ما ليس حبراً في كل خلية، فلا تبقى هالة ظل حول الختم. الخلية المليئة بالحبر تأخذ من جاراتها
+    const fine = new Float32Array(gw * gh * 3), known = new Uint8Array(gw * gh);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const v = [[], [], []]; let all = 0;
+      for (let y = gy * cell; y < Math.min(h, (gy + 1) * cell); y += 2)
+        for (let x = gx * cell; x < Math.min(w, (gx + 1) * cell); x += 2) {
+          all++;
+          if (ratio[y * w + x] > 0.78) for (let ch = 0; ch < 3; ch++) v[ch].push(px[(y * w + x) * 4 + ch]);
+        }
+      if (v[0].length < all * 0.12) continue;
+      known[gy * gw + gx] = 1;
+      v.forEach((list, ch) => { list.sort((a, b) => a - b); fine[(gy * gw + gx) * 3 + ch] = Math.max(1, list[Math.floor(list.length * 0.5)]); });
+    }
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) if (!known[gy * gw + gx]) for (let ch = 0; ch < 3; ch++) {
+      let total = 0, count = 0;
+      for (let y = Math.max(0, gy - 1); y <= Math.min(gh - 1, gy + 1); y++)
+        for (let x = Math.max(0, gx - 1); x <= Math.min(gw - 1, gx + 1); x++)
+          if (known[y * gw + x]) { total += fine[(y * gw + x) * 3 + ch]; count++; }
+      fine[(gy * gw + gx) * 3 + ch] = count ? total / count : wide[(gy * gw + gx) * 3 + ch];
+    }
+    compare(fine);
     return {w, h, px, ratio, back};
   }
   function dropSpecks(alpha, w, h) {
@@ -169,7 +210,7 @@
     g.putImageData(out, 0, 0);
     cut = trimmed(c);
     ctx.clearRect(0, 0, W, H);
-    $('csError').textContent = cut ? '' : 'لم يظهر توقيع في الصورة. زِد «وضوح التوقيع» أو اختر صورة أوضح.';
+    $('csError').textContent = cut ? '' : 'لم يظهر شيء في الصورة. زِد «درجة الوضوح» أو اختر صورة أوضح.';
     if (cut) {
       const k = Math.min((W - 40) / cut.width, (H - 40) / cut.height);
       ctx.drawImage(cut, (W - cut.width * k) / 2, (H - cut.height * k) / 2, cut.width * k, cut.height * k);
@@ -179,7 +220,7 @@
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      photo = readPhoto(img); $('csLevel').value = 82; open('photo'); renderPhoto();
+      photo = readPhoto(img); $('csLevel').value = LEVEL[kind]; open('photo'); renderPhoto();
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -189,7 +230,9 @@
     img.src = url;
   }
   const choose = () => { $('csFile').value = ''; $('csFile').click(); };
-  $('csUpload').addEventListener('click', choose);
+  document.querySelectorAll('#csCard [data-upload]').forEach(b => b.addEventListener('click', () => {
+    kind = b.closest('[data-kind]').dataset.kind; choose();
+  }));
   $('csOther').addEventListener('click', choose);
   $('csFile').addEventListener('change', e => { if (e.target.files[0]) { status(''); loadFile(e.target.files[0]); } });
   $('csLevel').addEventListener('input', renderPhoto);
@@ -206,36 +249,47 @@
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     if (x1 < 0) return null;
-    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 600 / cw, 400 / ch), out = document.createElement('canvas');
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 600 / cw, 600 / ch), out = document.createElement('canvas');
     out.width = Math.max(1, Math.round(cw * k)); out.height = Math.max(1, Math.round(ch * k));
     out.getContext('2d').drawImage(source, x0, y0, cw, ch, 0, 0, out.width, out.height);
     return out;
   }
-  function status(text, bad) { $('csStatus').textContent = text; $('csStatus').className = 'small mt-2 ' + (bad ? 'text-danger' : 'text-success'); }
+  function encode(source) {                       // صورة كثيرة التفاصيل تُصغَّر حتى يقبلها الخادم
+    let c = source, url = c.toDataURL('image/png');
+    while (url.length > 300000 && c.width > 150) {
+      const next = document.createElement('canvas');
+      next.width = Math.round(c.width * 0.85); next.height = Math.max(1, Math.round(c.height * 0.85));
+      next.getContext('2d').drawImage(source, 0, 0, next.width, next.height);
+      c = next; url = c.toDataURL('image/png');
+    }
+    return url;
+  }
+  function status(text, bad) { part('status').textContent = text; part('status').className = 'small mt-1 ' + (bad ? 'text-danger' : 'text-success'); }
   function save(data) {
     return fetch("{% url 'certificate_signature_save' %}", {
-      method: 'POST', credentials: 'same-origin', body: new URLSearchParams(data),
+      method: 'POST', credentials: 'same-origin', body: new URLSearchParams({kind, ...data}),
       headers: {'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest'}
     }).then(r => r.json()).then(d => { if (!d.ok) throw new Error(d.error); });
   }
   function show(image) {
-    if (image) $('csImage').src = image; else $('csImage').removeAttribute('src');
-    $('csImage').hidden = !image; $('csNone').hidden = !!image; $('csDelete').hidden = !image;
+    if (image) part('image').src = image; else part('image').removeAttribute('src');
+    part('image').hidden = !image; part('none').hidden = !!image; part('delete').hidden = !image;
   }
   $('csCancel').addEventListener('click', () => dialog.close());
   $('csOk').addEventListener('click', () => {
     const result = mode === 'draw' ? trimmed(canvas) : cut, ok = $('csOk');
-    if (!result) { $('csError').textContent = mode === 'draw' ? 'ارسم التوقيع أولاً داخل المساحة البيضاء.' : 'لا يوجد توقيع ظاهر لحفظه.'; return; }
-    const image = result.toDataURL('image/png');
+    if (!result) { $('csError').textContent = mode === 'draw' ? 'ارسم التوقيع أولاً داخل المساحة البيضاء.' : 'لا يوجد شيء ظاهر لحفظه.'; return; }
+    const image = encode(result);
     ok.disabled = true;
-    save({image}).then(() => { show(image); status('حُفظ التوقيع، وسيظهر على شهادات كل الصفوف.'); dialog.close(); })
-      .catch(() => { $('csError').textContent = 'تعذر حفظ التوقيع. لم يضِع ما عملته، اضغط الحفظ مرة أخرى.'; })
+    save({image}).then(() => { show(image); status('حُفظ ' + LABEL[kind] + '، وسيظهر على شهادات كل الصفوف.'); dialog.close(); })
+      .catch(() => { $('csError').textContent = 'تعذر الحفظ. لم يضِع ما عملته، اضغط الحفظ مرة أخرى.'; })
       .finally(() => { ok.disabled = false; });
   });
-  $('csDelete').addEventListener('click', () => {
-    if (!confirm('هل تريد حذف التوقيع عن جميع الشهادات؟')) return;
-    save({clear: '1'}).then(() => { show(''); status('حُذف التوقيع عن الشهادات.'); })
+  document.querySelectorAll('#csCard [data-delete]').forEach(b => b.addEventListener('click', () => {
+    kind = b.closest('[data-kind]').dataset.kind;
+    if (!confirm('هل تريد حذف ' + LABEL[kind] + ' عن جميع الشهادات؟')) return;
+    save({clear: '1'}).then(() => { show(''); status('حُذف ' + LABEL[kind] + ' عن الشهادات.'); })
       .catch(() => status('تعذر الحذف، أعد المحاولة.', true));
-  });
+  }));
 })();
 </script>

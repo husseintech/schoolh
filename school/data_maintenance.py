@@ -118,7 +118,7 @@ GROUPS = (
         Section('health_records', 'سجلات اللجنة الصحية', (m.HealthCommitteeRecord,)),
         Section('health_forms', 'نماذج اللجنة الصحية الرسمية وملفاتها', (m.HealthCommitteeOfficialForm,),
                 parts=((m.HealthCommitteeDriveFile, 'ملف'),), drive=((m.HealthCommitteeDriveFile, {}),),
-                note='يحذف أيضاً التوقيعات المحفوظة، ومنها توقيع المدير على شهادات الطلاب.'),
+                note='يحذف أيضاً التوقيعات المحفوظة، ومنها توقيع المدير وخاتم المدرسة على شهادات الطلاب.'),
         Section('health_plan', 'ملف خطة اللجنة الصحية', (m.HealthCommitteePlanFile,),
                 drive=((m.HealthCommitteePlanFile, {}),)),
         Section('social_committee', 'اللجنة الاجتماعية (المدفوعات والمشتريات)',
