@@ -19,6 +19,7 @@ from . import attention
 from . import directorate_reports
 from . import parent_messages
 from . import exam_halls
+from . import online_exams
 
 urlpatterns = [
     path('privacy/', TemplateView.as_view(template_name='school/privacy.html'), name='privacy_policy'),
@@ -38,6 +39,16 @@ urlpatterns = [
     path('support-education/manage/<int:teacher_id>/delete/', support_education_views.support_teacher_delete, name='support_teacher_delete'),
     path('support-education/assignments/', support_education_views.support_assignment_list, name='support_assignment_list'),
     path('support-education/reports/', support_education_views.support_reports, name='support_reports'),
+    path('online-exams/', online_exams.home, name='etest_home'),
+    path('online-exams/new/', online_exams.edit, name='etest_new'),
+    path('online-exams/<int:exam_id>/edit/', online_exams.edit, name='etest_edit'),
+    path('online-exams/<int:exam_id>/delete/', online_exams.delete, name='etest_delete'),
+    path('online-exams/<int:exam_id>/results/', online_exams.results, name='etest_results'),
+    path('online-exams/<int:exam_id>/results/excel/', online_exams.export, name='etest_export'),
+    path('online-exams/<int:exam_id>/results/<int:attempt_id>/', online_exams.answers, name='etest_answers'),
+    path('online-exams/<int:exam_id>/results/<int:attempt_id>/reset/', online_exams.reset, name='etest_reset'),
+    path('online-exams/<int:exam_id>/take/', online_exams.take, name='etest_take'),
+    path('online-exams/<int:exam_id>/step/', online_exams.step, name='etest_step'),
     path('exams/write/', exam_writer_views.exam_writer, name='exam_writer'),
     path('exams/write/bank/', exam_writer_views.exam_question_bank, name='exam_question_bank'),
     path('exams/write/<int:paper_id>/duplicate/', exam_writer_views.exam_paper_duplicate, name='exam_paper_duplicate'),

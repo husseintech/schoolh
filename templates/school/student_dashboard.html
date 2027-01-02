@@ -84,6 +84,15 @@
   </button>
   {% endif %}
 
+  {% if online_exam %}
+  <a class="panel d-flex align-items-center gap-3 mb-4 text-decoration-none" style="height:auto;color:inherit;border-color:#0D8A5C" href="{% url 'etest_home' %}">
+    <span class="summary-icon" style="background:#E7F3EC;color:#0D8A5C;flex:none"><i class="bi bi-ui-checks"></i></span>
+    <span class="flex-grow-1"><strong class="d-block">{% if online_exam.state == 'open' %}لديك اختبار إلكتروني متاح الآن{% else %}لديك اختبار إلكتروني قريب{% endif %}</strong>
+      <small class="text-muted">{{ online_exam.title }} — {{ online_exam.subject.name }} — {{ online_exam.opens_at|date:"j/n/Y" }} الساعة {{ online_exam.opens_at|date:"H:i" }}</small></span>
+    <i class="bi bi-chevron-left"></i>
+  </a>
+  {% endif %}
+
   {% if 'survey_add' in user_perms %}
   <div class="alert alert-info survey-banner d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div><strong><i class="bi bi-clipboard2-heart-fill me-1"></i> المسح الصحي والاجتماعي</strong> <span class="ms-1">{{ survey_status|default:'' }}</span><div class="small mt-1">{% if has_survey %}{% if whatsapp_groups %}يمكنك الآن الانضمام إلى مجموعة واتساب الخاصة بصفك.{% else %}لم تضف المدرسة رابط مجموعة واتساب لصفك بعد.{% endif %}{% else %}إكمال بيانات المسح يساعد المدرسة على تقديم رعاية أفضل.{% endif %}</div></div>

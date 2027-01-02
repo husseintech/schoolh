@@ -20,6 +20,7 @@ from open_learning.google_drive import GoogleDriveService
 
 from . import models as m
 from .app_models import AppInstall
+from .online_exam_models import OnlineExam, OnlineExamAttempt, OnlineExamQuestion
 from .public_models import SchoolPublicSettings
 from .supervisor_followup_models import SupervisorVisitFollowup
 from .teacher_records_models import ClassSubjectMapping, CurriculumProgressRecord, TeacherTrainingRecord
@@ -74,6 +75,10 @@ GROUPS = (
         Section('levels', 'مستويات الطلاب', (m.StudentLevel,)),
         Section('exams', 'تحليل الامتحانات', (m.ExamAnalysis,)),
         Section('exam_writer', 'الاختبارات المكتوبة والأسئلة المحفوظة', (m.ExamPaper,)),
+        Section('online_exam_attempts', 'نتائج الطلاب في الامتحانات الإلكترونية', (OnlineExamAttempt,),
+                note='يحذف إجابات الطلاب وعلاماتهم فقط، وتبقى الامتحانات وأسئلتها.'),
+        Section('online_exams', 'الامتحانات الإلكترونية بأسئلتها ونتائجها', (OnlineExam,),
+                parts=((OnlineExamQuestion, 'سؤال'), (OnlineExamAttempt, 'محاولة طالب'))),
         Section('exam_fonts', 'خطوط الاختبارات المرفوعة', (m.ExamFont,), files=(m.ExamFont,)),
         Section('nominations', 'ترشيحات المتفوقين', (m.Nomination,)),
         Section('certificates', 'شهادات التقدير', (m.Certificate,)),
@@ -207,7 +212,7 @@ FULL_GROUPS = (
     ), drive=((ol.TeacherPlanFile, {}), *WORKSHEET_FILES),
         note='يحذف معها جميع الطلاب وعلاماتهم والجدول المدرسي والتعليم المساند وخطط المعلمين.'),
     FullGroup('subjects', 'المواد', m.Subject, (
-        *SUPPORT, CurriculumProgressRecord, m.ExamPaper, m.TeacherScheduleEntry,
+        *SUPPORT, CurriculumProgressRecord, m.ExamPaper, OnlineExam, m.TeacherScheduleEntry,
     ), drive=((ol.TeacherPlanFile, {}), (ol.LearningResource, {})),
         note='يحذف معها الاختبارات المكتوبة والدروس المفتوحة وخطط المعلمين والتعليم المساند.'),
     FullGroup('wardens', 'الآذنة', m.Warden, (m.WardenFollowup,), role='warden',

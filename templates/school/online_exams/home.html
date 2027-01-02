@@ -1,0 +1,58 @@
+{% extends 'school/base.html' %}
+{% block title %}الامتحانات الإلكترونية{% endblock %}
+{% block page_heading %}الامتحانات الإلكترونية{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=1">{% endblock %}
+{% block content %}
+<div class="oe">
+  <header class="oe-top">
+    <div>
+      <h1>الامتحانات الإلكترونية</h1>
+      <p>{{ counts.open }} جارٍ الآن، {{ counts.soon }} قادم، {{ counts.closed }} منتهٍ، {{ counts.draft }} مسودة</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'etest_new' %}"><i class="bi bi-plus-lg"></i> امتحان جديد</a>
+  </header>
+
+  {% for e in exams %}
+  <article class="oe-exam oe-{{ e.state }}">
+    <div class="oe-date"><b>{{ e.opens_at|date:"j" }}</b><span>{{ e.opens_at|date:"n/Y" }}</span></div>
+    <div class="oe-main">
+      <div class="oe-line"><h2>{{ e.title }}</h2>
+        <span class="oe-state">{% if e.state == 'open' %}جارٍ الآن{% elif e.state == 'soon' %}قادم{% elif e.state == 'closed' %}انتهى{% else %}مسودة{% endif %}</span></div>
+      <p>{{ e.subject.name }}{% if e.teacher and user.profile.role == 'admin' %} — {{ e.teacher.full_name }}{% endif %}</p>
+      <p class="oe-classes">{% for c in e.classes.all %}<span>{{ c.name }}</span>{% endfor %}</p>
+      <ul class="oe-facts">
+        <li><i class="bi bi-clock"></i> الدخول <bdi>{{ e.opens_at|date:"H:i" }}</bdi> إلى <bdi>{{ e.closes_at|date:"H:i" }}</bdi></li>
+        <li><i class="bi bi-list-ol"></i> الأسئلة: {{ e.q_count }}</li>
+        <li><i class="bi bi-stopwatch"></i> {{ e.time_text }}</li>
+        <li><i class="bi bi-award"></i> من {{ e.total }}</li>
+      </ul>
+    </div>
+    <div class="oe-actions">
+      {% if e.is_published %}<a class="btn btn-primary" href="{% url 'etest_results' e.pk %}"><i class="bi bi-bar-chart-fill"></i> النتائج <span class="oe-count">{{ e.done }}/{{ e.expected }}</span></a>{% endif %}
+      <a class="btn btn-outline-secondary" href="{% url 'etest_edit' e.pk %}"><i class="bi bi-pencil"></i> تعديل</a>
+      <button class="btn btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#oeDelete"
+              data-url="{% url 'etest_delete' e.pk %}" data-title="{{ e.title }}" data-done="{{ e.done }}" aria-label="حذف {{ e.title }}"><i class="bi bi-trash"></i></button>
+    </div>
+  </article>
+  {% empty %}
+  <div class="oe-empty"><i class="bi bi-ui-checks"></i><h2>لا توجد امتحانات بعد</h2>
+    <p>أنشئ امتحاناً، وحدد الصفوف والوقت، ثم انشره ليظهر لطلابك.</p>
+    <a class="btn btn-primary" href="{% url 'etest_new' %}">إنشاء أول امتحان</a></div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="oeDelete" tabindex="-1" aria-labelledby="oeDeleteTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
+  <form class="modal-content" method="post">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title" id="oeDeleteTitle">حذف الامتحان</h5></div>
+    <div class="modal-body"><p class="mb-1 fw-bold" data-name></p><p class="mb-0" data-note></p></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">تراجع</button><button class="btn btn-danger">حذف نهائي</button></div>
+  </form></div></div>
+{% endblock %}
+{% block extra_js %}<script>
+document.getElementById('oeDelete').addEventListener('show.bs.modal', function (e) {
+  var b = e.relatedTarget.dataset, n = Number(b.done);
+  this.querySelector('form').action = b.url;
+  this.querySelector('[data-name]').textContent = b.title;
+  this.querySelector('[data-note]').textContent = n ? 'ستُحذف معه نتائج ' + n + ' من الطلاب وإجاباتهم، ولا يمكن استرجاعها.' : 'ستُحذف أسئلته كلها، ولا يمكن استرجاعها.';
+});
+</script>{% endblock %}

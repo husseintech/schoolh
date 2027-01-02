@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A4733">
+<title>{{ exam.title }}</title>
+<link rel="icon" href="/static/pwa/icon-192.png">
+<link rel="stylesheet" href="/static/school/fonts/ui/fonts.css">
+<link rel="stylesheet" href="/static/school/css/online_exam_take.css?v=1">
+</head>
+<body>
+<div id="exam" data-step="{% url 'etest_step' exam.pk %}" data-home="{% url 'etest_home' %}">{% csrf_token %}
+  <header class="bar" hidden>
+    <div class="bar-in"><div class="where"><b data-n></b><span data-p></span></div>
+      <div class="clock" role="timer" aria-label="الوقت المتبقي للسؤال"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><bdi data-clock></bdi></div></div>
+    <div class="time"><i></i></div>
+  </header>
+  <div class="offline" role="status" hidden></div>
+  <main>
+    <section class="card intro" id="intro">
+      {% if school_info.school_logo %}<img src="{{ school_info.school_logo }}" alt="">{% endif %}
+      <p class="sub">{{ exam.subject.name }}{% if exam.teacher %} — {{ exam.teacher.full_name }}{% endif %}</p>
+      <h1>{{ exam.title }}</h1>
+      <p class="who">{{ student.full_name }} — {{ student.student_class.name }}</p>
+      <dl><div><dt>الأسئلة</dt><dd>{{ q_count }}</dd></div><div><dt>الوقت</dt><dd>{{ time_text }}</dd></div><div><dt>العلامة</dt><dd>{{ total }}</dd></div></dl>
+      {% if exam.instructions %}<p class="info">{{ exam.instructions|linebreaksbr }}</p>{% endif %}
+      <ul><li>لكل سؤال وقت محدد. إذا انتهى ولم تجب فعلامته صفر، وينتقل الاختبار إلى السؤال التالي.</li>
+        <li>لا يمكنك الرجوع إلى سؤال سابق.</li><li>وقت السؤال يستمر حتى لو أغلقت الصفحة.</li></ul>
+      <button class="go" type="button" id="start">{% if started %}أكمل الاختبار{% else %}ابدأ الاختبار{% endif %}</button>
+      <a class="back" href="{% url 'etest_home' %}">رجوع</a>
+    </section>
+    <section id="stage" hidden></section>
+  </main>
+  <footer class="foot" hidden><button class="go" type="button" id="next"></button></footer>
+</div>
+<script src="/static/school/js/online_exam_take.js?v=1"></script>
+</body>
+</html>

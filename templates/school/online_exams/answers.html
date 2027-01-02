@@ -1,0 +1,34 @@
+{% extends 'school/base.html' %}
+{% block title %}إجابات {{ attempt.student.full_name }}{% endblock %}
+{% block page_heading %}إجابات الطالب{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=1">{% endblock %}
+{% block content %}
+<div class="oe oe-review">
+  <header class="oe-top">
+    <div><h1>{{ attempt.student.full_name }}</h1>
+      <p>{{ attempt.student.student_class.name|default:"بدون صف" }} — {{ exam.title }} — {{ exam.subject.name }}</p>
+      <p>بدأ <bdi>{{ attempt.started_at|date:"H:i" }}</bdi>{% if attempt.finished_at %} وأنهى <bdi>{{ attempt.finished_at|date:"H:i" }}</bdi>{% else %}، ولم ينهِ الاختبار بعد{% endif %}</p></div>
+    <div class="oe-score"><b>{{ score }}</b><span>من {{ total }}</span></div>
+  </header>
+  <div class="oe-tools no-print mb-3">
+    <a class="btn btn-outline-secondary" href="{% url 'etest_results' exam.pk %}"><i class="bi bi-arrow-right"></i> نتائج الصف</a>
+    <button class="btn btn-outline-secondary" type="button" onclick="print()"><i class="bi bi-printer"></i> طباعة</button>
+    <button class="btn btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#oeReset"><i class="bi bi-arrow-counterclockwise"></i> السماح بالإعادة</button>
+  </div>
+  {% for r in rows %}
+  <section class="oe-panel oe-ans {{ r.mark }}">
+    <div class="oe-ans-head"><span class="oe-no">{{ r.number }}</span><small>{{ r.q.get_kind_display }} — {{ r.status }}</small><b>{{ r.earned }} من {{ r.points }}</b></div>
+    {% if r.q.text %}<p class="oe-text">{{ r.q.text }}</p>{% endif %}
+    {% if r.pairs %}<ul class="oe-pairs">{% for p in r.pairs %}<li class="{% if p.ok %}ok{% else %}no{% endif %}"><span>{{ p.left }}</span><i class="bi bi-arrow-left"></i>
+      <span>{% if p.chosen %}{{ p.chosen }}{% else %}<em>لم يُوصل</em>{% endif %}{% if not p.ok %}<small>الصحيح: {{ p.right }}</small>{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<ul class="oe-opts">{% for o in r.options %}<li class="{% if o.correct %}ok{% elif o.chosen %}no{% endif %}"><i class="bi {% if o.correct %}bi-check-circle-fill{% elif o.chosen %}bi-x-circle-fill{% else %}bi-circle{% endif %}"></i><span>{{ o.text }}</span>{% if o.chosen %}<small>إجابة الطالب</small>{% elif o.correct %}<small>الإجابة الصحيحة</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+<div class="modal fade" id="oeReset" tabindex="-1" aria-labelledby="oeResetTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
+  <form class="modal-content" method="post" action="{% url 'etest_reset' exam.pk attempt.pk %}">{% csrf_token %}
+    <div class="modal-header"><h5 class="modal-title" id="oeResetTitle">السماح بإعادة الامتحان</h5></div>
+    <div class="modal-body">ستُحذف إجابات {{ attempt.student.full_name }} وعلامته الحالية نهائياً، ويدخل الامتحان من بدايته قبل آخر موعد للدخول (<bdi>{{ exam.closes_at|date:"H:i" }}</bdi> يوم {{ exam.closes_at|date:"j/n/Y" }}).</div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">تراجع</button><button class="btn btn-danger">حذف والسماح بالإعادة</button></div>
+  </form></div></div>
+{% endblock %}

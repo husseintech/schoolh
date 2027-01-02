@@ -1,0 +1,33 @@
+{% extends 'school/base.html' %}
+{% block title %}نتائج {{ exam.title }}{% endblock %}
+{% block page_heading %}نتائج الامتحان{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=1">{% endblock %}
+{% block content %}
+<div class="oe">
+  <header class="oe-top">
+    <div><h1>{{ exam.title }}</h1>
+      <p>{{ exam.subject.name }}{% if exam.teacher %} — {{ exam.teacher.full_name }}{% endif %} — {{ exam.opens_at|date:"j/n/Y" }} — الأسئلة: {{ q_count }} — العلامة الكلية {{ total }}</p></div>
+    <div class="oe-tools no-print">
+      <a class="btn btn-outline-secondary" href="{% url 'etest_home' %}">كل الامتحانات</a>
+      <a class="btn btn-outline-secondary" href="{% url 'etest_export' exam.pk %}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+      <button class="btn btn-primary" type="button" onclick="print()"><i class="bi bi-printer"></i> طباعة</button>
+    </div>
+  </header>
+  {% for g in groups %}
+  <section class="oe-panel oe-class">
+    <div class="oe-class-head"><h2>{{ g.name }}</h2>
+      <p><span>أنهى <b>{{ g.done }}</b> من {{ g.rows|length }}</span><span>المعدل <b>{{ g.average }}</b></span><span>الأعلى <b>{{ g.top }}</b></span></p></div>
+    <table class="oe-table">
+      <thead><tr><th class="n">#</th><th>اسم الطالب</th><th class="s">الحالة</th><th class="m">العلامة <small>من {{ total }}</small></th><th class="a no-print">الإجابات</th></tr></thead>
+      <tbody>{% for r in g.rows %}<tr>
+        <td class="n">{{ forloop.counter }}</td>
+        <td class="name">{{ r.student.full_name }}{% if not r.done %}<small class="oe-mini">{{ r.status }}</small>{% endif %}</td>
+        <td class="s"><span class="oe-st {% if r.done %}done{% elif r.attempt %}live{% endif %}">{{ r.status }}</span></td>
+        <td class="m">{% if r.done %}<b class="oe-mark {{ r.level }}">{{ r.score }}</b>{% else %}—{% endif %}</td>
+        <td class="a no-print">{% if r.attempt %}<a class="oe-eye" href="{% url 'etest_answers' exam.pk r.attempt.pk %}" title="عرض إجابات {{ r.student.full_name }}" aria-label="عرض إجابات {{ r.student.full_name }}"><i class="bi bi-search"></i></a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">لا يوجد طلاب في هذا الصف</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

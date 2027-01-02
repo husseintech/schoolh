@@ -1,0 +1,28 @@
+{% extends 'school/base.html' %}
+{% block title %}الاختبارات الإلكترونية{% endblock %}
+{% block page_heading %}الاختبارات الإلكترونية{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=1">{% endblock %}
+{% block content %}
+<div class="oe oe-student">
+  {% for e in groups.now %}
+  <article class="oe-live">
+    <div><span class="oe-pulse">{% if e.attempt %}لم تُكمله بعد{% else %}متاح الآن{% endif %}</span>
+      <h2>{{ e.title }}</h2><p>{{ e.subject.name }}{% if e.teacher %} — {{ e.teacher.full_name }}{% endif %}</p>
+      <ul class="oe-facts"><li><i class="bi bi-list-ol"></i> الأسئلة: {{ e.q_count }}</li><li><i class="bi bi-stopwatch"></i> {{ e.time_text }}</li><li><i class="bi bi-award"></i> من {{ e.total }}</li>
+        {% if not e.attempt %}<li><i class="bi bi-door-closed"></i> آخر دخول <bdi>{{ e.closes_at|date:"H:i" }}</bdi></li>{% endif %}</ul></div>
+    <a class="btn" href="{% url 'etest_take' e.pk %}">{% if e.attempt %}أكمل الاختبار{% else %}ادخل الاختبار{% endif %}</a>
+  </article>
+  {% endfor %}
+  {% if groups.soon %}<h2 class="oe-h">اختبارات قادمة</h2>{% for e in groups.soon %}
+  <article class="oe-exam oe-soon"><div class="oe-date"><b>{{ e.opens_at|date:"j" }}</b><span>{{ e.opens_at|date:"n/Y" }}</span></div>
+    <div class="oe-main"><h2>{{ e.title }}</h2><p>{{ e.subject.name }}</p>
+      <ul class="oe-facts"><li><i class="bi bi-clock"></i> يبدأ <bdi>{{ e.opens_at|date:"H:i" }}</bdi></li><li><i class="bi bi-list-ol"></i> الأسئلة: {{ e.q_count }}</li><li><i class="bi bi-stopwatch"></i> {{ e.time_text }}</li></ul></div></article>{% endfor %}{% endif %}
+  {% if groups.done %}<h2 class="oe-h">اختبارات سابقة</h2>{% for e in groups.done %}
+  <article class="oe-exam oe-closed"><div class="oe-date"><b>{{ e.opens_at|date:"j" }}</b><span>{{ e.opens_at|date:"n/Y" }}</span></div>
+    <div class="oe-main"><h2>{{ e.title }}</h2><p>{{ e.subject.name }}</p></div>
+    {% if e.attempt %}<div class="oe-score"><b>{{ e.score }}</b><span>من {{ e.total }}</span></div>{% else %}<span class="oe-state">لم تدخله</span>{% endif %}</article>{% endfor %}{% endif %}
+  {% if not groups.now and not groups.soon and not groups.done %}
+  <div class="oe-empty"><i class="bi bi-ui-checks"></i><h2>لا توجد اختبارات لصفك الآن</h2><p>عندما ينشر معلمك اختباراً سيظهر هنا مع موعده.</p></div>{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}{% if reload_in %}<script>setTimeout(function () { location.reload(); }, {{ reload_in }} * 1000);</script>{% endif %}{% endblock %}

@@ -751,8 +751,10 @@ def dashboard(request):
             except DatabaseError:
                 marks_tables = None
             from .certificate_views import student_popup
+            from .online_exams import dashboard_card
             return render(request, 'school/student_dashboard.html', {
                 'cert_popup': student_popup(student),
+                'online_exam': dashboard_card(student),
                 'student': student,
                 'marks_tables': marks_tables,
                 'show_numbers': shows_numbers(student, request.user),
