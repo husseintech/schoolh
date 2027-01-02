@@ -1,0 +1,63 @@
+{# نافذة تنبيه الطالب باختباره عند فتح حسابه. المتغير: online_exams (online_exams.student_alerts) #}
+<style>
+#examPopup .modal-dialog{max-width:440px}
+#examPopup .modal-content{border:0;border-radius:22px;overflow:hidden;color:#15231D}
+#examPopup .xp-head{background:#0A4733;color:#fff;text-align:center;padding:24px 20px 20px}
+#examPopup .xp-head i{font-size:2.3rem;color:#E0B25A;line-height:1}
+#examPopup h2{font-size:1.35rem;font-weight:700;margin:8px 0 0;color:#fff}
+#examPopup .xp-body{padding:18px;display:grid;gap:12px;max-height:60vh;overflow-y:auto}
+#examPopup article{border:1px solid #DDE4DC;border-radius:16px;padding:16px;text-align:center}
+#examPopup h3{font-size:1.1rem;font-weight:700;margin:0;overflow-wrap:anywhere}#examPopup p{margin:3px 0 0;color:#5E6E66}
+#examPopup .xp-time{font-size:1.15rem;font-weight:700;color:#0A4733;margin:10px 0 12px}
+#examPopup .xp-go{display:block;border-radius:12px;padding:13px;font-weight:700;font-size:1.08rem;text-decoration:none;background:#0D8A5C;color:#fff}
+#examPopup .xp-go:hover{background:#0A6E49;color:#fff}#examPopup .xp-go:focus-visible{outline:3px solid #E0B25A;outline-offset:2px}
+#examPopup .xp-go.wait{background:#F0F2EC;color:#3E4C45;cursor:default;font-variant-numeric:tabular-nums}
+#examPopup .xp-later{border:0;background:none;color:#5E6E66;font-weight:600;padding:4px 20px 18px;width:100%}
+body.exam-popup-open .student-guide,body.exam-popup-open .student-guide-launcher{visibility:hidden!important}
+@media print{#examPopup{display:none!important}}
+</style>
+<div class="modal fade" id="examPopup" tabindex="-1" aria-labelledby="examPopupTitle" aria-hidden="true" data-key="examPopup:{{ user.pk }}:{{ user.last_login|date:"U" }}:{% for e in online_exams %}{{ e.pk }}{{ e.state }}-{% endfor %}">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="xp-head"><i class="bi bi-alarm-fill" aria-hidden="true"></i><h2 id="examPopupTitle">{% if online_exams|length == 1 %}عندك اختبار إلكتروني{% else %}عندك أكثر من اختبار إلكتروني{% endif %}</h2></div>
+    <div class="xp-body">{% for e in online_exams %}
+      <article><h3>{{ e.title }}</h3><p>{{ e.subject.name }}{% if e.teacher %} — {{ e.teacher.full_name }}{% endif %}</p>
+        <div class="xp-time">{% if e.wait %}{% if e.is_today %}اليوم{% else %}غداً{% endif %} الساعة <bdi>{{ e.opens_at|date:"H:i" }}</bdi>{% else %}متاح الآن، آخر دخول الساعة <bdi>{{ e.closes_at|date:"H:i" }}</bdi>{% endif %}</div>
+        <a class="xp-go{% if e.wait %} wait{% endif %}" data-url="{% url 'etest_take' e.pk %}" {% if e.wait %}data-wait="{{ e.wait }}" role="link" aria-disabled="true"{% else %}href="{% url 'etest_take' e.pk %}"{% endif %}>{% if e.started %}أكمل الاختبار{% else %}ابدأ الاختبار{% endif %}</a></article>{% endfor %}
+    </div>
+    <button type="button" class="xp-later" data-bs-dismiss="modal">لاحقاً</button>
+  </div></div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('examPopup'), born = performance.now(), key = el.dataset.key, seen = false;
+  function open() { if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show(); else closed(); }
+  // مساعد الطالب ينتظر الحدث نفسه الذي تطلقه نافذة الشهادة
+  function closed() { if (window.certPopupPending) { window.certPopupPending = false; document.dispatchEvent(new Event('certpopup:closed')); } }
+  el.addEventListener('show.bs.modal', function () { document.body.classList.add('exam-popup-open'); });
+  el.addEventListener('hidden.bs.modal', function () { document.body.classList.remove('exam-popup-open'); closed(); });
+
+  var waiting = [].slice.call(el.querySelectorAll('[data-wait]'));
+  function tick() {
+    waiting = waiting.filter(function (b) {
+      var left = Math.ceil(Number(b.dataset.wait) - (performance.now() - born) / 1000);
+      if (left > 0) {
+        var h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+        b.textContent = 'يبدأ بعد ' + (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+        return true;
+      }
+      b.href = b.dataset.url; b.textContent = 'ابدأ الاختبار'; b.classList.remove('wait'); b.removeAttribute('aria-disabled');
+      b.parentNode.querySelector('.xp-time').textContent = 'بدأ الاختبار الآن';
+      if (!document.querySelector('.modal.show')) open();
+      return false;
+    });
+    if (waiting.length) setTimeout(tick, 1000);
+  }
+  // مرة عند كل فتح للحساب، ومرة أخرى حين يصبح الاختبار متاحاً
+  try { seen = !!sessionStorage.getItem(key); } catch (e) {}
+  if (!seen) window.certPopupPending = true;
+  window.addEventListener('load', function () {
+    tick();
+    if (!seen) setTimeout(function () { open(); try { sessionStorage.setItem(key, '1'); } catch (e) {} }, document.documentElement.classList.contains('splash-active') ? 1900 : 250);
+  });
+})();
+</script>

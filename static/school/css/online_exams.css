@@ -101,3 +101,4 @@
 
 .oe-q.here{border-color:var(--go);box-shadow:0 0 0 3px rgba(224,178,90,.4)}
 @media (max-width:767.98px){.oe-actions{flex-wrap:wrap}.oe-actions .btn-primary{flex:1 0 100%}.oe-go .btn{padding-inline:6px;white-space:nowrap;font-size:.92rem}}
+.oe-me{color:var(--mu)}.oe-me i{color:var(--g2)}.oe-me b{color:var(--ink)}

@@ -213,3 +213,41 @@ class OnlineExamTests(TestCase):
         self.client.force_login(self.teacher.user)
         new = self.save(publish=False, preview=True).json()['url']
         self.assertEqual(new, reverse('etest_preview', args=[OnlineExam.objects.latest('id').pk]))
+
+    def test_popup_on_student_pages(self):
+        exam = self.make()
+        pages = [reverse('dashboard'), reverse('home')]
+        def check(user, *texts):
+            self.client.force_login(user)
+            for url in pages:
+                page = self.client.get(url)
+                self.assertEqual('id="examPopup"' in page.content.decode(), bool(texts), (user, url))
+                for text in texts:
+                    self.assertContains(page, text)
+        link = f'href="{reverse("etest_take", args=[exam.pk])}"'
+        check(self.s1.user, 'الوحدة الأولى', link)
+        for other in (self.s3.user, self.teacher.user, self.admin):
+            check(other)
+        OnlineExam.objects.update(opens_at=self.now + timedelta(minutes=10))
+        check(self.s1.user, 'data-wait="', 'الساعة')
+        self.assertNotContains(self.client.get(pages[0]), link)
+        for change in ({'opens_at': self.now + timedelta(days=3), 'closes_at': self.now + timedelta(days=4)},
+                       {'opens_at': self.now - timedelta(days=2), 'closes_at': self.now - timedelta(days=1)}):
+            OnlineExam.objects.update(**change)
+            check(self.s1.user)
+        OnlineExam.objects.update(opens_at=self.now - timedelta(hours=1), closes_at=self.now + timedelta(hours=1))
+        attempt = OnlineExamAttempt.objects.create(exam=exam, student=self.s1)
+        check(self.s1.user, 'أكمل الاختبار')
+        attempt.finished_at = self.now
+        attempt.save()
+        check(self.s1.user)
+
+    def test_teacher_form_lists_only_own_name_classes_subjects(self):
+        other = Subject.objects.create(name='تاريخ')
+        self.client.force_login(self.teacher.user)
+        page = self.client.get(reverse('etest_new'))
+        self.assertEqual(set(page.context['classes']), {self.a, self.b})
+        self.assertEqual(list(page.context['subjects']), [self.subject])
+        self.assertEqual(page.context['me'], self.teacher)
+        self.assertIsNone(page.context['teachers'])
+        self.assertEqual(self.save(subject=other.pk).status_code, 400)

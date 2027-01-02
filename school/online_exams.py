@@ -218,6 +218,7 @@ def edit(request, exam_id=None):
     return render(request, 'school/online_exams/edit.html', {
         'exam': exam, 'classes': classes, 'subjects': subjects, 'chosen': chosen,
         'teachers': Teacher.objects.order_by('full_name') if _role(request.user) == 'admin' else None,
+        'me': _teacher(request.user) if _role(request.user) == 'teacher' else None,
         'locked': bool(exam and exam.attempts.exists()),
         'today': timezone.localdate(),
         'questions': [{'id': q.pk, 'kind': q.kind, 'text': q.text, 'options': q.options, 'correct': q.correct,
@@ -558,19 +559,26 @@ def _student_home(request):
         'student': student, 'groups': groups, 'reload_in': wait if 0 < wait < 6 * 3600 else 0})
 
 
-def dashboard_card(student):
-    """امتحان متاح الآن أو خلال يوم، لبطاقة لوحة الطالب. أي خطأ هنا لا يعطّل اللوحة."""
+def student_alerts(user):
+    """امتحانات الطالب المتاحة الآن أو خلال يوم، لبطاقة لوحته والنافذة المنبثقة. أي خطأ هنا لا يعطّل الصفحة."""
     try:
         with transaction.atomic():
+            student = _student(user)
+            if not student or not student.student_class_id:
+                return []
             now = timezone.now()
-            if not student.student_class_id:
-                return None
-            return (OnlineExam.objects.filter(is_published=True, classes=student.student_class_id,
-                                              closes_at__gte=now, opens_at__lte=now + timedelta(days=1))
-                    .exclude(attempts__in=OnlineExamAttempt.objects.filter(student=student, finished_at__isnull=False))
-                    .select_related('subject').order_by('opens_at').first())
+            mine = {a.exam_id: a for a in student.online_exam_attempts.all()}
+            exams = [e for e in OnlineExam.objects.filter(
+                is_published=True, classes=student.student_class_id, closes_at__gte=now,
+                opens_at__lte=now + timedelta(days=1)).select_related('subject', 'teacher').order_by('opens_at')
+                if not (e.pk in mine and mine[e.pk].finished_at)]
+            for exam in exams:
+                exam.started = exam.pk in mine
+                exam.wait = max(0, int((exam.opens_at - now).total_seconds()) + 1) if exam.opens_at > now else 0
+                exam.is_today = timezone.localdate(exam.opens_at) == timezone.localdate(now)
+            return exams
     except DatabaseError:
-        return None
+        return []
 
 
 @never_cache

@@ -89,6 +89,7 @@ body.cert-popup-open .student-guide,body.cert-popup-open .student-guide-launcher
     items[at].hidden = true; at = (at + 1) % items.length; items[at].hidden = false;
     load(items[at]); next.querySelector('span').textContent = at + 1;
   });
+  {% if online_exams %}return;  // تنبيه الاختبار أولى؛ وتبقى الشهادة في زرها{% endif %}
   // تظهر تلقائياً عند فتح الحساب، 3 مرات لكل شهادة جديدة على الجهاز، ثم تبقى في زر «لديك شهادة تقدير»
   var key = 'certPopup:' + el.dataset.key, times = 0;
   try {

@@ -611,6 +611,7 @@ def home(request):
     from datetime import datetime, timedelta
     from .pwa_views import installed_count
     from . import parent_messages
+    from .online_exams import student_alerts
     announcements = Announcement.objects.filter(is_active=True)[:5]
     lesson_links = LessonLink.objects.filter(is_active=True)[:10]
     now = datetime.now()
@@ -624,6 +625,7 @@ def home(request):
         'school_info': school_info,
         'app_installed_count': installed_count(),
         'pm': parent_messages.home_context(request),
+        'online_exams': student_alerts(request.user) if request.user.is_authenticated else [],
     })
 
 
@@ -751,10 +753,10 @@ def dashboard(request):
             except DatabaseError:
                 marks_tables = None
             from .certificate_views import student_popup
-            from .online_exams import dashboard_card
+            from .online_exams import student_alerts
             return render(request, 'school/student_dashboard.html', {
                 'cert_popup': student_popup(student),
-                'online_exam': dashboard_card(student),
+                'online_exams': student_alerts(request.user),
                 'student': student,
                 'marks_tables': marks_tables,
                 'show_numbers': shows_numbers(student, request.user),

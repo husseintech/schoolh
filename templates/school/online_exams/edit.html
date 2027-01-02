@@ -1,7 +1,7 @@
 {% extends 'school/base.html' %}
 {% block title %}{% if exam %}تعديل امتحان{% else %}امتحان جديد{% endif %}{% endblock %}
 {% block page_heading %}{% if exam %}تعديل امتحان إلكتروني{% else %}امتحان إلكتروني جديد{% endif %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=3">{% endblock %}
 {% block content %}
 <form class="oe oe-edit" id="oeForm" novalidate data-locked="{{ locked|yesno:'1,' }}">{% csrf_token %}
   {% if locked %}<div class="oe-note"><i class="bi bi-lock-fill"></i><span>دخل طلاب هذا الامتحان، فلا تتغير نصوص الأسئلة ولا أوقاتها. يمكنك تصحيح الإجابة الصحيحة أو العلامة، ويُعاد حساب علامات الطلاب عند الحفظ.</span></div>{% endif %}
@@ -13,9 +13,10 @@
         <input class="form-control" id="oeTitle" maxlength="200" value="{{ exam.title }}" placeholder="مثال: اختبار الوحدة الثانية"></div>
       <div class="col-md-6"><label class="form-label" for="oeSubject">المادة</label>
         <select class="form-select" id="oeSubject"><option value="">اختر المادة</option>{% for s in subjects %}<option value="{{ s.pk }}" {% if s.pk == exam.subject_id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+      {% if me %}<div class="col-12 oe-me"><i class="bi bi-person-badge-fill"></i> المعلم: <b>{{ me.full_name }}</b></div>{% endif %}
       {% if teachers is not None %}<div class="col-12"><label class="form-label" for="oeTeacher">المعلم (يرى الامتحان ونتائجه في حسابه)</label>
         <select class="form-select" id="oeTeacher"><option value="">الإدارة فقط</option>{% for t in teachers %}<option value="{{ t.pk }}" {% if t.pk == exam.teacher_id %}selected{% endif %}>{{ t.full_name }}</option>{% endfor %}</select></div>{% endif %}
-      <fieldset class="col-12"><legend class="form-label">الصفوف والشعب (يمكن اختيار أكثر من واحد)</legend>
+      <fieldset class="col-12"><legend class="form-label">{% if me %}صفوفك وشعبك{% else %}الصفوف والشعب{% endif %} (يمكن اختيار أكثر من واحد)</legend>
         <div class="oe-pick">{% for c in classes %}<label><input type="checkbox" name="classes" value="{{ c.pk }}" {% if c.pk in chosen %}checked{% endif %}><span>{{ c.name }}</span></label>{% empty %}<p class="text-muted mb-0">لا توجد صفوف مرتبطة بحسابك. راجع الإدارة.</p>{% endfor %}</div></fieldset>
       <div class="col-md-4"><label class="form-label" for="oeDate">التاريخ</label><input class="form-control" type="date" id="oeDate" value="{% if exam %}{{ exam.opens_at|date:'Y-m-d' }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></div>
       <div class="col-6 col-md-4"><label class="form-label" for="oeOpen">يبدأ الدخول</label><input class="form-control" type="time" id="oeOpen" value="{% if exam %}{{ exam.opens_at|date:'H:i' }}{% endif %}"></div>

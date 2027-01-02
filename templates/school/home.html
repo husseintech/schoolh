@@ -7,6 +7,7 @@
 {% if pm and user.is_authenticated %}{% include 'school/_parent_messages.html' %}{% endif %}
 {% if user.is_authenticated %}
 {% include 'school/_member_home_v2.html' %}
+{% if online_exams %}{% include 'school/online_exams/_popup.html' %}{% endif %}
 {% endif %}
 {% endblock %}
 
