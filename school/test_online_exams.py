@@ -187,3 +187,29 @@ class OnlineExamTests(TestCase):
         self.assertTrue(exam.is_published)
         self.assertEqual(exam.questions.first().text, 'عاصمة فلسطين؟')
         self.assertEqual(exam.attempts.get().score, 5)
+
+    def test_preview_shows_student_screen_and_saves_nothing(self):
+        exam = self.make()
+        OnlineExam.objects.update(is_published=False, closes_at=self.now - timedelta(days=3))      # مسودة وقديم: تُعاين
+        url, step = reverse('etest_preview', args=[exam.pk]), reverse('etest_preview_step', args=[exam.pk])
+        def send(**body):
+            return self.client.post(step, json.dumps(body), content_type='application/json').json()
+        self.assertContains(self.client.get(url), 'لا تُحفظ أي نتيجة')
+        q = send()['question']
+        self.assertNotIn('correct', json.dumps(q))
+        q = send(question=q['id'], value=1, final=True)['question']
+        self.assertEqual(q['number'], 2)
+        q = send(goto=3)['question']
+        self.assertEqual((q['number'], q['kind']), (4, 'term'))
+        done = send(question=q['id'], value=1, final=True)
+        self.assertEqual((done['score'], done['total']), ('5.5', '10.5'))
+        self.assertEqual(send(goto=0)['question']['value'], 1)
+        self.assertFalse(OnlineExamAttempt.objects.exists())
+        for user, code in ((self.other.user, 404), (self.s1.user, 302)):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, code)
+            self.assertEqual(self.client.post(step, '{}', content_type='application/json').status_code, code)
+        self.assertEqual(self.save(publish=False, preview=True).status_code, 302)                  # الطالب لا يحفظ
+        self.client.force_login(self.teacher.user)
+        new = self.save(publish=False, preview=True).json()['url']
+        self.assertEqual(new, reverse('etest_preview', args=[OnlineExam.objects.latest('id').pk]))

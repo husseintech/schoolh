@@ -1,7 +1,7 @@
 {% extends 'school/base.html' %}
 {% block title %}{% if exam %}تعديل امتحان{% else %}امتحان جديد{% endif %}{% endblock %}
 {% block page_heading %}{% if exam %}تعديل امتحان إلكتروني{% else %}امتحان إلكتروني جديد{% endif %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=2">{% endblock %}
 {% block content %}
 <form class="oe oe-edit" id="oeForm" novalidate data-locked="{{ locked|yesno:'1,' }}">{% csrf_token %}
   {% if locked %}<div class="oe-note"><i class="bi bi-lock-fill"></i><span>دخل طلاب هذا الامتحان، فلا تتغير نصوص الأسئلة ولا أوقاتها. يمكنك تصحيح الإجابة الصحيحة أو العلامة، ويُعاد حساب علامات الطلاب عند الحفظ.</span></div>{% endif %}
@@ -41,6 +41,7 @@
     <div class="oe-sum"><span>الأسئلة <b data-sum="n">0</b></span><span>العلامة <b data-sum="p">0</b></span><span data-sum="t">0 ث</span></div>
     <div class="oe-err" role="alert" hidden></div>
     <div class="oe-go">
+      <button type="button" class="btn btn-outline-secondary" data-save="preview" {% if exam.is_published %}data-live="1"{% endif %}><i class="bi bi-eye"></i> معاينة</button>
       {% if not locked %}<button type="button" class="btn btn-outline-secondary" data-save="draft">حفظ مسودة</button>{% endif %}
       <button type="button" class="btn btn-primary" data-save="publish">{% if exam.is_published %}حفظ التعديلات{% else %}نشر للطلاب{% endif %}</button>
     </div>
@@ -48,4 +49,4 @@
 </form>
 {{ questions|json_script:"oeData" }}
 {% endblock %}
-{% block extra_js %}<script src="/static/school/js/online_exam_edit.js?v=1"></script>{% endblock %}
+{% block extra_js %}<script src="/static/school/js/online_exam_edit.js?v=2"></script>{% endblock %}

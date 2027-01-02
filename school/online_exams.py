@@ -3,6 +3,7 @@
 - الوقت والتصحيح على الخادم وحده؛ صفحة الطالب لا تستلم الإجابة الصحيحة أبداً.
 - كل إجابة تُحفظ فور اختيارها. إن انتهى وقت السؤال يُصحَّح ما اختاره الطالب، وإن لم يختر شيئاً فصفر.
 - من دخل قبل «آخر موعد للدخول» يأخذ وقت أسئلته كاملاً.
+- المعاينة للمعلم والمدير تعرض شاشة الطالب نفسها، وحالتها في الجلسة فقط فلا تُنشئ محاولة ولا علامة.
 - بعد دخول أول طالب تُقفل نصوص الأسئلة وأوقاتها، ويبقى تصحيح الإجابة الصحيحة والعلامة مع إعادة الحساب.
 """
 import json
@@ -11,6 +12,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import wraps
+from secrets import token_hex
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -376,7 +378,8 @@ def _save(request, exam, classes, subjects):
     log_action(request.user, 'نشر امتحان إلكتروني' if publish else 'حفظ مسودة امتحان إلكتروني', title)
     messages.success(request, 'تم حفظ الامتحان ونشره للصفوف المحددة' if publish
                      else 'حُفظ الامتحان مسودةً، ولا يراه الطلاب حتى تنشره')
-    return JsonResponse({'ok': True, 'url': reverse('etest_home')})
+    target = reverse('etest_preview', args=[exam.pk]) if data.get('preview') else reverse('etest_home')
+    return JsonResponse({'ok': True, 'url': target})
 
 
 @staff_only
@@ -584,8 +587,8 @@ def take(request, exam_id):
         return redirect('etest_home')
     info = exam.questions.aggregate(n=Count('pk'), time=Sum('seconds'), points=Sum('points'))
     return render(request, 'school/online_exams/take.html', {
-        'exam': exam, 'student': student, 'started': bool(attempt), 'q_count': info['n'],
-        'time_text': duration_text(info['time']), 'total': num(info['points']),
+        'exam': exam, 'who': f'{student.full_name} — {student.student_class or "بدون صف"}', 'started': bool(attempt),
+        'q_count': info['n'], 'time_text': duration_text(info['time']), 'total': num(info['points']),
         'school_info': SchoolInfo.objects.first()})
 
 
@@ -644,4 +647,53 @@ def step(request, exam_id):
         total = sum((q.points for q in questions), Decimal(0))
         return JsonResponse({'done': True, 'score': num(attempt.score), 'total': num(total),
                              'percent': round(attempt.score * 100 / total) if total else 0})
+    return JsonResponse({'question': _question_payload(attempt, questions[attempt.position], len(questions), now)})
+
+
+# ─── معاينة المعلم والمدير ───────────────────────────────────────────────────
+
+@staff_only
+def preview(request, exam_id):
+    exam = get_object_or_404(staff_exams(request.user), pk=exam_id)
+    info = exam.questions.aggregate(n=Count('pk'), time=Sum('seconds'), points=Sum('points'))
+    if not info['n']:
+        messages.info(request, 'أضف سؤالاً واحداً على الأقل لتعاين الاختبار')
+        return redirect('etest_edit', exam_id=exam.pk)
+    request.session[f'etest_preview_{exam.pk}'] = {'seed': token_hex(), 'position': 0, 'answers': {}}
+    return render(request, 'school/online_exams/take.html', {
+        'exam': exam, 'preview': True, 'who': f"اسم الطالب — {exam.classes.order_by('name').first() or 'الصف'}",
+        'q_count': info['n'], 'numbers': range(1, info['n'] + 1), 'time_text': duration_text(info['time']),
+        'total': num(info['points']), 'school_info': SchoolInfo.objects.first()})
+
+
+@staff_only
+@require_POST
+def preview_step(request, exam_id):
+    """مثل step بلا كتابة في جداول الامتحان، وبلا حكم على الوقت لأن المعاين قد يوقفه أو يقفز بين الأسئلة."""
+    exam = get_object_or_404(staff_exams(request.user), pk=exam_id)
+    try:
+        body = json.loads(request.body or '{}')
+        assert isinstance(body, dict)
+    except (ValueError, AssertionError):
+        return JsonResponse({'error': 'طلب غير صالح'}, status=400)
+    key = f'etest_preview_{exam.pk}'
+    state, questions = request.session.get(key), list(exam.questions.all())
+    if not state or not questions:
+        return JsonResponse({'error': 'انتهت المعاينة. أعد فتحها من صفحة الامتحانات.'})
+    attempt = OnlineExamAttempt(exam=exam, **state)         # لا يُحفظ أبداً
+    attempt.position = min(attempt.position, len(questions))
+    jump = _whole(body.get('goto'))
+    if jump is not None and 0 <= jump < len(questions):
+        attempt.position = jump
+    elif attempt.position < len(questions) and body.get('question') == questions[attempt.position].pk:
+        question = questions[attempt.position]
+        attempt.answers[str(question.pk)] = {'v': clean_value(question, body.get('value'))}
+        if body.get('final'):
+            _close_question(attempt, question, True)
+    request.session[key] = {'seed': attempt.seed, 'position': attempt.position, 'answers': attempt.answers}
+    if attempt.position >= len(questions):
+        score, total = _total(attempt), sum((q.points for q in questions), Decimal(0))
+        return JsonResponse({'done': True, 'score': num(score), 'total': num(total),
+                             'percent': round(score * 100 / total) if total else 0})
+    attempt.question_started_at = now = timezone.now()
     return JsonResponse({'question': _question_payload(attempt, questions[attempt.position], len(questions), now)})

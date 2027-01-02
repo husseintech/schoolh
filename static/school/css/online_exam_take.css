@@ -49,3 +49,7 @@ dt{font-size:.88rem;color:var(--mu)}dd{margin:0;font-weight:700;font-size:1.15re
 .done .go{display:grid;place-items:center;text-decoration:none}
 @media (max-width:480px){.ask{font-size:1.2rem}.card{padding:24px 18px}.match{gap:10px 30px}.match button{font-size:.98rem;padding:8px 14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.pv{background:#F4EEDC;color:#3A2A06;font-size:.92rem;padding:9px 16px}.pv>div{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pv strong{flex:1 0 auto}
+.pv button,.pv a{display:inline-grid;place-items:center;min-height:38px;border:1px solid #CDB98A;border-radius:9px;background:#fff;color:inherit;padding:4px 12px;text-decoration:none;font-weight:600}
+.pv .pv-n{margin-top:8px;gap:6px}.pv-n button{min-width:38px;padding:4px}.pv-n button[aria-current]{background:var(--g);border-color:var(--g);color:#fff}

@@ -130,12 +130,14 @@
   }
   form.querySelectorAll('[data-save]').forEach(function (button) {
     button.addEventListener('click', function () {
-      var buttons = form.querySelectorAll('[data-save]');
+      var buttons = form.querySelectorAll('[data-save]'), preview = button.dataset.save === 'preview';
+      if (preview && !dirty && /\/edit\/$/.test(location.pathname)) { location.href = location.pathname.replace(/edit\/$/, 'preview/'); return; }
+      if (preview && (button.dataset.live || locked)) { fail('الامتحان منشور. اضغط «حفظ التعديلات» أولاً ثم افتح المعاينة لترى ما غيّرته.'); return; }
       err.hidden = true; cards().forEach(function (c) { c.classList.remove('bad'); });
       buttons.forEach(function (b) { b.disabled = true; });
       fetch(location.pathname, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value},
         body: JSON.stringify({
-          publish: button.dataset.save === 'publish', title: $('oeTitle').value, subject: $('oeSubject').value, teacher: $('oeTeacher') ? $('oeTeacher').value : null,
+          publish: button.dataset.save === 'publish', preview: preview, title: $('oeTitle').value, subject: $('oeSubject').value, teacher: $('oeTeacher') ? $('oeTeacher').value : null,
           classes: [].map.call(form.querySelectorAll('[name=classes]:checked'), function (c) { return c.value; }),
           date: $('oeDate').value, open_time: $('oeOpen').value, close_time: $('oeClose').value, instructions: $('oeInfo').value, questions: cards().map(read)
         })}).then(function (r) { return r.json(); }).then(function (d) {
@@ -150,4 +152,6 @@
   addEventListener('beforeunload', function (e) { if (dirty) e.preventDefault(); });
   JSON.parse($('oeData').textContent).forEach(add);
   refresh();
+  var at = /^#q(\d+)$/.exec(location.hash), target = at && cards()[at[1] - 1];      // قادم من «تعديل السؤال» في المعاينة
+  if (target) setTimeout(function () { target.scrollIntoView({block: 'center'}); target.classList.add('here'); }, 150);
 })();

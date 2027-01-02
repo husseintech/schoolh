@@ -3,6 +3,7 @@
   var bar = root.querySelector('.bar'), foot = root.querySelector('.foot'), offline = root.querySelector('.offline');
   var token = root.querySelector('[name=csrfmiddlewaretoken]').value;
   var q = null, value = null, endsAt = 0, ticker = 0, sending = false, draft = null;
+  var pv = document.getElementById('pv'), paused = false;   // المعاينة للمعلم فقط
   var LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'];
   var COLORS = ['#1D5FAF', '#0D8A5C', '#A65F12', '#6347A0', '#A8281E', '#0E6A7A', '#8A3D76', '#4B5A1E', '#3E4C8A', '#6B4508'];
   var KINDS = {choice: 'ضع دائرة حول رمز الإجابة الصحيحة', truefalse: 'صح أم خطأ؟', match: 'صل بين العمودين: اضغط عبارة ثم اضغط ما يقابلها', term: 'اختر المصطلح المناسب للعبارة'};
@@ -33,6 +34,7 @@
   }
   function save() {
     if (sending) return;
+    if (pv) { label(); return; }
     if (draft) draft.abort();
     draft = new AbortController();
     post({question: q.id, value: value, final: false}, draft.signal).catch(function () {});
@@ -115,10 +117,12 @@
     root.querySelector('[data-n]').textContent = 'السؤال ' + q.number + ' من ' + q.count;
     root.querySelector('[data-p]').textContent = 'العلامة: ' + q.points;
     stage.replaceChildren.apply(stage, [el('p', 'kind', KINDS[q.kind])].concat(draw[q.kind]()));
-    label(); scrollTo(0, 0); tick(); clearInterval(ticker); ticker = setInterval(tick, 200);
+    if (paused) paused = q.left * 1000;
+    label(); scrollTo(0, 0); tick(); clearInterval(ticker); if (!paused) ticker = setInterval(tick, 200);
+    if (pv) previewAt(q.number - 1);
   }
   function closing(nodes) {
-    clearInterval(ticker); q = null; document.getElementById('intro').hidden = true; bar.hidden = foot.hidden = true; stage.hidden = false;
+    clearInterval(ticker); q = null; if (pv) previewAt(-1); document.getElementById('intro').hidden = true; bar.hidden = foot.hidden = true; stage.hidden = false;
     var card = el('div', 'card done'), home = el('a', 'go', 'العودة إلى الاختبارات'); home.href = root.dataset.home;
     card.append.apply(card, nodes.concat(home)); stage.replaceChildren(card); scrollTo(0, 0);
   }
@@ -128,6 +132,24 @@
   }
   function message(text) { closing([el('h1', '', text), el('p', 'of', '')]); }
 
+  function previewAt(at) {
+    var edit = document.getElementById('pvEdit');
+    pv.querySelectorAll('[data-goto]').forEach(function (b, i) { b.toggleAttribute('aria-current', i === at); });
+    document.getElementById('pvPause').hidden = at < 0;
+    edit.textContent = at < 0 ? 'تعديل' : 'تعديل السؤال ' + (at + 1);
+    edit.href = edit.href.split('#')[0] + (at < 0 ? '' : '#q' + (at + 1));
+  }
+  if (pv) {
+    pv.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-goto]');
+      if (b) { send({goto: Number(b.dataset.goto)}); return; }
+      if (e.target.id !== 'pvPause' || !q || sending) return;
+      if (paused) { endsAt = performance.now() + paused; paused = false; ticker = setInterval(tick, 200); }
+      else { clearInterval(ticker); paused = Math.max(1, endsAt - performance.now()); }
+      e.target.textContent = paused ? 'تشغيل الوقت' : 'إيقاف الوقت';
+    });
+  }
+
   document.getElementById('start').addEventListener('click', function () { this.disabled = true; send({}); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && q && !sending) tick(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && q && !sending && !paused) tick(); });
 })();

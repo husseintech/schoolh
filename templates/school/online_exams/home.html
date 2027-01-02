@@ -1,7 +1,7 @@
 {% extends 'school/base.html' %}
 {% block title %}الامتحانات الإلكترونية{% endblock %}
 {% block page_heading %}الامتحانات الإلكترونية{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/school/css/online_exams.css?v=2">{% endblock %}
 {% block content %}
 <div class="oe">
   <header class="oe-top">
@@ -29,6 +29,7 @@
     </div>
     <div class="oe-actions">
       {% if e.is_published %}<a class="btn btn-primary" href="{% url 'etest_results' e.pk %}"><i class="bi bi-bar-chart-fill"></i> النتائج <span class="oe-count">{{ e.done }}/{{ e.expected }}</span></a>{% endif %}
+      <a class="btn btn-outline-secondary" href="{% url 'etest_preview' e.pk %}"><i class="bi bi-eye"></i> معاينة</a>
       <a class="btn btn-outline-secondary" href="{% url 'etest_edit' e.pk %}"><i class="bi bi-pencil"></i> تعديل</a>
       <button class="btn btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#oeDelete"
               data-url="{% url 'etest_delete' e.pk %}" data-title="{{ e.title }}" data-done="{{ e.done }}" aria-label="حذف {{ e.title }}"><i class="bi bi-trash"></i></button>

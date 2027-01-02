@@ -98,3 +98,6 @@
  .oe-pair-row{flex-wrap:nowrap}
 }
 @media print{.oe-class{break-after:page}.oe-class:last-child{break-after:auto}.oe-panel{break-inside:avoid}.oe-class{break-inside:auto}.oe-table tr{break-inside:avoid}.oe-table td{padding:4px 10px}.oe{max-width:none}.oe-score{color:#000;border:1px solid #000}.oe-score span{color:#000}}
+
+.oe-q.here{border-color:var(--go);box-shadow:0 0 0 3px rgba(224,178,90,.4)}
+@media (max-width:767.98px){.oe-actions{flex-wrap:wrap}.oe-actions .btn-primary{flex:1 0 100%}.oe-go .btn{padding-inline:6px;white-space:nowrap;font-size:.92rem}}
