@@ -63,7 +63,7 @@ class OnlineExamQuestion(models.Model):
 class OnlineExamAttempt(models.Model):
     exam = models.ForeignKey(OnlineExam, on_delete=models.CASCADE, related_name='attempts')
     student = models.ForeignKey('school.Student', on_delete=models.CASCADE, related_name='online_exam_attempts')
-    seed = models.CharField(max_length=32, default=token_hex, editable=False)   # لخلط عمود التوصيل؛ لا يُرسل للطالب
+    seed = models.CharField(max_length=64, default=token_hex, editable=False)   # لخلط عمود التوصيل؛ لا يُرسل للطالب
     position = models.PositiveSmallIntegerField('السؤال الحالي', default=0)
     question_started_at = models.DateTimeField(null=True, blank=True)
     # {رقم السؤال: {"v": الإجابة، "p": العلامة، "s": answered|timeout|skipped}}؛ الحالة تغيب ما دام السؤال مفتوحاً

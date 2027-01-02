@@ -173,7 +173,7 @@ class Migration(migrations.Migration):
                 (
                     "seed",
                     models.CharField(
-                        default=secrets.token_hex, editable=False, max_length=32
+                        default=secrets.token_hex, editable=False, max_length=64
                     ),
                 ),
                 (
